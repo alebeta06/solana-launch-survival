@@ -2,7 +2,8 @@
   "name": "solana-launch-survival",
   "version": "1.0.0",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
   },
   "type": "module",
   "private": true,
