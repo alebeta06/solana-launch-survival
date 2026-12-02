@@ -1,8 +1,8 @@
-# Spike día 1 — viabilidad de los datos (preguntas a, b, g)
+# Spike día 1 — viabilidad de los datos (preguntas a, b, g, c)
 
-Ejecutado el 2026-12-02 entre 18:48 y 18:56 UTC. Todas las llamadas pasaron por
-`scripts/lib/cg.ts` (ledger en `data/raw/spike/ledger.jsonl`). Este documento cubre solo a, b y g;
-c, d, e, f y h quedan pendientes.
+a, b y g: ejecutadas el 2026-12-02 entre 18:48 y 18:56 UTC; c: el mismo día entre 19:22 y 19:29 UTC.
+Todas las llamadas pasaron por `scripts/lib/cg.ts` (ledger en `data/raw/spike/ledger.jsonl`). Este
+documento cubre a, b, g y c; d, e, f y h quedan pendientes.
 
 **Convenciones**
 - **[medido]**: sale directamente de una respuesta guardada. **[inferido]**: es una interpretación
@@ -13,10 +13,11 @@ c, d, e, f y h quedan pendientes.
 - Abreviatura: `MF(...)` = `/onchain/pools/megafilter?networks=solana&dexes=...&sort=pool_created_at_desc&...&page=N`
   (el orden de los parámetros en la petición real es: networks, dexes, sort, [filtros], page).
 - Scripts: `scripts/spike/a-dexes.ts`, `b-megafilter.ts` (log de cada llamada en
-  `data/raw/spike/b/results.jsonl`), `b-analyze.ts` y `g-reserve.ts` (sin red), `g-frame.ts`.
+  `data/raw/spike/b/results.jsonl`), `b-analyze.ts` y `g-reserve.ts` (sin red), `g-frame.ts`,
+  `c-old.ts`, `c-tests.ts`, `c-boundary.ts`.
 
-**Llamadas gastadas** (ledger): a = 2 · b = 193 · g = 73 · meta = 1 → **269 de 3.000**. Estados:
-268 × 200 y 1 × 400 (en a). Ningún 401/403/429.
+**Llamadas gastadas** (ledger): a = 2 · b = 193 · g = 73 · c = 125 · meta = 1 → **394 de 3.000**.
+Estados: 393 × 200 y 1 × 400 (en a). Ningún 401/403/404/429.
 
 ---
 
@@ -110,3 +111,48 @@ c, d, e, f y h quedan pendientes.
 | [medido] `new_pools` mezcla todos los dex: en sus 27 páginas hubo 440 pump-fun, 30 pumpswap, 29 meteora-damm-v2, 20 meteora-dbc, 7 raydium-launchlab, 4 stonkfun, 2 letsbonk-fun y otros. | `g/frame-…json` (`new_pools.dexes_seen`). | — |
 | [medido] **Distribución de `reserve_in_usd`** en megafilter (pump-fun): pools creados en la ventana (n=327): ninguno null ni 0, mín. $1,23, p10 $40, p25 $440, **mediana $1.610**, p75 $1.912, p90 $2.817, máx. $57.546; 12 < $10 y 45 < $100. Cola dispersa (>7 d, n=290): **9 con reserva 0**, p. ej. `solana_DDV19NThCeiD2SCr5oNiBCqKBWjLZwTtPyq7a3pL9vWz` (creado 2025-08-20); mediana $1.610. Creados hace 192–216 h (n=159): 4 con reserva 0, p. ej. `solana_6jSCyeymCZAi7Epi5QuGdNrSq9pJ52r6MKW3tjr2rsss`; mediana $1.631. | `scripts/spike/g-reserve.ts` sobre `g/…_0001`–`_0022`, las páginas de b > 13186 sin filtro y las páginas de b con `pool_created_hour_min=192`. | — |
 | [inferido] **`reserve_in_usd` no indica que el pool esté vivo** en pump-fun: pools con volumen 24 h = 0 durante días conservan ~$1.600, que coincide con la mediana de los pools recién creados (probablemente la reserva inicial de la curva de bonding). Esto cuadra con la lección de rug-radar: la liquidez de la curva no es liquidez negociable. | `b/2026-12-02T18-50-47-351Z_0016` (vol24 = 0, reservas $1.5k–2.4k). | Confirmar con OHLCV/trades (pregunta c) antes de usarlo en la definición de "vivo". |
+
+## c. ¿Responden por dirección los pools que megafilter ya no lista? (125 llamadas de 150)
+
+Abreviaturas: `P(x)` = `/onchain/networks/solana/pools/x`; `OH(x, tf, q)` = `/onchain/networks/solana/pools/x/ohlcv/tf?q`;
+`TP(m)` = `/onchain/networks/solana/tokens/m/pools`; `TI(m)` = `/onchain/networks/solana/tokens/m/info`.
+Ficheros raw en `c/`. Resumen por token en `c/setA-2026-12-02T19-26-45-476Z.json`.
+
+### Conjunto A: 17 tokens del 2026-09-26 (~67 días)
+
+Los mints y pools salen sin red de `data/raw/demo-20260926.jsonl.gz` (eventos `token_create` y
+`graduation`), y la lista está en `data/raw/spike/c/setA.txt`. **[medido] Los 17 son lanzamientos de
+Meteora DBC, no de pump-fun, y los 17 graduaron a `meteora_damm2`** según la grabación. Por decisión
+de Alejandro se usa la curva DBC en lugar de la de pump-fun, y además el pool de destino.
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Los 17 tokens responden** en `TP(mint)`, con 2–3 pools cada uno, todos creados el 2026-09-26: `meteora-dbc` (curva), `meteora-damm-v2` (destino) y, en 12 de ellos, también `pumpswap`. Todos tienen volumen 24 h = 0; la reserva de la curva es $0 y la del destino va de $0 a $17. | `TP(9F8fWC1DaUprEDiQckD8UHncBQKG1azudu9dxTWCnPbM)` → `c/2026-12-02T19-22-21-394Z_0001` … `TP(4SxaNZYLKrwAGkFoobfFVrub8wRfQapciKLSccrXoKFi)` → `c/2026-12-02T19-25-28-435Z_0065` (uno cada 4 seq: 0001, 0005, …, 0065). | [inferido] Los pools de `pumpswap` de tokens graduados en DBC parecen creados por terceros; relevante para detectar la graduación (pregunta e). |
+| [medido] **En 2 tokens la curva DBC no aparece en `TP`**: `B2ZRWKYcSXhjowAXvm8QHatSTTSejd8UDr7W3XVH6svd` y `7sGBPoiQyxybw6TC7PuRgco4fi36nk4zvZB9ny1Cfour` solo listan damm-v2 y pumpswap. Su pool de curva sí responde por dirección (ver abajo). | `c/2026-12-02T19-24-56-787Z_0053`, `c/2026-12-02T19-25-17-976Z_0061`. | [inferido] `TP` omite pools sin ninguna operación indexada (en ambos, `completed_at` = `pool_created_at`). No se probó `include_inactive_source=true` porque ningún `TP` salió vacío. |
+| [medido] **El endpoint del pool de la curva responde 200 en los 17** (ningún 404). En la curva muerta: `reserve_in_usd: "0.0"`, `volume_usd` = `"0.0"` en todos los plazos, transacciones 24 h = 0, `market_cap_usd: null`, `locked_liquidity_percentage: null`, y `launchpad_details` = `{graduation_percentage: 100, completed: true, completed_at, migrated_destination_pool_address}`. La dirección de destino coincide con la de la grabación. | `P(5u9dNvJu2T4PGX2JutgE2xLHejUywgGgnBrFSdPwyqE9)` → `c/2026-12-02T19-22-21-633Z_0002` (y uno por token: seq 0002, 0006, …, 0066). | — |
+| [medido] En las 2 curvas sin operaciones, **los campos de actividad vienen `null`, no 0**: `volume_usd.{m5…h24}: null` y `transactions.h24.{buys,sells,…}: null`. | `P(32aTfRpQ81UzkmW1faWtPerJUdcXugkdGcUve6XTt4xG)` → `c/2026-12-02T19-24-57-016Z_0054`; `P(GwzjpG5dxEXP1jZXYQGf6aTAjmZH6SfpnfCNBhbTDut6)` → `c/2026-12-02T19-25-18-231Z_0062`. | El parser tendrá que tratar igual `null` y `"0.0"`. |
+| [medido] **Los 17 pools de destino responden en una sola llamada** a `pools/multi` (17 de 17). Todos son `meteora-damm-v2`, con `launchpad_details: null`, volumen 24 h = 0 y reserva entre $0,0000009 y $16,59. | `/onchain/networks/solana/pools/multi/3XhYj5…,7MozN7…,…` (17 direcciones) → `c/2026-12-02T19-25-35-234Z_0069`. | — |
+| [medido] **OHLCV de la curva, `limit=1000`:** 15 curvas devuelven exactamente **1 vela day (2026-09-26) y 1 vela hour**. Las 2 curvas sin operaciones devuelven `ohlcv_list: []` (lista vacía, 200, no 404). | `OH(5u9dNvJu…, day, limit=1000)` → `c/2026-12-02T19-22-26-781Z_0003` (vela: volumen $15.288,75); `OH(32aTfRpQ…, day, limit=1000)` → `c/2026-12-02T19-25-05-832Z_0055` (vacía). Resto: seq 0003/0004, 0007/0008, …, 0067/0068. | Discrepancia con la grabación: en 9F8f… la grabación tiene swaps en DBC hasta las 14:50, pero GeckoTerminal da la curva por completada a las 13:41:50 y solo tiene la vela de las 13:00. No investigado (la grabación es de otro proyecto). |
+| [medido] **OHLCV del destino (5 tokens), `limit=1000`:** con `day`, 4 pools tienen 5–6 velas del 2026-09-26 al 2026-11-04, y las posteriores al primer día tienen volúmenes de **$0,002–0,008** (operaciones "polvo"). El quinto (7bNue…) tiene 1 vela, del 2026-09-26. | `OH(3GyzhWCPYooCys5QuVtVCsLBPNp7BQ4mQygT9ffCd3QU, day, limit=1000)` → `c/2026-12-02T19-25-40-200Z_0070`; demás: seq 0073, 0076, 0079, 0082. | [inferido] Un umbral de volumen bajo ($1) clasifica como muerto a un pool que solo tiene polvo; sin umbral, seguiría "vivo" el 2026-11-04. Hay que fijarlo en la definición de "vivo". |
+| [medido] **Con `hour` y sin `before_timestamp`, solo se ven las velas recientes:** en 4 destinos con operaciones hasta el 2026-11-04 devuelve **1 sola vela (2026-11-04T10:00Z)**. Con `before_timestamp=1793786399` (1 s antes de esa vela) aparecen otras **6 velas, del 2026-09-26T13:00Z al 2026-10-04T15:00Z**. En cambio, en pools cuya última vela es del 2026-09-26 (7bNue… destino y las 15 curvas), `hour` sin `before_timestamp` sí devuelve las velas del 26-09. | `OH(3GyzhWC…, hour, limit=1000)` → `c/2026-12-02T19-25-42-013Z_0071` (1 vela); `OH(3GyzhWC…, hour, limit=1000&before_timestamp=1793786399)` → `c/2026-12-02T19-27-46-794Z_0001` (6 velas); 7bNue… destino → `c/2026-12-02T19-25-45-540Z_0074`. | [inferido] `hour` mira solo una ventana de ~`limit` horas hacia atrás desde `before_timestamp` (por defecto, ahora). Si esa ventana está vacía, devuelve las últimas velas que haya. **Para cubrir desde el lanzamiento hasta hoy hay que paginar con `before_timestamp`**: a 1.000 h por llamada, unas 2 llamadas por pool para 67 días. |
+| [medido] **Con `day` y `limit=1000` basta una llamada**: llega hasta el lanzamiento, y la doc permite hasta 6 meses por llamada. Pedir antes del lanzamiento devuelve vacío: `before_timestamp` = primera vela − 1 da `ohlcv_list: []`. **Sin `limit`** (por defecto 100), `day` devuelve lo mismo en este pool (1 vela). | `OH(5u9dNvJu…, day)` → `c/2026-12-02T19-26-30-098Z_0085`; `OH(5u9dNvJu…, hour, limit=1000&include_empty_intervals=true&before_timestamp=1790427599)` → `c/2026-12-02T19-26-41-039Z_0087` (vacía); `OH(5u9dNvJu…, hour, limit=1000&before_timestamp=1790450898)` → `c/2026-12-02T19-26-45-475Z_0088` (1 vela). | — |
+| [medido] **`include_empty_intervals=true` solo rellena entre la primera y la última operación**: en el destino 3GyzhWC…, `day` pasa de 5 a **40 velas (2026-09-26 → 2026-11-04), 35 con volumen 0**, pero no llega hasta hoy. En la curva 5u9dNvJu…, `hour` sigue teniendo 1 sola vela. Los días sin operaciones, sin este parámetro, **no aparecen** (la doc: "Intervals with no swaps are skipped by default"). | `OH(3GyzhWC…, day, limit=1000&include_empty_intervals=true)` → `c/2026-12-02T19-27-48-994Z_0002`; `OH(5u9dNvJu…, hour, limit=1000&include_empty_intervals=true)` → `c/2026-12-02T19-26-35-214Z_0086`. | [inferido] El día de muerte no se puede leer como "la última vela": un pool con polvo esporádico tiene velas sueltas semanas después. |
+| [medido] **Token info (5 tokens) responde 200 en los 5**: `mint_authority: "no"`, `freeze_authority: "no"` (cadenas de texto, no booleanos), `is_honeypot: "unknown"`, `gt_score` entre 33,8 y 40,3, `launchpad_details.completed: true`, concentración top-10 entre 78 % y 95 % (`holders.last_updated` 2026-10-28 en 9F8f…). `holders.count` es `null` en 4 de 5 (5 en CgqM4N…). | `TI(9F8fWC…)` → `c/2026-12-02T19-25-42-444Z_0072`; `TI(7bNueU…)` → `c/2026-12-02T19-25-45-851Z_0075`; `TI(Gf9hX5…)` → `c/2026-12-02T19-25-57-767Z_0078`; `TI(CgqM4N…)` → `c/2026-12-02T19-26-11-395Z_0081`; `TI(FMbbdN…)` → `c/2026-12-02T19-26-24-541Z_0084`. | Mint/freeze authority contra RPC (pregunta f). La fecha de los holders es de octubre, así que no es la del lanzamiento. |
+| [medido, sin gastar llamadas] **Ninguno de los 34 pools ni de los 17 mints** del conjunto A aparece en los 239 ficheros raw de megafilter de b y g. | `grep` sobre `b/*megafilter*` y `g/*megafilter*`. | **No concluyente**: de meteora-dbc solo se leyeron ~20 de 648 páginas, y `meteora-damm-v2` no se consultó en megafilter. |
+
+### Conjunto B: 10 pools de pump-fun en el borde de la zona densa (~7 días)
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] Ventana `pool_created_hour_min=162&pool_created_hour_max=168` (de 6,75 a 7 días; leída a las 19:28Z): **549 páginas** (548 × 20 + 17 = 10.977 pools en 6 h), así que a esa edad la lista sigue siendo densa. Página elegida al azar: **28**. 10 pools elegidos al azar sin reemplazo (`node:crypto randomInt`), creados entre 2026-11-26T01:03:29Z y 01:04:13Z. | `MF(pump-fun, pool_created_hour_min=162&pool_created_hour_max=168, page=549)` (n=17) → `c/2026-12-02T19-28-19-580Z_0014`, y `page=550` (vacía) → `c/2026-12-02T19-28-15-570Z_0005` (el slug del nombre recorta el número de página; la petición exacta está en el ledger); página 28 → `c/2026-12-02T19-28-19-967Z_0015`. Lista completa en **`data/raw/spike/c/boundary-pools.json`**, para volver a consultarla cuando decida Alejandro. | — |
+| [medido] **Hoy los 10 responden 200** en `P(addr)`. Los 10: sin graduar (`completed: false`), transacciones 24 h = 0 y volumen 24 h = 0; reserva de $7,80 a $4.416. OHLCV `hour` (`limit=1000`): **0 velas en 1 pool**, 1 vela en 6, 2 velas en 2 y 5 velas en 1 (la última, 2026-11-27T19:00Z). | `P(7Fy8K2gbXbMHRoBaUZ3nFT7AbteVDvf5PyqeZncCExdc)` → `c/2026-12-02T19-28-20-192Z_0016`, `OH(7Fy8K2gb…, hour, limit=1000)` → `c/2026-12-02T19-28-20-423Z_0017` (5 velas); `H2Lh93nGffaU2MBno1eVqNt7cPjCWGRQvZcjfksA6aT` → `c/2026-12-02T19-28-21-297Z_0020` / `c/2026-12-02T19-28-23-725Z_0021` (reserva $613,27, **0 velas**); demás en `c/2026-12-02T19-28-2*` y `c/2026-12-02T19-28-3*` (seq 0016–0035, pool y OHLCV alternos). | [inferido] Un pool con reserva > 0 y sin ninguna vela puede ser una curva con solo la compra inicial del creador. Sin comprobar on-chain. |
+| [medido] **Anomalía:** `4bpnAK42fv9pa8QmsRRcfWvjCfzo1CAMw9Ts8wjYt6we` tiene `launchpad_details.graduation_percentage: -36.66`, un valor negativo, con reserva $7,80. | `P(4bpnAK42…)` → `c/2026-12-02T19-28-28-344Z_0030`. | Por qué es negativo; no usar `graduation_percentage` sin validarlo. |
+| — | — | **Pendiente (lo decide Alejandro): volver a consultar estos 10 pools** cuando megafilter los haya dejado de listar, para medir si siguen respondiendo y si su OHLCV cambia. |
+
+### Qué devuelven los pools claramente muertos (resumen)
+
+| Respuesta | Evidencia |
+|---|---|
+| [medido] **Nunca 404** en 17 curvas, 17 destinos (multi), 17 `TP`, 5 `TI` y 10 pools del borde: todo 200. Un pool muerto **sigue siendo consultable por dirección** a los ~67 días (Meteora DBC/damm-v2) y a los ~7 días (pump-fun). | Ledger: 125 llamadas con `question: "c"`, todas con status 200. |
+| [medido] Lo que sí cambia: `reserve_in_usd` `"0.0"` o casi 0 ($0,0000009); `volume_usd` `"0.0"` o `null` (si nunca hubo operaciones); `transactions.h24` en 0 o `null`; `market_cap_usd: null`; `ohlcv_list: []` si nunca hubo operaciones; las velas se cortan en la última operación (aunque sea polvo de $0,003). | Ejemplos citados en las tablas anteriores: `c/2026-12-02T19-22-21-633Z_0002`, `c/2026-12-02T19-24-57-016Z_0054`, `c/2026-12-02T19-25-05-832Z_0055`, `c/2026-12-02T19-25-40-200Z_0070`. |
+| [inferido] **Consecuencia para el estudio:** megafilter sirve para **enumerar** cohortes (pools de ≤ 7 días) y el endpoint de pool + OHLCV `day` sirve para **seguirlas** después de la poda. Pero esto está medido en Meteora DBC/damm-v2 a 67 días y en pump-fun solo a 7 días: **falta comprobar pump-fun a > 7 días** (conjunto B, la próxima vez que se consulte). | — |
