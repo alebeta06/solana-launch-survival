@@ -26,6 +26,7 @@ export const SUB_BUDGETS = {
   f: 150,
   g: 300,
   meta: 10,
+  snap: 1600,
 } as const;
 export type Question = keyof typeof SUB_BUDGETS;
 

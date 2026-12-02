@@ -293,3 +293,13 @@ test("non-retryable 4xx throws HttpError with status and redacted body, no retry
   assert.ok(err.body.includes("[REDACTED]") && !err.body.includes(FAKE_KEY));
   assert.equal(calls.length, 1);
 });
+
+test("snap sub-budget is 1600 and aborts at 1600; global cap still 3000", async () => {
+  assert.equal(SUB_BUDGETS.snap, 1600);
+  assert.equal(TOTAL_CAP, 3000);
+  seedLedger(1599, "snap");
+  const c = client(fakeFetch([200]));
+  await c.get("/x", {}, "snap");
+  await assert.rejects(c.get("/x", {}, "snap"), /sub-budget for question 'snap' reached: 1600\/1600/);
+  assert.equal(calls.length, 1);
+});
