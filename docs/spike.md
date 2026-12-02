@@ -186,7 +186,8 @@ cada día y cada hora están representados en proporción a los pools que se cre
 tiempo" en el sentido de una cohorte por día, se pondera por día. Pedir las páginas en orden aleatorio evita que el
 desplazamiento de la lista durante la ejecución afecte más a una zona que a otra.
 [medido] Pools de la muestra por día UTC: 25-11: 420 (día parcial: el borde) · 26: 1.517 · 27: 1.605 · 28: 1.000 ·
-29: 1.179 · 30: 1.555 · 01-12: 1.384 · 02-12: 1.098 (día parcial). ¿Es el 28-11 un día de menos lanzamientos o ruido de muestreo? Sin resolver.
+29: 1.179 · 30: 1.555 · 01-12: 1.384 · 02-12: 1.098 (día parcial).
+[medido] meteora-dbc (enumeración completa, con el corte de 7 días) **no baja** el sábado 28-11: 26: 1.461 · 27: 1.377 · **28: 1.526** · 29: 1.695 · 30: 1.762. [inferido] Por eso la caída de pump-fun el 28-11 (1.000) **puede ser ruido del muestreo por páginas**, no un día con menos lanzamientos; no se puede confirmar sin la enumeración completa de pump-fun.
 
 ### Resultado
 
@@ -195,13 +196,14 @@ desplazamiento de la lista durante la ejecución afecte más a una zona que a ot
 | pump-fun | muestra 500 de 13339 | 500 | 4 (13223, 13239, 13284, 13301; 8,7–12,9 min) | 162 | **9.758** | 2026-11-25T07:02:50Z – 2026-12-02T19:32:47Z | ~1.478 [inferido: 13339 × 20 / rango] |
 | meteora-dbc | completa 1..588 | 588 | 0 | 16 | **11.744** | 2026-11-25T19:08:12Z – 2026-12-02T19:52:01Z | 69,6 |
 | raydium-launchlab | completa 1..174 | 174 | 1 (174; 832 min) | 0 | **3.460** | 2026-11-24T16:02:09Z – 2026-12-02T19:53:37Z | 17,7 |
-| stonkfun | completa 1..116 | 116 | 9 (9, 58, 59, 60, 62, 89, 113, 114, 116; 317–790 min) | 0 | **2.140** | 2026-11-25T11:22:15Z – 2026-12-02T19:54:19Z | 12,1 |
+| stonkfun | completa 1..116 | 116 | 9 (9, 58, 59, 60, 62, 89, 113, 114, 116; 317–790 min), **recuperadas después sin red** (+180 pools) | 0 | **2.320** | ver `summary.json` | ver `summary.json` |
 | letsbonk-fun | completa 1..57 | 57 | 0 | 1 | **1.139** | 2026-12-01T15:00:25Z – 2026-12-02T19:47:19Z | 39,6 |
 | bags-fm | completa 1..41 | 41 | 0 | 0 | **820** | 2026-11-22T06:46:14Z – 2026-12-02T19:41:02Z | 3,2 |
-| **Total** | | **1.476** | 14 | 179 | **29.061** | | |
+| **Total** | | **1.476** | 5 sin recuperar (14 − 9 de stonkfun) | 179 | **29.241** | | |
 
-[medido] Comprobaciones sin red (`scripts/spike/snap-analyze.ts`): 29.061 filas con 29.061 `pool_id` distintos, ningún
-campo obligatorio vacío y todos los `raw_file` existen. `launchpad_details` es `null` en las 29.061: **megafilter no
+[medido] Comprobaciones sin red (`scripts/spike/snap-analyze.ts`, antes de la recuperación de stonkfun): 29.061 filas con
+29.061 `pool_id` distintos, ningún campo obligatorio vacío y todos los `raw_file` existen. Después de la recuperación
+(`scripts/spike/snap-fixup.ts`): 29.241 filas, todas con `pool_id` distinto. `launchpad_details` es `null` en todas: **megafilter no
 devuelve ese campo** (comprobado en los raw de b), así que la graduación habrá que sacarla de otro endpoint (pregunta e).
 `reserve_in_usd_at_capture` es `null` en 1 pool (`solana_2nNVNW4nAJ7pVLozWb1nYzvmygw8Yhua98DpyjoFaLnk`, meteora-dbc).
 
@@ -209,9 +211,26 @@ devuelve ese campo** (comprobado en los raw de b), así que la graduación habr�
 
 | Límite | Detalle | Qué hacer |
 |---|---|---|
-| **El criterio de "densa" deja pasar páginas ya podadas** | [medido] En la traza de bordes, la página 13163 de pump-fun (2026-11-25T15:48Z) cubre 4,2 min y la 13339 (2026-11-24T14:19Z) cubre 7,5 min: unos 160 pools/h, frente a ~2.000 en la zona completa. Ambas pasan el umbral de 8 min. [medido] En la muestra, la mediana de lo que cubre una página es de 0,4–1,1 min en todos los tramos de 6 h desde el 2026-11-25T18h, pero sube a 3,97 min en el tramo del 25-11T12h y a 7,05 min en el del 25-11T06h. [inferido] **La zona completa acaba hacia los 7,0 días de antigüedad en el momento de la captura** (entre 2026-11-25T16:14 y 19:40Z en pump-fun). meteora-dbc empieza en 2026-11-25T19:08Z, también ~7,0 d. | Página 12812 → `snap/2026-12-02T19-39-29-892Z_0001` (0,8 min); 13163 → `snap/2026-12-02T19-39-38-519Z_0004`; 13339 → `snap/2026-12-02T19-39-39-906Z_0005`. **Para el análisis, recortar cada cohorte a los pools con menos de 7 días en `captured_at`.** [medido] Quedan fuera: pump-fun 160 (en 8 páginas), meteora-dbc 50, raydium-launchlab 168, stonkfun 20, bags-fm 31, letsbonk-fun 0. |
+| **El criterio de "densa" deja pasar páginas ya podadas** | [medido] En la traza de bordes, la página 13163 de pump-fun (2026-11-25T15:48Z) cubre 4,2 min y la 13339 (2026-11-24T14:19Z) cubre 7,5 min: unos 160 pools/h, frente a ~2.000 en la zona completa. Ambas pasan el umbral de 8 min. [medido] En la muestra, la mediana de lo que cubre una página es de 0,4–1,1 min en todos los tramos de 6 h desde el 2026-11-25T18h, pero sube a 3,97 min en el tramo del 25-11T12h y a 7,05 min en el del 25-11T06h. [inferido] **La zona completa acaba hacia los 7,0 días de antigüedad en el momento de la captura** (entre 2026-11-25T16:14 y 19:40Z en pump-fun). meteora-dbc empieza en 2026-11-25T19:08Z, también ~7,0 d. | Página 12812 → `snap/2026-12-02T19-39-29-892Z_0001` (0,8 min); 13163 → `snap/2026-12-02T19-39-38-519Z_0004`; 13339 → `snap/2026-12-02T19-39-39-906Z_0005`. **Para el análisis, recortar cada cohorte a los pools con menos de 7 días en `captured_at`.** [medido] Quedan fuera: pump-fun 160 (en 8 páginas), meteora-dbc 50, raydium-launchlab 168, stonkfun 62 (20 antes de recuperar sus 9 páginas), bags-fm 31, letsbonk-fun 0. Ver "Regla de análisis" más abajo. |
 | Empates en el límite entre páginas | [medido en g] Pools con el mismo `pool_created_at` al cortar una página pueden saltarse (~0,3–0,6 % en una pasada). En la enumeración completa no se hizo una segunda pasada. | [inferido] Faltará ~0,5 % de los pools de cada launchpad, y no está claro que sea al azar. |
 | Desplazamiento durante la ejecución | [medido] Mientras se pagina entran pools nuevos y la lista se desplaza: en pump-fun, ~34 pools/min durante 10,8 min, es decir, unas 18 páginas. Ese desplazamiento causa los 162 duplicados de pump-fun y los 16 de meteora-dbc (descartados por `pool_id`). [inferido] En orden descendente, el desplazamiento crea duplicados, no huecos. Pero la última página de cada enumeración acaba unos minutos más atrás de lo que marcaba el borde. | — |
 | Borde de letsbonk-fun | [medido] Solo hay pools desde 2026-12-01T15:00Z (~1,2 d); la página 58 ya cubre 22 h. | Sin resolver: ¿el ID `letsbonk-fun` es reciente, o sus pools antiguos aparecen como `raydium-launchlab`? |
-| Páginas descartadas en enumeraciones completas | [medido] stonkfun tiene 9 páginas "no densas" dentro de su zona densa (p. ej. la 9 y la 58–62), con 317–790 min por página. [inferido] A ~12 pools/h, una pausa de actividad hace que una página cubra más de 300 min aunque esté completa. **Esos pools (~180) no se guardaron.** | Volver a pedir esas 9 páginas con un umbral más amplio si se usa stonkfun (los raw ya están en `snap/`, así que se pueden recuperar sin red). |
+| Páginas descartadas en enumeraciones completas | [medido] stonkfun tenía 9 páginas "no densas" dentro de su zona densa (p. ej. la 9 y la 58–62), con 317–790 min por página. [inferido] A ~12 pools/h, una pausa de actividad hace que una página cubra más de 300 min aunque esté completa. | **Hecho**: se recuperaron sin red de los raw de `snap/` (`scripts/spike/snap-fixup.ts`). Son 180 pools, 0 duplicados, marcados con `recovered_from_discarded_page: true` y con `captured_at` = hora de guardado del raw. |
 | pump-fun es una muestra | 9.758 pools de ~266.780 (13339 × 20). | Suficiente para estimar supervivencia por cohorte diaria (~1.000–1.600 por día). |
+
+### Regla de análisis: corte de edad (no se borra ninguna fila)
+
+**Solo entran en el análisis los pools con menos de 7 días de antigüedad en `captured_at`** (`captured_at − pool_created_at < 7 d`).
+Los de 7 días o más son supervivientes que megafilter no había podado. Incluirlos sesgaría la supervivencia al alza,
+así que quedan excluidos por sesgo, aunque siguen en el fichero. La regla y los n están también en
+`cohorts-2026-12-02.summary.json` → `analysis_rule`.
+
+| Launchpad | n en el fichero | n en el análisis (< 7 d) | Excluidos (≥ 7 d) |
+|---|---|---|---|
+| pump-fun (muestra) | 9.758 | **9.598** | 160 |
+| meteora-dbc | 11.744 | **11.694** | 50 |
+| raydium-launchlab | 3.460 | **3.292** | 168 |
+| stonkfun | 2.320 | **2.258** | 62 |
+| letsbonk-fun | 1.139 | **1.139** | 0 |
+| bags-fm | 820 | **789** | 31 |
+| **Total** | **29.241** | **28.770** | 471 |
