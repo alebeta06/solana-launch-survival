@@ -1,0 +1,12 @@
+.env
+.env.local
+node_modules/
+data/raw/
+
+# secrets: any .env variant except the empty template
+.env*
+!.env.example
+
+# local tooling
+.claude/settings.local.json
+.claude-flow/

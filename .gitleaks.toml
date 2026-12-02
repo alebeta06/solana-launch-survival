@@ -1,0 +1,10 @@
+title = "solana-launch-survival"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "coingecko-api-key"
+description = "CoinGecko API key"
+regex = '''CG-[A-Za-z0-9]{20,}'''
+keywords = ["cg-"]

@@ -1,0 +1,12 @@
+{
+  "disableAllHooks": true,
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "deny": [
+      "Read(./.env)", "Read(./.env.local)", "Edit(./.env)", "Edit(./.env.local)",
+      "Bash(cat .env:*)", "Bash(source .env:*)", "Bash(printenv:*)", "Bash(env:*)",
+      "Bash(curl:*)", "Bash(wget:*)",
+      "Bash(git push:*)", "Bash(git commit --no-verify:*)", "Bash(git commit -n:*)"
+    ]
+  }
+}

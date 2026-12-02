@@ -1,0 +1,97 @@
+# solana-launch-survival — brief para Claude Code
+
+Hackathon **Long Tail** (Coingecko API × Superteam), track **Analytics, Data & Media**.
+Build window: 1–15 dic 2026. **Entrega objetivo: 14 dic** (15 = colchón). Resultados 22 dic.
+Proyecto NUEVO: todo el código se escribe desde el 1 dic. No copiar código de solana-rug-radar
+(se puede citar su metodología y enlazarlo).
+
+## Qué es
+
+Estudio vivo de supervivencia de tokens lanzados en launchpads de Solana:
+¿qué fracción de los tokens de cada launchpad sigue viva a las 24 h, 7 d y 30 d, y qué
+señales visibles en el momento del lanzamiento predicen que sobreviva?
+
+Lo que lo diferencia (es el criterio del jurado: "¿la conclusión es original y exacta?"):
+1. **Supervivencia con censura (Kaplan-Meier).** Un token lanzado hace 5 días no puede
+   contar como "muerto a 30 d" ni como "vivo a 30 d". Calcular "% vivos a 30 d" de forma
+   ingenua sobre tokens recientes sesga el resultado. Tratar los tokens recientes como
+   censurados por la derecha.
+2. **Precisión medida por señal, nunca promediada.** Para cada señal (mint authority activa,
+   freeze authority activa, concentración de top holders, liquidez inicial, graduación…):
+   precisión, recall, n y periodo. Las que no predicen nada se publican como descartadas.
+3. **Contraste de los datos de Coingecko con la cadena vía RPC** (mint y freeze authority,
+   y lo que se pueda verificar en la cadena). Si hay discrepancias, se miden y se publican
+   con sus ejemplos. Si coinciden, también se dice.
+
+## Las 4 cosas que NO se negocian
+
+1. **Ninguna clave en el repo.** `.env` en `.gitignore` desde el primer commit, `.env.example`
+   sin valores y pre-commit con `gitleaks`. Una clave filtrada = descalificación. No imprimas
+   nunca el contenido de `.env` ni la clave en logs, tests ni capturas.
+2. **Ninguna cifra inventada.** Toda cifra que aparezca en la UI, el README, el vídeo o los
+   posts sale de un fichero generado por un script (`data/findings/*.json`) con la consulta,
+   los parámetros, el timestamp y el n. Si un dato no está, la UI dice "sin dato". Los
+   resultados fabricados también descalifican.
+3. **Atribución a Coingecko** allí donde se muestren sus datos (seguir su attribution guide).
+4. **Reproducible desde el README**: un juez lo tiene que poder levantar con su propia clave
+   y, sin clave, ver una instantánea congelada del dataset, etiquetada como tal.
+
+## Día 1 — spike de viabilidad (antes de construir nada)
+
+Escribir `scripts/spike.ts` y un informe `docs/spike.md` que responda con datos reales:
+- IDs de los dex de launchpads de Solana en `/onchain/networks/solana/dexes`
+  (pump-fun, PumpSwap, Meteora DBC, Raydium LaunchLab, etc.: los que existan de verdad).
+- Megafilter (`/onchain/pools/megafilter?networks=solana&dexes=<id>&sort=pool_created_at_desc`):
+  ¿hasta qué fecha llega paginando? ¿Cuántos pools por página? ¿Hay tope de páginas?
+- ¿Coingecko devuelve datos de pools muertos (OHLCV, reserve, info del pool) o desaparecen?
+- ¿Hay histórico de holders (holders chart) para tokens pequeños?
+- ¿Cómo se detecta la graduación (el token tiene un pool en otro dex)?
+- Coste en llamadas por token, para dimensionar la muestra dentro de 500k llamadas / 500 RPM.
+
+**Decisión go/no-go con el resultado.** Si megafilter no llega ~45–60 días atrás, la ventana
+de 30 d se sustituye por 7 d o 14 d y se dice explícitamente. No forzar la pregunta original.
+
+## Definición de "vivo" (fijarla en el spike, documentarla y no cambiarla después en silencio)
+
+Propuesta inicial que hay que validar con datos: el token sigue vivo el día N si en ese día
+tiene volumen ≥ X USD y operaciones ≥ Y en algún pool. Si existe histórico de liquidez,
+usar la liquidez negociable. Lección de rug-radar: la liquidez que queda en una curva de
+bonding tras graduar NO es liquidez negociable. Ojo con los pools que siguen "vivos" solo
+por bots de volumen: medirlo antes de descartarlo.
+
+## Arquitectura (simple a propósito)
+
+- TypeScript, Node 24. Ingesta con el SDK de TS de Coingecko o REST directo, con rate limiter
+  y reintentos con backoff.
+- Almacenamiento: DuckDB o SQLite + snapshots parquet/JSON en `data/`. Sin servidores de BD.
+- Análisis: scripts que generan `data/findings/*.json` (KM por launchpad, tabla de señales,
+  discrepancias Coingecko vs RPC).
+- Web: Next.js en Vercel. Páginas: Overview (las 3 conclusiones principales) · Launchpads
+  (curvas de supervivencia) · Señales (precisión por señal, incluidas las descartadas) ·
+  Metodología + "lo que este estudio no puede decir".
+- Compartible: gráficos embebibles (`/embed/<chart>`) y un generador de hilo de X con las
+  cifras del día, siempre leídas de `findings/`.
+- Refresco diario (cron) que añade cohortes nuevas. El estado del dataset se muestra en la UI.
+
+## Tests
+
+- Tests de la lógica de supervivencia con casos sintéticos que tengan respuesta conocida
+  (censura incluida).
+- Test que reconstruye cada cifra del README a partir de `findings/` (si no cuadra, falla).
+- Cuando una batería de tests pase a la primera, romper el código a propósito para comprobar
+  que los tests lo detectan.
+
+## Entregables (los pide el listing)
+
+- Demo en vivo + repo público.
+- Vídeo ≤ 3 min (se graba en español y se dobla; indicar en la descripción que el audio está doblado).
+- README en inglés: setup, `.env.example`, sección "How Coingecko API is used", sección
+  "How Solana is used", 2–4 capturas o GIFs, metodología y limitaciones.
+
+## Cómo trabajar
+
+- Al final de cada sesión: actualizar `docs/STATUS.md` (qué funciona, qué falta, qué cifras
+  han cambiado y por qué).
+- Cualquier hallazgo nuevo va a `docs/FINDINGS.md` con su evidencia **antes** de llegar a la UI.
+  Alejandro lo revisa a diario: es el punto de control humano.
+- No hacer commit de datos crudos grandes. Sí de la instantánea reducida que usa el modo sin clave.
