@@ -149,6 +149,9 @@ test("ledger line has the required fields and no auth", async () => {
   assert.equal(e!.path, "/onchain/pools/megafilter?networks=solana&page=2");
   assert.equal(e!.bytes, 12);
   const raw = fs.readdirSync(path.join(dir, "b"));
+  // full query (no auth) is what lets each datum be traced to its request
+  await c.get("/onchain/pools/megafilter", { networks: "solana", dexes: "pump-fun", sort: "pool_created_at_desc", page: 3 }, "b");
+  assert.equal(ledger()[1]!.path, "/onchain/pools/megafilter?networks=solana&dexes=pump-fun&sort=pool_created_at_desc&page=3");
   assert.equal(raw.length, 1);
 });
 
@@ -159,16 +162,40 @@ test("lock blocks a second client while the first is open", () => {
   client(fakeFetch([200])); // released -> ok
 });
 
-test("lock held by another live process blocks; stale lock is reclaimed", async () => {
+test("lock held by another live process blocks; stale lock also blocks (no auto-reclaim)", async () => {
   const child = spawn(process.execPath, ["-e", "setTimeout(()=>{},10000)"]);
   try {
     fs.writeFileSync(path.join(dir, ".lock"), String(child.pid));
-    assert.throws(() => client(fakeFetch([200])), LockError);
+    assert.throws(() => client(fakeFetch([200])), /\[alive\]/);
   } finally {
     child.kill();
     await new Promise((r) => child.once("exit", r));
   }
-  client(fakeFetch([200])); // owner is dead -> reclaimed
+  assert.throws(() => client(fakeFetch([200])), /stale lock/);
+  fs.rmSync(path.join(dir, ".lock")); // manual removal, as the error says
+  client(fakeFetch([200]));
+});
+
+test("lock contention: of 8 processes racing for the lock, exactly one wins", async () => {
+  const lib = new URL("../scripts/lib/cg.ts", import.meta.url).href;
+  const code = `
+    const { CgClient } = await import(${JSON.stringify(lib)});
+    const startAt = Number(process.argv[2]); // same absolute instant for all
+    while (Date.now() < startAt) {}
+    try { new CgClient({ apiKey: "x", dataDir: process.argv[1], log() {} }); console.log("WON");
+          await new Promise((r) => setTimeout(r, 4000)); } // hold past every rival's attempt
+    catch (e) { console.log(e.constructor.name); }`;
+  const startAt = Date.now() + 3000; // leaves time for every tsx process to boot
+  const outs = await Promise.all(
+    Array.from({ length: 8 }, () => new Promise<string>((resolve) => {
+      const p = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code, dir, String(startAt)]);
+      let out = "";
+      p.stdout.on("data", (d) => (out += d));
+      p.on("exit", () => resolve(out.trim()));
+    })),
+  );
+  assert.equal(outs.filter((o) => o === "WON").length, 1, outs.join(","));
+  assert.equal(outs.filter((o) => o === "LockError").length, 7, outs.join(","));
 });
 
 test("key only in header; never in URL, logs, ledger, raw files or errors", async () => {
@@ -216,4 +243,39 @@ test("rate limiter spaces calls at 300 RPM (200 ms)", async () => {
   });
   for (let i = 0; i < 3; i++) await c.get("/ping", {}, "a");
   assert.deepEqual(slept, [200, 200]);
+});
+
+test("concurrency: 20 simultaneous calls with sub-budget 10 send exactly 10", async () => {
+  const c = client(fakeFetch([200]));
+  const results = await Promise.allSettled(
+    Array.from({ length: 20 }, (_, i) => c.get("/ping", { i }, "meta")),
+  );
+  const ok = results.filter((r) => r.status === "fulfilled").length;
+  const aborted = results.filter(
+    (r) => r.status === "rejected" && r.reason instanceof BudgetExceededError,
+  ).length;
+  assert.equal(SUB_BUDGETS.meta, 10);
+  assert.equal(calls.length, 10);
+  assert.equal(ok, 10);
+  assert.equal(aborted, 10);
+  assert.equal(ledger().length, 10);
+});
+
+test("concurrency: 10 simultaneous calls are spaced 200 ms apart (real timers)", async () => {
+  const sentAt: number[] = [];
+  const base = fakeFetch([200]);
+  const c = new CgClient({
+    apiKey: FAKE_KEY,
+    dataDir: dir,
+    log: (l) => logs.push(l),
+    fetchImpl: (async (u: string | URL, i?: RequestInit) => {
+      sentAt.push(performance.now());
+      return base(u, i);
+    }) as typeof fetch,
+  });
+  open.push(c);
+  await Promise.all(Array.from({ length: 10 }, (_, i) => c.get("/ping", { i }, "a")));
+  assert.equal(sentAt.length, 10);
+  const gaps = sentAt.slice(1).map((t, i) => t - sentAt[i]!);
+  for (const g of gaps) assert.ok(g >= 195, `gap ${g.toFixed(1)} ms < 200 ms (burst)`);
 });

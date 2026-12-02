@@ -74,7 +74,13 @@ export class CgClient {
   private readonly logFn: (line: string) => void;
   private readonly minIntervalMs: number;
   private readonly timeoutMs: number;
-  private lastSentAt = -Infinity;
+  // Next free send slot. Claimed synchronously, so concurrent callers queue up
+  // instead of all reading the same value and firing in a burst.
+  private nextSlotAt = -Infinity;
+  // Calls reserved but not yet written to the ledger (in flight in this process).
+  private pendingTotal = 0;
+  private readonly pending = new Map<Question, number>();
+  private rawSeq = 0;
   private consecutive429 = 0;
   private closed = false;
   private readonly onExit = () => this.close();
@@ -108,14 +114,15 @@ export class CgClient {
     const pathQuery = buildPathQuery(endpoint, query);
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      this.checkBudget(question);
-      await this.throttle();
-
-      this.log(`GET ${pathQuery} [${question}]${attempt ? ` retry ${attempt}` : ""}`);
+      // Check + reserve happen in the same synchronous step: no await in between,
+      // so concurrent calls cannot all pass the check against the same ledger sum.
+      const release = this.reserveBudget(question);
       let status = 0;
       let body = "";
       let retryAfterMs: number | undefined;
       try {
+        await this.throttle();
+        this.log(`GET ${pathQuery} [${question}]${attempt ? ` retry ${attempt}` : ""}`);
         const res = await this.fetchImpl(BASE_URL + pathQuery, {
           method: "GET",
           headers: { accept: "application/json", "x-cg-pro-api-key": this.apiKey },
@@ -127,15 +134,18 @@ export class CgClient {
       } catch (err) {
         this.log(`network error on GET ${pathQuery}: ${(err as Error).name}: ${(err as Error).message}`);
       }
-
-      this.appendLedger({
-        ts: new Date(this.now()).toISOString(),
-        method: "GET",
-        path: pathQuery,
-        status,
-        bytes: Buffer.byteLength(body),
-        question,
-      });
+      try {
+        this.appendLedger({
+          ts: new Date(this.now()).toISOString(),
+          method: "GET",
+          path: pathQuery,
+          status,
+          bytes: Buffer.byteLength(body),
+          question,
+        });
+      } finally {
+        release(); // the call is now counted by the ledger itself
+      }
 
       if (status >= 200 && status < 300) {
         this.consecutive429 = 0;
@@ -195,23 +205,38 @@ export class CgClient {
     }
   }
 
-  private checkBudget(question: Question): void {
+  /** Synchronously checks ledger + in-flight reservations and reserves one call. */
+  private reserveBudget(question: Question): () => void {
     const { total, byQuestion } = this.usage();
-    if (total >= TOTAL_CAP) {
-      throw new BudgetExceededError(`spike cap reached: ${total}/${TOTAL_CAP} calls in ledger`);
-    }
-    const used = byQuestion[question] ?? 0;
-    if (used >= SUB_BUDGETS[question]) {
+    const totalWithPending = total + this.pendingTotal;
+    if (totalWithPending >= TOTAL_CAP) {
       throw new BudgetExceededError(
-        `sub-budget for question '${question}' reached: ${used}/${SUB_BUDGETS[question]}`,
+        `spike cap reached: ${totalWithPending}/${TOTAL_CAP} calls (ledger + in flight)`,
       );
     }
+    const pendingQ = this.pending.get(question) ?? 0;
+    const used = (byQuestion[question] ?? 0) + pendingQ;
+    if (used >= SUB_BUDGETS[question]) {
+      throw new BudgetExceededError(
+        `sub-budget for question '${question}' reached: ${used}/${SUB_BUDGETS[question]} (ledger + in flight)`,
+      );
+    }
+    this.pendingTotal++;
+    this.pending.set(question, pendingQ + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.pendingTotal--;
+      this.pending.set(question, (this.pending.get(question) ?? 1) - 1);
+    };
   }
 
   private async throttle(): Promise<void> {
-    const wait = this.lastSentAt + this.minIntervalMs - this.now();
-    if (wait > 0) await this.sleep(wait);
-    this.lastSentAt = this.now();
+    const now = this.now();
+    const sendAt = Math.max(now, this.nextSlotAt);
+    this.nextSlotAt = sendAt + this.minIntervalMs; // claimed before awaiting
+    if (sendAt > now) await this.sleep(sendAt - now);
   }
 
   private appendLedger(entry: LedgerEntry): void {
@@ -223,24 +248,31 @@ export class CgClient {
     fs.mkdirSync(dir, { recursive: true });
     const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
     const slug = pathQuery.replace(/^\//, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 120);
-    fs.writeFileSync(path.join(dir, `${stamp}_${slug}.json`), this.redact(body));
+    const seq = String(++this.rawSeq).padStart(4, "0"); // same-ms concurrent calls must not overwrite
+    fs.writeFileSync(path.join(dir, `${stamp}_${seq}_${slug}.json`), this.redact(body));
   }
 
+  // Atomic create: open(O_CREAT|O_EXCL) via flag "wx"; exactly one process wins.
+  // A stale lock (dead owner) is NOT removed automatically: "check pid, then
+  // delete, then create" would let two processes both reclaim it. Delete by hand.
   private acquireLock(): void {
-    for (let i = 0; i < 2; i++) {
-      try {
-        fs.writeFileSync(this.lockPath, String(process.pid), { flag: "wx" });
-        return;
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
-        const pid = readLockPid(this.lockPath);
-        if (pid !== undefined && isAlive(pid)) {
-          throw new LockError(`another spike process (pid ${pid}) holds ${this.lockPath}`);
-        }
-        fs.rmSync(this.lockPath, { force: true }); // stale lock from a dead process
-      }
+    let fd: number;
+    try {
+      fd = fs.openSync(this.lockPath, "wx");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      const pid = readLockPid(this.lockPath);
+      const state = pid === undefined ? "unreadable" : isAlive(pid) ? "alive" : "dead (stale lock)";
+      throw new LockError(
+        `lock ${this.lockPath} is held by pid ${pid ?? "?"} [${state}]; ` +
+          `if no spike process is running, delete the lock file by hand`,
+      );
     }
-    throw new LockError(`could not acquire ${this.lockPath}`);
+    try {
+      fs.writeSync(fd, String(process.pid));
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 
   private log(line: string): void {
