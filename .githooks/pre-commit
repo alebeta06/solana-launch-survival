@@ -27,12 +27,16 @@ if [[ -f .env ]]; then
   key="${key#\'}"; key="${key%\'}"
 
   if [[ -n "$key" ]]; then
+    # No `grep -q`: it exits on the first match, git diff gets SIGPIPE (141),
+    # pipefail makes the pipeline fail and the key slips through on big diffs.
     if git diff --cached --text --no-color --no-ext-diff \
-        | grep -qF -f <(printf '%s\n' "$key"); then
+        | grep -F -f <(printf '%s\n' "$key") >/dev/null; then
       unset key
       echo "BLOCKED: API key in staged changes" >&2
       exit 1
     fi
+  else
+    echo "WARNING: COINGECKO_API_KEY not found in .env; literal check skipped" >&2
   fi
   unset key
 fi
