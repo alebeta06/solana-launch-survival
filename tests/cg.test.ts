@@ -11,6 +11,7 @@ import {
   AuthError,
   RateLimitStopError,
   LockError,
+  HttpError,
   TOTAL_CAP,
   SUB_BUDGETS,
   type ClientOptions,
@@ -149,9 +150,13 @@ test("ledger line has the required fields and no auth", async () => {
   assert.equal(e!.path, "/onchain/pools/megafilter?networks=solana&page=2");
   assert.equal(e!.bytes, 12);
   const raw = fs.readdirSync(path.join(dir, "b"));
+  const ev = await c.getWithEvidence("/onchain/networks/solana/dexes", { page: 1 }, "a");
+  assert.equal(ev.pathQuery, "/onchain/networks/solana/dexes?page=1");
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+  assert.equal(fs.readFileSync(path.resolve(repoRoot, ev.rawFile), "utf8"), '{"plan":"x"}'); // rawFile is repo-relative
   // full query (no auth) is what lets each datum be traced to its request
   await c.get("/onchain/pools/megafilter", { networks: "solana", dexes: "pump-fun", sort: "pool_created_at_desc", page: 3 }, "b");
-  assert.equal(ledger()[1]!.path, "/onchain/pools/megafilter?networks=solana&dexes=pump-fun&sort=pool_created_at_desc&page=3");
+  assert.equal(ledger()[2]!.path, "/onchain/pools/megafilter?networks=solana&dexes=pump-fun&sort=pool_created_at_desc&page=3");
   assert.equal(raw.length, 1);
 });
 
@@ -278,4 +283,13 @@ test("concurrency: 10 simultaneous calls are spaced 200 ms apart (real timers)",
   assert.equal(sentAt.length, 10);
   const gaps = sentAt.slice(1).map((t, i) => t - sentAt[i]!);
   for (const g of gaps) assert.ok(g >= 195, `gap ${g.toFixed(1)} ms < 200 ms (burst)`);
+});
+
+test("non-retryable 4xx throws HttpError with status and redacted body, no retry", async () => {
+  const c = client(fakeFetch([400]));
+  const err = await c.get("/x", {}, "a").catch((e: unknown) => e);
+  assert.ok(err instanceof HttpError);
+  assert.equal(err.status, 400);
+  assert.ok(err.body.includes("[REDACTED]") && !err.body.includes(FAKE_KEY));
+  assert.equal(calls.length, 1);
 });

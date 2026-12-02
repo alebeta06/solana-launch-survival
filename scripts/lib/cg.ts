@@ -40,6 +40,12 @@ export class BudgetExceededError extends Error {}
 export class AuthError extends Error {}
 export class RateLimitStopError extends Error {}
 export class LockError extends Error {}
+/** Non-retryable HTTP error (e.g. 400/404/422). `body` is already key-redacted. */
+export class HttpError extends Error {
+  constructor(message: string, readonly status: number, readonly body: string) {
+    super(message);
+  }
+}
 
 export interface LedgerEntry {
   ts: string;
@@ -109,6 +115,15 @@ export class CgClient {
     query: Record<string, QueryValue>,
     question: Question,
   ): Promise<T> {
+    return (await this.getWithEvidence<T>(endpoint, query, question)).data;
+  }
+
+  /** Like get(), plus the exact path+query (no auth) and the raw file that backs the data. */
+  async getWithEvidence<T = unknown>(
+    endpoint: string,
+    query: Record<string, QueryValue>,
+    question: Question,
+  ): Promise<{ data: T; pathQuery: string; rawFile: string }> {
     if (this.closed) throw new Error("client is closed");
     if (!(question in SUB_BUDGETS)) throw new Error(`unknown question: ${question}`);
     const pathQuery = buildPathQuery(endpoint, query);
@@ -149,8 +164,8 @@ export class CgClient {
 
       if (status >= 200 && status < 300) {
         this.consecutive429 = 0;
-        this.saveRaw(question, pathQuery, body);
-        return JSON.parse(body) as T;
+        const rawFile = this.saveRaw(question, pathQuery, body);
+        return { data: JSON.parse(body) as T, pathQuery, rawFile };
       }
 
       if (status !== 0) this.log(`HTTP ${status} on GET ${pathQuery}: ${truncate(body, 1000)}`);
@@ -170,7 +185,9 @@ export class CgClient {
       }
 
       const retryable = status === 0 || status === 429 || status >= 500;
-      if (!retryable) throw new Error(`HTTP ${status} on GET ${pathQuery}`);
+      if (!retryable) {
+        throw new HttpError(`HTTP ${status} on GET ${pathQuery}`, status, this.redact(truncate(body, 1000)));
+      }
       if (attempt === MAX_RETRIES) {
         throw new Error(`GET ${pathQuery} failed after ${MAX_RETRIES} retries (last status ${status})`);
       }
@@ -243,13 +260,15 @@ export class CgClient {
     fs.appendFileSync(this.ledgerPath, this.redact(JSON.stringify(entry)) + "\n");
   }
 
-  private saveRaw(question: Question, pathQuery: string, body: string): void {
+  private saveRaw(question: Question, pathQuery: string, body: string): string {
     const dir = path.join(this.dataDir, question);
     fs.mkdirSync(dir, { recursive: true });
     const stamp = new Date(this.now()).toISOString().replace(/[:.]/g, "-");
     const slug = pathQuery.replace(/^\//, "").replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 120);
     const seq = String(++this.rawSeq).padStart(4, "0"); // same-ms concurrent calls must not overwrite
-    fs.writeFileSync(path.join(dir, `${stamp}_${seq}_${slug}.json`), this.redact(body));
+    const file = path.join(dir, `${stamp}_${seq}_${slug}.json`);
+    fs.writeFileSync(file, this.redact(body));
+    return path.relative(REPO_ROOT, file);
   }
 
   // Atomic create: open(O_CREAT|O_EXCL) via flag "wx"; exactly one process wins.
