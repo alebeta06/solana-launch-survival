@@ -12,33 +12,38 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 gitleaks protect --staged --redact -v --config .gitleaks.toml
 
-# (b) literal CoinGecko key from .env must not appear in staged changes.
-# .env is parsed, never sourced; the value never reaches argv or stdout.
+# (b) literal value of every *_KEY / *_SECRET / *_TOKEN in .env must not appear in staged changes.
+# .env is parsed, never sourced; values never reach argv or stdout.
+# Parsing follows dotenv: quoted value = up to the closing quote; unquoted value ends at the first '#'.
+# No `grep -q`: it exits on the first match, git diff gets SIGPIPE (141),
+# pipefail makes the pipeline fail and the secret slips through on big diffs.
+re_line='^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*(KEY|SECRET|TOKEN)[[:space:]]*=[[:space:]]*(.*)$'
+re_dq='^"([^"]*)"'
+re_sq="^'([^']*)'"
 if [[ -f .env ]]; then
-  key=""
+  vals=()
   while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line%$'\r'}"
-    if [[ "$line" =~ ^[[:space:]]*(export[[:space:]]+)?COINGECKO_API_KEY[[:space:]]*=[[:space:]]*(.*)$ ]]; then
-      key="${BASH_REMATCH[2]}"
+    if [[ "$line" =~ $re_line ]]; then
+      v="${BASH_REMATCH[3]}"
+      if [[ "$v" =~ $re_dq ]]; then v="${BASH_REMATCH[1]}"
+      elif [[ "$v" =~ $re_sq ]]; then v="${BASH_REMATCH[1]}"
+      else
+        v="${v%%#*}"                       # unquoted: comment starts at the first '#'
+        v="${v%"${v##*[![:space:]]}"}"     # trim trailing whitespace
+      fi
+      if [[ ${#v} -ge 8 ]]; then vals+=("$v"); fi
     fi
   done < .env
-  key="${key%"${key##*[![:space:]]}"}"           # trim trailing whitespace
-  key="${key#\"}"; key="${key%\"}"               # strip optional quotes
-  key="${key#\'}"; key="${key%\'}"
-
-  if [[ -n "$key" ]]; then
-    # No `grep -q`: it exits on the first match, git diff gets SIGPIPE (141),
-    # pipefail makes the pipeline fail and the key slips through on big diffs.
-    if git diff --cached --text --no-color --no-ext-diff \
-        | grep -F -f <(printf '%s\n' "$key") >/dev/null; then
-      unset key
-      echo "BLOCKED: API key in staged changes" >&2
-      exit 1
-    fi
-  else
-    echo "WARNING: COINGECKO_API_KEY not found in .env; literal check skipped" >&2
+  if [[ ${#vals[@]} -eq 0 ]]; then
+    echo "WARNING: no *_KEY/*_SECRET/*_TOKEN values found in .env; literal check skipped" >&2
+  elif git diff --cached --text --no-color --no-ext-diff \
+      | grep -F -f <(printf '%s\n' "${vals[@]}") >/dev/null; then
+    unset vals v
+    echo "BLOCKED: secret from .env in staged changes" >&2
+    exit 1
   fi
-  unset key
+  unset vals v
 fi
 
 exit 0
