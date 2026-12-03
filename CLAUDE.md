@@ -121,3 +121,23 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
 - **Tokens del piloto excluidos del análisis final.** Los 300 tokens de `data/raw/pilot/pilot-tokens.json`
   (con ellos se eligen los umbrales de "vivo") no entran en ninguna cifra de supervivencia ni de señales:
   hay que filtrarlos por `base_token_mint` y por `pool_address`.
+
+### Definición de "vivo" y diseño de señales (3 dic, tras el piloto)
+
+Decididas por Alejandro a partir de `docs/pilot.md` (§ Decisión). Donde contradigan una línea anterior de
+esta sección (p. ej., las ventanas o el landmark de las señales), prevalecen estas.
+
+- **Hora activa** = hora con volumen ≥ $1.
+- **Muerte con resolución HORARIA**: el token muere en la hora siguiente a su última hora activa, si
+  después hay ≥ 48 h con < $10 de volumen en cada 24 h (X = $10, H = 1, D = 2). Si no se han observado
+  esas 48 h, está **CENSURADO**. En todo caso, se censura en la fecha de descarga − margen de estabilidad.
+- **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
+  (en el análisis final **sí** se pide `/tokens/{mint}/pools`).
+- **Tokens que no alcanzan el umbral en las primeras 24 h** = **MUERTOS en t = 0**. Además, se publican
+  aparte (cuántos son, por launchpad).
+- **Horizontes publicados: 1 h, 6 h, 24 h, 7 d y 14 d.** Precisión ±1 h por el borde de la vela de
+  creación (limitación documentada).
+- **Sensibilidad:** todo se publica también con X = $100.
+- **Señales en dos preguntas.** Nada posterior a +1 h es predictor.
+  - **P1** (sobrevivir a la primera hora): solo con lo conocido al crear el token (launchpad y metadatos).
+  - **P2** (entre los vivos a +1 h, llegar a 7 d y a 14 d): con las señales de la primera hora.
