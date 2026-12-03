@@ -16,8 +16,8 @@ test("single $50 buy in hour 0 → dead, T = 1", () => {
   assert.deepEqual(deathOf(series(200, { 0: 50 }), 199), { status: "dead", T: 1, h_star: 0, revivals: 0 });
 });
 
-test("single $5 buy → dead, T = 0 (never sustained)", () => {
-  assert.deepEqual(deathOf(series(200, { 0: 5 }), 199), { status: "dead", T: 0, h_star: null, revivals: 0 });
+test("single $5 buy → dead, T = 0 (never sustained; h* = virtual creation hour −1)", () => {
+  assert.deepEqual(deathOf(series(200, { 0: 5 }), 199), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
 test("real activity until hour 30, then $5/day drip for 10 days → dead, T = 31", () => {
@@ -35,14 +35,14 @@ test("activity, 72 h of silence, activity again → dead at the first run, reviv
   assert.equal(r.revivals, 3);
 });
 
-test("activity until 20 h before the last observed hour → censored at the last observed hour", () => {
-  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 99, h_star: 79, revivals: 0 });
+test("activity until 20 h before the last observed hour → censored at the end of the last observed hour", () => {
+  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 100, h_star: 79, revivals: 0 });
 });
 
 test("boundary: exactly 48 h of observed silence → dead; 47 h → censored", () => {
   const v = series(100, range(0, 9, 100));
   assert.deepEqual(deathOf(v, 9 + 48), { status: "dead", T: 10, h_star: 9, revivals: 0 });
-  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 56, h_star: 9, revivals: 0 });
+  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 57, h_star: 9, revivals: 0 });
 });
 
 test("$10 spread over 10 hours of $1 → sustained (at the 10th hour)", () => {
@@ -52,12 +52,12 @@ test("$10 spread over 10 hours of $1 → sustained (at the 10th hour)", () => {
 test("$9.99 → not sustained (dead at T = 0)", () => {
   assert.deepEqual(deathOf(series(200, { 0: 9.99 }), 199).T, 0);
   // $8 in 8 hours of $1 plus $1.99 in the 9th: total $9.99 in 24 h.
-  assert.deepEqual(deathOf(series(200, { ...range(0, 7, 1), 8: 1.99 }), 199), { status: "dead", T: 0, h_star: null, revivals: 0 });
+  assert.deepEqual(deathOf(series(200, { ...range(0, 7, 1), 8: 1.99 }), 199), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
 test("24 h window is h−23..h: $5 at h0 + $5 at h23 sustains; $5 at h0 + $5 at h24 does not", () => {
   assert.equal(deathOf(series(200, { 0: 5, 23: 5 }), 199).h_star, 23);
-  assert.equal(deathOf(series(200, { 0: 5, 24: 5 }), 199).h_star, null);
+  assert.equal(deathOf(series(200, { 0: 5, 24: 5 }), 199).h_star, -1);
 });
 
 test("an hour below $1 is never sustained, even inside a $10+ window", () => {
@@ -73,6 +73,36 @@ test("gaps of ≤ 48 h between sustained hours keep the token alive; the first g
 
 test("hours after lastObservedHour are ignored", () => {
   assert.deepEqual(deathOf(series(300, { 0: 50, 200: 50 }), 100), { status: "dead", T: 1, h_star: 0, revivals: 0 });
+});
+
+test("virtual creation hour: no activity and 48 h observed → dead, T = 0", () => {
+  assert.deepEqual(deathOf(series(48, {}), 47), { status: "dead", T: 0, h_star: -1, revivals: 0 });
+});
+
+test("virtual creation hour: no activity and 20 h observed → censored, T = 20", () => {
+  assert.deepEqual(deathOf(series(20, {}), 19), { status: "censored", T: 20, h_star: -1, revivals: 0 });
+});
+
+test("virtual creation hour: no activity and 47 h observed → censored, T = 47 (boundary)", () => {
+  assert.deepEqual(deathOf(series(47, {}), 46), { status: "censored", T: 47, h_star: -1, revivals: 0 });
+});
+
+test("first sustained hour at 60 → dead, T = 0, and that activity counts as revival", () => {
+  const r = deathOf(series(200, { 60: 50 }), 199);
+  assert.equal(r.status, "dead");
+  assert.equal(r.T, 0);
+  assert.equal(r.h_star, -1);
+  assert.ok(r.revivals >= 1);
+});
+
+test("first sustained hour at 48 → dead, T = 0 (gap from the virtual hour is 49 h)", () => {
+  assert.deepEqual(deathOf(series(200, { 48: 50 }), 199), { status: "dead", T: 0, h_star: -1, revivals: 1 });
+});
+
+test("first sustained hour at 47 → normal rule (gap from the virtual hour is 48 h): h* = 47, T = 48", () => {
+  const r = deathOf(series(200, { 47: 50 }), 199);
+  assert.ok(r.h_star >= 47);
+  assert.deepEqual(r, { status: "dead", T: 48, h_star: 47, revivals: 0 });
 });
 
 test("input validation: bad lastObservedHour or volumes throw", () => {

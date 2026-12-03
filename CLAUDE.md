@@ -137,8 +137,17 @@ esta sección (p. ej., las ventanas o el landmark de las señales), prevalecen e
     siguientes. **MUERTE en T = h\* + 1** (horas desde la creación).
   - Si las 48 h posteriores a h\* no se han observado enteras (fecha de descarga − margen de estabilidad),
     el token está **CENSURADO** en la última hora observada.
-  - **Sin ninguna hora sostenida → MUERTO en t = 0.** Estos tokens se publican también aparte (cuántos
-    son, por launchpad). Corrige la línea anterior: "los que no alcanzan el umbral en las primeras 24 h".
+  - **Hora de creación VIRTUAL** (ajuste del 3 dic; sustituye a la versión de hoy "sin ninguna hora
+    sostenida → muerto en t = 0"). La creación cuenta como una hora sostenida virtual en h = −1, con la
+    misma regla:
+    - si no hay ninguna hora sostenida en 0..47 y esas 48 h se han observado → **MUERTO en T = 0**;
+    - si no hay ninguna y se han observado menos de 48 h → **CENSURADO**;
+    - si la primera hora sostenida es ≥ 48 → **MUERTO en T = 0**, y esa actividad cuenta como
+      reviviscencia.
+
+    Los muertos en T = 0 se publican también aparte (cuántos son, por launchpad).
+  - **Convención de tiempo: final de la hora** (ajuste del 3 dic). Muertos: T = h\* + 1. Censurados:
+    **T = lastObservedHour + 1**.
   - Una hora sostenida después de h\* + 48 es una **REVIVISCENCIA**: no cambia T, se cuenta y se publica.
 - **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
   (en el análisis final **sí** se pide `/tokens/{mint}/pools`).

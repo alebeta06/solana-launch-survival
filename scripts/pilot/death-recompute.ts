@@ -1,4 +1,5 @@
-// Pilot (no network): apply the exact death rule (src/survival/death.ts) to the 300 pilot tokens.
+// Pilot (no network): apply the exact death rule (src/survival/death.ts, with virtual creation hour and
+// end-of-hour convention) to the 300 pilot tokens.
 // Hourly series from the creation hour (h = 0 = candle containing pool_created_at):
 // curve candles starting before completed_at + destination candles from the hour of completed_at.
 // lastObservedHour = last complete hour before the token's earliest OHLCV fetch; stability margin = 0
@@ -29,7 +30,7 @@ const rows = A.tokens.map((t: any) => {
   if (comp != null) for (const c of dc) if (c[0]! >= Math.floor(comp / H) * H) add(c[0]!, c[5]!);
   const r = deathOf(v, lastObservedHour);
   return { dex: t.dex, mint: t.mint, lastObservedHour, ...r,
-    revival_observable: r.status === "dead" && r.h_star !== null && lastObservedHour > r.h_star + 48 };
+    revival_observable: r.status === "dead" && lastObservedHour > r.h_star + 48 };
 });
 
 const pct = (k: number, n: number) => (n ? +((100 * k) / n).toFixed(1) : null);
@@ -45,6 +46,8 @@ for (const g of groups) {
     dead_t0: deadBy(0), dead_t0_pct: pct(deadBy(0), n),
     dead_by_1h_pct: pct(deadBy(1), n), dead_by_6h_pct: pct(deadBy(6), n), dead_by_24h_pct: pct(deadBy(24), n),
     revival_at_risk: revRisk.length, revived: revived.length, revived_pct: pct(revived.length, revRisk.length),
+    dead_t0_with_revival: dead.filter((r: any) => r.T === 0 && r.revivals > 0).length,
+    censored_without_sustained_hour: xs.filter((r: any) => r.status === "censored" && r.h_star === -1).length,
     observed_hours_min: obs[0]! + 1, observed_hours_median: obs[Math.floor(obs.length / 2)]! + 1,
     short_observation_lt24h: xs.filter((r: any) => r.lastObservedHour < 23).length };
 }

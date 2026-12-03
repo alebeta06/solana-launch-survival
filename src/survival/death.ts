@@ -1,12 +1,14 @@
-// Death rule for a token (pure, no I/O). Decided 2026-12-03; see CLAUDE.md → "Definición de 'vivo'".
+// Death rule for a token (pure, no I/O). Decided 2026-12-03 (revised the same day: virtual creation hour and
+// end-of-hour time convention); see CLAUDE.md → "Definición de 'vivo'".
 //
 // Hours are counted from the creation hour (h = 0 is the hourly candle that contains pool_created_at).
+// Time convention: END of the hour, so T = k means "after hour k−1 ends".
 // - SUSTAINED hour h: volume[h] ≥ $1 AND the volume of the 24 h ending at h (h−23..h, rolling) ≥ $10.
-// - h* = the FIRST sustained hour not followed by any other sustained hour in the next 48 h (h*+1..h*+48).
-//   DEATH at T = h* + 1.
+// - The creation is a VIRTUAL sustained hour at h = −1, under the same rule.
+// - h* = the FIRST sustained hour (virtual one included) not followed by any other sustained hour in the next
+//   48 h (h*+1..h*+48). DEATH at T = h* + 1. With h* = −1 (no sustained hour in 0..47): DEAD at T = 0.
 // - If h*+1..h*+48 is not fully observed (h* + 48 > lastObservedHour), the token is CENSORED at
-//   T = lastObservedHour (the last observed hour; the caller already subtracts the stability margin).
-// - No sustained hour at all → DEAD at T = 0.
+//   T = lastObservedHour + 1 (the caller already subtracts the stability margin).
 // - A sustained hour after h* + 48 is a REVIVAL: T does not change; revivals = number of such hours.
 
 export const ACTIVE_HOUR_USD = 1;
@@ -17,7 +19,8 @@ export const QUIET_H = 48;
 export interface DeathResult {
   status: "dead" | "censored";
   T: number;
-  h_star: number | null;
+  /** −1 = the virtual creation hour (no real sustained hour in 0..47). */
+  h_star: number;
   revivals: number;
 }
 
@@ -38,21 +41,20 @@ export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): D
 
   // Sustained hours. The 24 h sum (h−23..h) is summed directly, not kept as a running total,
   // so floating-point drift cannot move a value across the $10 boundary.
-  const sustained: number[] = [];
+  const sustained: number[] = [-1]; // virtual sustained hour: the creation
   for (let h = 0; h < n; h++) {
     if (v[h]! < ACTIVE_HOUR_USD) continue;
     let sum = 0;
     for (let k = Math.max(0, h - SUSTAIN_WINDOW_H + 1); k <= h; k++) sum += v[k]!;
     if (sum >= SUSTAIN_USD) sustained.push(h);
   }
-  if (sustained.length === 0) return { status: "dead", T: 0, h_star: null, revivals: 0 };
 
   // h*: first sustained hour whose next sustained hour (if any) is more than 48 h later.
   for (let i = 0; i < sustained.length; i++) {
     const s = sustained[i]!;
     const next = sustained[i + 1];
     if (next !== undefined && next - s <= QUIET_H) continue;
-    if (s + QUIET_H > lastObservedHour) return { status: "censored", T: lastObservedHour, h_star: s, revivals: 0 };
+    if (s + QUIET_H > lastObservedHour) return { status: "censored", T: lastObservedHour + 1, h_star: s, revivals: 0 };
     const revivals = sustained.filter((h) => h > s + QUIET_H).length;
     return { status: "dead", T: s + 1, h_star: s, revivals };
   }

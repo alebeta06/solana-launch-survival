@@ -244,10 +244,10 @@ Registrada también en `CLAUDE.md` → "Definición de 'vivo' y diseño de seña
 |---|---|---|
 | Hora activa | volumen ≥ $1 | Separa el polvo (< $1: 7,2 % de las ventanas, 26,7 % en meteora-dbc) de las operaciones reales. Ver [c](#c-ventanas-con-volumen-0-y-en-polvo-0--volumen--1). |
 | Muerte (**corrige la regla anterior**, ambigua: "muere en la hora siguiente a su última hora activa si después hay ≥ 48 h con < $10 en cada 24 h") | **Hora sostenida** = volumen ≥ $1 y volumen de h−23..h (ventana móvil) ≥ $10. **h\*** = la primera hora sostenida sin otra hora sostenida en h\*+1..h\*+48. **Muerte en T = h\* + 1** (horas desde la creación). Implementada en `src/survival/death.ts` y probada en `tests/death.test.ts` | En 201 de 298 tokens toda la actividad ≥ $1 está en la hora de creación ([hallazgo previo](#hallazgo-previo-casi-toda-la-actividad-está-en-la-hora-de-creación)): con ventanas de 24 h se perdería cuándo muere de verdad. Con X = $10, H = 1, **D = 2: 0 de 127 revividos**, frente a 2 de 158 (1,3 %) con D = 1 ([d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)). H ≥ 2 declararía muertos desde la ventana 0 entre el 78 % y el 96 % de los tokens ([b](#b-horas-activas-por-ventana--de-ventanas), [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)). |
-| Censura | si h\*+1..h\*+48 no se ha observado entero (fecha de descarga − margen de estabilidad) → **censurado en la última hora observada** | El OHLCV puede añadir velas hacia atrás (`docs/spike.md` § c). El margen sale de la prueba de estabilidad (§ h), que aún no tiene el día 1. |
+| Censura | si h\*+1..h\*+48 no se ha observado entero (fecha de descarga − margen de estabilidad) → **censurado**; **T = lastObservedHour + 1** (convención de final de la hora; **corrige la versión de hoy**, que censuraba en T = lastObservedHour) | El OHLCV puede añadir velas hacia atrás (`docs/spike.md` § c). El margen sale de la prueba de estabilidad (§ h), que aún no tiene el día 1. Con final de la hora, muertos (T = h\* + 1) y censurados usan el mismo reloj. |
 | Volumen del token | curva hasta `completed_at` + destino desde `completed_at` + **demás pools del token** (`/tokens/{mint}/pools` en el análisis final) | Corrige la limitación de este piloto: aquí no se pidió y la actividad puede estar subestimada ([Descarga](#descarga)). |
-| Sin ninguna hora sostenida (**corrige** "sin umbral en las primeras 24 h") | **muerto en t = 0**, y además publicado aparte | 43 de 298 con X = $10 y H = 1 (73 con X = $100) ([d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)); con la regla exacta, 43 de 300 ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
-| Reviviscencia | hora sostenida después de h\* + 48: no cambia T, se cuenta y se publica | Con la regla exacta: 1 de 150 muertos con reviviscencia observable ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
+| Hora de creación virtual (**corrige la versión de hoy**, "sin ninguna hora sostenida → muerto en t = 0") | La creación es una hora sostenida **virtual en h = −1**, con la misma regla: sin hora sostenida en 0..47 y 48 h observadas → **muerto en T = 0**; sin ninguna y < 48 h observadas → **censurado**; primera hora sostenida ≥ 48 → **muerto en T = 0**, y esa actividad es reviviscencia. Los muertos en T = 0 se publican también aparte | 43 de 298 con X = $10 y H = 1 en [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads); con la regla final, **37 de 300**, y 6 tokens sin hora sostenida pasan a censurados por tener < 48 h observadas ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
+| Reviviscencia | hora sostenida después de h\* + 48: no cambia T, se cuenta y se publica | Con la regla final: 1 de 186 muertos con reviviscencia observable ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
 | Horizontes | **1 h, 6 h, 24 h, 7 d y 14 d**; precisión ±1 h por el borde de la vela de creación | La actividad se concentra en las primeras horas ([a](#a-cuantiles-del-volumen-por-ventana-usd), [b](#b-horas-activas-por-ventana--de-ventanas)): hacen falta horizontes por debajo de 24 h. La vela de la hora de creación empieza antes de la creación ([Método](#método-sin-red)). |
 | Sensibilidad | también con X = $100 | X = $100 cambia sobre todo el arranque: muertos desde la ventana 0, de 43 a 73 ([d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)). |
 | Señales | **P1** (sobrevivir a la primera hora): solo con lo conocido al crear el token (launchpad y metadatos). **P2** (entre los vivos a +1 h, llegar a 7 d y a 14 d): con las señales de la primera hora. Nada posterior a +1 h es predictor | Evita el sesgo de tiempo inmortal. Si la mayoría muere en la primera hora, una sola pregunta con landmark a +1 h dejaría fuera justo la decisión más frecuente. |
@@ -257,30 +257,34 @@ Registrada también en `CLAUDE.md` → "Definición de 'vivo' y diseño de seña
 
 ## Recálculo con la regla de muerte exacta
 
-Script sin red: `scripts/pilot/death-recompute.ts`, que aplica `deathOf` de `src/survival/death.ts` a los 300 tokens del piloto.
+**Versión final del 3 dic**, con hora de creación virtual en h = −1 y convención de final de la hora. **Corrige
+el recálculo anterior de hoy**, que daba 43 muertos en t = 0 y censuraba en T = lastObservedHour.
+
+Script sin red: `scripts/pilot/death-recompute.ts`, que aplica `deathOf` de `src/survival/death.ts` a los 300 tokens.
 Resultado por token: `data/raw/pilot/death-recompute.json`.
 
-- **Serie horaria** desde la hora de creación (h = 0 = la vela que contiene `pool_created_at`). Volumen = velas de la curva que empiezan antes de `completed_at` + velas del destino desde la hora de `completed_at`. Sin otros pools (limitación del piloto).
+- **Serie horaria** desde la hora de creación (h = 0 = la vela que contiene `pool_created_at`). Volumen = velas de la curva que empiezan antes de `completed_at` + velas del destino desde la hora de `completed_at`. **Sin otros pools** (limitación del piloto).
 - **Última hora observada** = la última hora completa antes de la descarga del token. **Margen de estabilidad = 0**, porque aún no está fijado; con margen habría más censurados.
-- **"Muertos con T ≤ x"** = muertos con T ≤ x, sobre **todos** los tokens (censurados incluidos en el denominador). **No es supervivencia**: es solo para comparar con las tablas de ventanas. Los censurados pueden morir antes de x.
-- **Reviviscencias**: tokens con al menos una, sobre los muertos con h\* y más de 48 h observadas después de h\* (los únicos en los que se puede ver).
+- **"Muertos con T ≤ x"** = muertos con T ≤ x, sobre **todos** los tokens (censurados incluidos en el denominador). **No es supervivencia**: es solo para comparar. Los censurados pueden morir antes de x.
+- **Reviviscencias**: tokens con al menos una, sobre los muertos con más de 48 h observadas después de h\* (los únicos en los que se puede ver; incluye h\* = −1).
 
-| Launchpad | n | Muertos en t = 0 | Muertos con T ≤ 1 h | T ≤ 6 h | T ≤ 24 h | Censurados | Reviviscencias (tokens / muertos con reviviscencia observable) | Horas observadas (mín. / mediana) |
+| Launchpad | n | Muertos en T = 0 | Muertos con T ≤ 1 | T ≤ 6 | T ≤ 24 | Censurados (sin hora sostenida) | Reviviscencias (tokens / muertos con reviviscencia observable) | Horas observadas (mín. / mediana) |
 |---|---|---|---|---|---|---|---|---|
-| pump-fun | 50 | 4 (8,0 %) | 70,0 % | 72,0 % | 76,0 % | 12 (24,0 %) | 0 / 34 (0,0 %) | 25 / 94 |
-| meteora-dbc | 50 | 21 (42,0 %) | 74,0 % | 80,0 % | 80,0 % | 10 (20,0 %) | 0 / 19 (0,0 %) | 29 / 86 |
-| raydium-launchlab | 50 | 1 (2,0 %) | 64,0 % | 76,0 % | 84,0 % | 6 (12,0 %) | 1 / 43 (2,3 %) | 26 / 123 |
-| letsbonk-fun | 50 | 2 (4,0 %) | 6,0 % | 6,0 % | 6,0 % | 47 (94,0 %) | 0 / 1 (0,0 %) | 24 / 40 |
-| stonkfun | 50 | 13 (26,0 %) | 46,0 % | 48,0 % | 48,0 % | 25 (50,0 %) | 0 / 11 (0,0 %) | 24 / 50 |
-| bags-fm | 50 | 2 (4,0 %) | 78,0 % | 88,0 % | 90,0 % | 4 (8,0 %) | 0 / 42 (0,0 %) | 25 / 107 |
-| ALL | 300 | 43 (14,3 %) | 56,3 % | 61,7 % | 64,0 % | 104 (34,7 %) | 1 / 150 (0,7 %) | 24 / 77 |
+| pump-fun | 50 | 4 (8,0 %) | 70,0 % | 72,0 % | 76,0 % | 12 (24,0 %; 0) | 0 / 38 (0,0 %) | 25 / 94 |
+| meteora-dbc | 50 | 19 (38,0 %) | 70,0 % | 76,0 % | 76,0 % | 12 (24,0 %; 2) | 0 / 37 (0,0 %) | 29 / 86 |
+| raydium-launchlab | 50 | 1 (2,0 %) | 64,0 % | 76,0 % | 84,0 % | 6 (12,0 %; 0) | 1 / 44 (2,3 %) | 26 / 123 |
+| letsbonk-fun | 50 | 0 (0,0 %) | 2,0 % | 2,0 % | 2,0 % | 49 (98,0 %; 2) | 0 / 1 (0,0 %) | 24 / 40 |
+| stonkfun | 50 | 11 (22,0 %) | 42,0 % | 44,0 % | 44,0 % | 27 (54,0 %; 2) | 0 / 22 (0,0 %) | 24 / 50 |
+| bags-fm | 50 | 2 (4,0 %) | 78,0 % | 88,0 % | 90,0 % | 4 (8,0 %; 0) | 0 / 44 (0,0 %) | 25 / 107 |
+| ALL | 300 | 37 (12,3 %) | 54,3 % | 59,7 % | 62,0 % | 110 (36,7 %; 6) | 1 / 186 (0,5 %) | 24 / 77 |
 
 [medido]
-- **Muertos en t = 0: 43 de 300 (14,3 %)**, los mismos 43 que "muertos desde la ventana 0" con X = $10 y H = 1 en [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads). Están concentrados en meteora-dbc (21) y stonkfun (13).
-- **Muertos con T ≤ 1 h: 56,3 %**: el grueso muere en la hora de creación.
-- **Reviviscencias: 1 de 150** muertos con reviviscencia observable (0,7 %): `sYuDRP9oHnGUaNeg6MfPTP1fwCxWLtkEAcmWmatdUV8` (raydium-launchlab), con h\* = 0, T = 1 y 1 hora sostenida después de h\* + 48.
-- El otro revivido de [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads) (`BW6RXatD…`, bags-fm) ya no lo es: su hora de $342 del día 1 y la de $346 del día 3 están a ≤ 48 h, así que con la regla horaria sigue vivo hasta la segunda (h\* = 90, T = 91, 0 reviviscencias).
+- **Muertos en T = 0: 37 de 300 (12,3 %)**, frente a 43 con la versión anterior: los **6 tokens sin hora sostenida y con < 48 h observadas** (2 en letsbonk-fun, 2 en meteora-dbc y 2 en stonkfun) pasan a censurados.
+- **Ningún muerto en T = 0 tiene reviviscencia**: ningún token tiene su primera hora sostenida en la 48 o después.
+- **Muertos con T ≤ 1: 54,3 %.**
+- **Reviviscencias: 1 de 186 (0,5 %)**: `sYuDRP9oHnGUaNeg6MfPTP1fwCxWLtkEAcmWmatdUV8` (raydium-launchlab), con h\* = 0, T = 1 y 1 hora sostenida después de h\* + 48.
+- `BW6RXatD…` (bags-fm), que salía revivido en [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads), no lo es con la regla horaria: sus horas de $342 (día 1) y $346 (día 3) están a ≤ 48 h, así que h\* = 90, T = 91, sin reviviscencias.
 
-[inferido] **Los censurados (34,7 %) no son "vivos"**: casi todos son tokens con poca observación, a los que les faltan las 48 h después de h\*.
-- letsbonk-fun tiene un 94 % de censurados, con una mediana de 40 h observadas, porque su ID empieza el 2026-12-01.
-- Con 14 días de seguimiento la proporción caerá, pero los tokens de los últimos ~2 días antes de la descarga siempre saldrán censurados.
+[inferido]
+- **Los censurados (36,7 %) no son "vivos"**: casi todos son tokens con poca observación, a los que les faltan las 48 h después de h\*. letsbonk-fun tiene un 98 % de censurados, con una mediana de 40 h observadas, porque su ID empieza el 2026-12-01. Con 14 días de seguimiento la proporción caerá, pero los tokens de los últimos ~2 días antes de la descarga siempre saldrán censurados.
+- **En meteora-dbc, los muertos en T = 0 (19 de 50, 38,0 %) pueden estar inflados**: el piloto no incluye los demás pools del token, y en el conjunto A del spike (`docs/spike.md` § c) **12 de 17 tokens de Meteora DBC tenían también un pool en `pumpswap`**. Si la actividad de un token pasa a otro pool que no sea el destino de `launchpad_details`, aquí cuenta como muerto. En el análisis final se resuelve pidiendo `/tokens/{mint}/pools`.
