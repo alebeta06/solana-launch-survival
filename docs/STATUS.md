@@ -1,4 +1,4 @@
-# STATUS — 2026-12-03 (fin de la sesión del día 2, tras el piloto)
+# STATUS — 2026-12-03 (fin de la sesión del día 2: piloto y regla de muerte cerrada)
 
 Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Etiquetas: [medido] / [inferido].
 
@@ -12,7 +12,10 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Etiquetas:
   - tope total de 3.000 y subpresupuestos por pregunta (`h` = 150 y `pilot` = 600, añadidos hoy);
   - lockfile atómico, la clave tachada en todas las salidas, y `getWithEvidence` (petición exacta + fichero raw).
 
-  22 tests sin red (`npm test`); las mutaciones del cliente las detectan (hoy, también `h: 149` y `pilot: 601`).
+  22 tests sin red del cliente; las mutaciones las detectan (hoy, también `h: 149` y `pilot: 601`).
+- **Regla de muerte cerrada**: función pura `deathOf` en `src/survival/death.ts`. Tiene 19 tests sintéticos con respuesta conocida
+  en `tests/death.test.ts`, y 9 de 9 mutaciones detectadas (umbrales, ventana de 23 h, 47 h, hueco, censura, T, hora virtual
+  y censura sin +1). **`npm test`: 41 de 41.** Regla vigente en `CLAUDE.md` → "Definición de 'vivo' y diseño de señales (regla vigente)".
 - **Spike respondido**: a, b, g, c (con el recheck del conjunto B), d, e, f y h.
 - **Snapshot de cohortes** (día 1): `data/raw/snapshots/cohorts-2026-12-02.jsonl`, 29.241 pools / **28.770** en el análisis (< 7 días en `captured_at`).
 - **Muestras del día 2** (sorteadas y guardadas antes de pedirlas): `data/raw/spike/samples-2026-12-03.json` (d ⊂ f ⊂ e, por launchpad) y
@@ -51,27 +54,45 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Etiquetas:
   - mediana del volumen = $0 desde la ventana 1;
   - con X = $10 y H = 1, revividos 2 de 158 (D = 1) y 0 de 127 (D = 2);
   - polvo, 7,2 % de las ventanas (26,7 % en meteora-dbc); precio plano con volumen, 2 de 367.
-- **Decisiones de Alejandro sobre "vivo"** (`CLAUDE.md` → "Definición de 'vivo'…", y `docs/pilot.md` § Decisión):
-  - hora activa ≥ $1;
-  - muerte horaria tras ≥ 48 h con < $10 en cada 24 h (X = $10, H = 1, D = 2); censura si no se han observado esas 48 h;
+- **Decisiones de Alejandro sobre "vivo"** (vigentes en `CLAUDE.md`; historial y porqué en `docs/pilot.md` § Decisión):
+  - hora sostenida = ≥ $1 y ≥ $10 en h−23..h;
+  - hora de creación virtual en h = −1;
+  - muerte en T = h\* + 1 si no hay otra hora sostenida en las 48 h siguientes;
+  - censura en T = lastObservedHour + 1 si esas 48 h no se han observado;
+  - reviviscencias contadas;
   - volumen de todos los pools del token;
-  - los tokens sin umbral en las primeras 24 h, muertos en t = 0 (y publicados aparte);
-  - horizontes 1 h, 6 h, 24 h, 7 d y 14 d; sensibilidad con X = $100;
-  - señales en dos preguntas, P1 y P2.
+  - horizontes 1 h, 6 h, 24 h, 7 d y 14 d; sensibilidad con $100;
+  - señales en dos preguntas (P1 y P2);
+  - los 300 tokens del piloto, excluidos.
+- **Recálculo del piloto con la regla vigente** (sin red, margen = 0; `docs/pilot.md` § Recálculo):
+  - **37 de 300 muertos en T = 0** (12,3 %);
+  - **muertos con T ≤ 1: 54,3 %** (sobre todos, no es supervivencia);
+  - **censurados: 110 (36,7 %)**, sobre todo por falta de observación (letsbonk-fun, 98 %);
+  - **reviviscencias: 1 de 186 (0,5 %)**;
+  - [inferido] en meteora-dbc (38 % muertos en T = 0) puede estar inflado por no incluir los demás pools del token.
 
 ## Qué falta
 
-- **Mañana (Alejandro): volver a descargar el OHLCV hour de los 40 pools** de `data/raw/spike/h/ohlcv-stability-pools.json` y compararlo con el día 0 (`h/summary.json` → `ohlcv_baseline`).
+**Mañana:**
+- **Prueba de estabilidad del OHLCV**: volver a descargar el OHLCV hour de los 40 pools de `data/raw/spike/h/ohlcv-stability-pools.json`
+  (40 llamadas, `question: "h"`) y compararlo con el día 0 (`h/summary.json` → `ohlcv_baseline`): velas y volúmenes retroactivos.
+- **Margen de censura**: fijarlo con el resultado de la prueba de estabilidad (hoy, margen = 0 en el recálculo).
+- **Cliente de Helius** para el contraste con la cadena: la URL lleva la clave en la query, así que **nunca** se registra, imprime ni guarda;
+  se redacta como la de CoinGecko. Con su presupuesto y sus tests, como `scripts/lib/cg.ts`.
+- **Nueva captura de cohortes**: las del snapshot del 2 de diciembre caducan hacia el 9 (megafilter deja de listar los pools de > ~7 días),
+  así que hay que capturar las cohortes nuevas antes de que se poden.
+  - Presupuesto: el ledger del spike está en 2.609 de 3.000 (quedan 391). La captura del 2 de diciembre costó 1.525 llamadas, así que hará falta ampliar el tope; la decisión es de Alejandro.
+
+**Después:**
 - **¿Empieza la poda por inactividad antes de los 7 días?** Si es así, las cohortes más antiguas del snapshot estarían sesgadas al alza.
-- **Contraste con RPC** (CLAUDE.md, punto 3):
+- **Contraste con RPC**:
   - si alguno de los 41 tokens con mint/freeze `null` tiene autoridad activa;
   - la cobertura del Beta de holders;
   - por qué gradúan al instante bags-fm y meteora-dbc.
-- **Margen de estabilidad para la censura**: sale de la prueba de h (falta el día 1).
-- **Recalcular sin red con los datos del piloto** las tasas de revividos con la regla horaria decidida (el piloto las midió con ventanas ancladas en la creación).
 - **Análisis final**:
-  - pedir también `/tokens/{mint}/pools`, porque el volumen incluye todos los pools del token;
-  - excluir los 300 tokens del piloto.
+  - pedir también `/tokens/{mint}/pools`;
+  - excluir los 300 tokens del piloto;
+  - usar `deathOf` con el margen de estabilidad.
 - **Señales de P1** (launchpad y metadatos al crear) **y de P2** (primera hora): definir qué se captura y cómo, sin nada posterior a +1 h.
 - **letsbonk-fun**: solo hay cohortes desde 2026-12-01T15:00Z.
 - No hay pipeline de ingesta ni base de datos (todavía no se ha pedido).
@@ -90,6 +111,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Etiquetas:
 | [inferido] 3,09–4,84 llamadas/token; ~90.700 tokens viables en una pasada | spike.md § h |
 | [medido] 67 % de los tokens del piloto solo operan ≥ $1 en su hora de creación | pilot.md § Hallazgo previo |
 | [medido] Revividos con X = $10, H = 1: 2 de 158 (D = 1), 0 de 127 (D = 2) | pilot.md § d |
+| [medido] Regla vigente sobre el piloto: 37 de 300 muertos en T = 0; 110 censurados; 1 de 186 reviviscencias | pilot.md § Recálculo |
 
 ## Llamadas gastadas
 

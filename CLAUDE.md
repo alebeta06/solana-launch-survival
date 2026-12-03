@@ -100,16 +100,15 @@ por bots de volumen: medirlo antes de descartarlo.
 
 Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arriba donde lo contradigan.
 
-- **Ventanas: 24 h, 7 d y 14 d.** 30 d queda descartada porque megafilter solo lista las cohortes
-  completas ~7 días (`docs/spike.md` § b), así que no se puede reconstruir hacia atrás.
+- **Seguimiento: hasta 14 d.** 30 d queda descartada porque megafilter solo lista las cohortes completas
+  ~7 días (`docs/spike.md` § b), así que no se puede reconstruir hacia atrás. Los horizontes publicados
+  están en la subsección de abajo.
 - **Cohortes hacia delante.** Se siguen las cohortes a partir de los snapshots de direcciones
-  (`data/raw/snapshots/`). La supervivencia se mide por **TOKEN**, agregando la curva, el pool de
-  destino y cualquier otro pool del token.
+  (`data/raw/snapshots/`). La supervivencia se mide por **TOKEN** (volumen: ver abajo).
 - **Graduación:** siempre con `launchpad_details` (`pools/multi`). Nunca con el criterio "tiene un pool
   en otro dex", que da falsos positivos (§ e).
-- **Señales = "señales de la primera hora"**, con análisis por landmark a +1 h desde la creación.
-  Nada que ocurra después del landmark puede ser predictor (sesgo de tiempo inmortal). Se publican
-  como **descartadas**, cada una con su dato:
+- **Señales descartadas**, que se publican como tales, cada una con su dato (el diseño de señales vigente,
+  P1/P2, está abajo):
   - mint/freeze authority: 0 de 79 activas (§ f);
   - `is_honeypot`: siempre `"unknown"` (§ f);
   - concentración de holders: no se puede reconstruir hacia atrás con CoinGecko (§ d).
@@ -118,42 +117,36 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
 - **RPC: Helius**, para el contraste con la cadena. `HELIUS_API_KEY` va en `.env`. Su URL lleva la
   clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
   igual que la de CoinGecko.
-- **Tokens del piloto excluidos del análisis final.** Los 300 tokens de `data/raw/pilot/pilot-tokens.json`
-  (con ellos se eligen los umbrales de "vivo") no entran en ninguna cifra de supervivencia ni de señales:
-  hay que filtrarlos por `base_token_mint` y por `pool_address`.
 
-### Definición de "vivo" y diseño de señales (3 dic, tras el piloto)
+### Definición de "vivo" y diseño de señales (regla vigente)
 
-Decididas por Alejandro a partir de `docs/pilot.md` (§ Decisión). Donde contradigan una línea anterior de
-esta sección (p. ej., las ventanas o el landmark de las señales), prevalecen estas.
+Historial de decisiones y su porqué: `docs/pilot.md` § Decisión
+
+Implementada como función pura en `src/survival/death.ts` (`deathOf`), con tests en `tests/death.test.ts`.
+Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que contiene `pool_created_at`).
+**Convención de tiempo: final de la hora** (T = k significa "al acabar la hora k − 1").
 
 - **Hora activa** = hora con volumen ≥ $1.
-- **Regla de muerte** (corrige la del 3 dic, "muere en la hora siguiente a su última hora activa si
-  después hay ≥ 48 h con < $10 en cada 24 h", que era ambigua). Implementada como función pura en
-  `src/survival/death.ts`, con tests en `tests/death.test.ts`:
-  - **Hora SOSTENIDA** = volumen ≥ $1 **y** volumen de las 24 h que acaban en ella (h−23..h, ventana
-    móvil) ≥ $10.
-  - **h\*** = la PRIMERA hora sostenida que no va seguida de ninguna otra hora sostenida en las 48 h
-    siguientes. **MUERTE en T = h\* + 1** (horas desde la creación).
-  - Si las 48 h posteriores a h\* no se han observado enteras (fecha de descarga − margen de estabilidad),
-    el token está **CENSURADO** en la última hora observada.
-  - **Hora de creación VIRTUAL** (ajuste del 3 dic; sustituye a la versión de hoy "sin ninguna hora
-    sostenida → muerto en t = 0"). La creación cuenta como una hora sostenida virtual en h = −1, con la
-    misma regla:
-    - si no hay ninguna hora sostenida en 0..47 y esas 48 h se han observado → **MUERTO en T = 0**;
-    - si no hay ninguna y se han observado menos de 48 h → **CENSURADO**;
-    - si la primera hora sostenida es ≥ 48 → **MUERTO en T = 0**, y esa actividad cuenta como
-      reviviscencia.
-
-    Los muertos en T = 0 se publican también aparte (cuántos son, por launchpad).
-  - **Convención de tiempo: final de la hora** (ajuste del 3 dic). Muertos: T = h\* + 1. Censurados:
-    **T = lastObservedHour + 1**.
-  - Una hora sostenida después de h\* + 48 es una **REVIVISCENCIA**: no cambia T, se cuenta y se publica.
+- **Hora sostenida** = hora activa **y** volumen de las 24 h que acaban en ella (h−23..h, ventana
+  móvil) ≥ $10.
+- **Hora de creación virtual**: la creación cuenta como una hora sostenida en **h = −1**.
+- **h\*** = la PRIMERA hora sostenida (la virtual incluida) que no va seguida de ninguna otra hora
+  sostenida en las 48 h siguientes (h\*+1..h\*+48).
+- **Muerte en T = h\* + 1.** Con h\* = −1 (ninguna hora sostenida en 0..47), **muerto en T = 0**. Los
+  muertos en T = 0 se publican también aparte (cuántos son, por launchpad).
+- **Censura:** si h\*+1..h\*+48 no se ha observado entero, el token está **CENSURADO** en
+  **T = lastObservedHour + 1**. La última hora observada es la de descarga menos el margen de
+  estabilidad. Incluye los tokens sin hora sostenida con menos de 48 h observadas.
+- **Reviviscencia** = hora sostenida después de h\* + 48. No cambia T; se cuenta y se publica.
 - **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
-  (en el análisis final **sí** se pide `/tokens/{mint}/pools`).
+  (en el análisis final se pide `/tokens/{mint}/pools`).
 - **Horizontes publicados: 1 h, 6 h, 24 h, 7 d y 14 d.** Precisión ±1 h por el borde de la vela de
   creación (limitación documentada).
-- **Sensibilidad:** todo se publica también con X = $100.
-- **Señales en dos preguntas.** Nada posterior a +1 h es predictor.
+- **Sensibilidad:** todo se publica también con X = $100 (umbral de 24 h de la hora sostenida = $100 en
+  lugar de $10).
+- **Señales en dos preguntas.** Nada posterior a +1 h es predictor (sesgo de tiempo inmortal).
   - **P1** (sobrevivir a la primera hora): solo con lo conocido al crear el token (launchpad y metadatos).
   - **P2** (entre los vivos a +1 h, llegar a 7 d y a 14 d): con las señales de la primera hora.
+- **Tokens del piloto excluidos del análisis final.** Los 300 tokens de `data/raw/pilot/pilot-tokens.json`
+  no entran en ninguna cifra de supervivencia ni de señales: hay que filtrarlos por `base_token_mint` y
+  por `pool_address`.
