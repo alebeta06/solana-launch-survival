@@ -1,9 +1,9 @@
-# Spike día 1 — viabilidad de los datos (preguntas a, b, g, c)
+# Spike — viabilidad de los datos (día 1: a, b, g, c · día 2: recheck de c, d, e, f, h)
 
 a, b y g: ejecutadas el 2026-12-02 entre 18:48 y 18:56 UTC; c: el mismo día entre 19:22 y 19:29 UTC.
 Día 2 (2026-12-03, 17:37–17:52 UTC): meta (`/key`) y recheck del conjunto B de c.
 Todas las llamadas pasaron por `scripts/lib/cg.ts` (ledger en `data/raw/spike/ledger.jsonl`). Este
-documento cubre a, b, g y c; d, e, f y h quedan pendientes.
+documento cubre a, b, g y c (día 1) y d, e, f y h (día 2, más abajo).
 
 **Convenciones**
 - **[medido]**: sale directamente de una respuesta guardada. **[inferido]**: es una interpretación
@@ -255,3 +255,30 @@ así que quedan excluidos por sesgo, aunque siguen en el fichero. La regla y los
 | letsbonk-fun | 1.139 | **1.139** | 0 |
 | bags-fm | 820 | **789** | 31 |
 | **Total** | **29.241** | **28.770** | 471 |
+
+---
+
+# Día 2 (2026-12-03): preguntas d, e, f y h
+
+**Muestras (sin red, guardadas antes de pedir nada)**: `scripts/spike/dfh-sample.ts` →
+`data/raw/spike/samples-2026-12-03.json`. Marco: `data/raw/snapshots/cohorts-2026-12-02.jsonl`, solo
+pools con `captured_at − pool_created_at < 7 d` (28.770). Por launchpad, una permutación al azar
+(`node:crypto randomInt`, Fisher–Yates) sin mints repetidos: **e = los 200 primeros, f = los 20 primeros,
+d = los 10 primeros** (muestras anidadas: los tokens de d están también en f y en e, lo que permite cruzarlos).
+Descarga: `scripts/spike/dfh-fetch.ts <fase>` (índice por llamada con petición, estado y raw en
+`data/raw/spike/<q>/index-<fase>-*.json`). Análisis sin red: `scripts/spike/dfh-analyze.ts <fase>`.
+
+## d. Holders: ¿hay datos del momento del lanzamiento? (90 llamadas de 100)
+
+Abreviaturas: `HC(m)` = `/onchain/networks/solana/tokens/m/holders_chart?days=7`;
+`TH(m)` = `/onchain/networks/solana/tokens/m/top_holders?holders=40`. Muestra: 10 tokens por launchpad
+(60) para `HC` y los 5 primeros de cada launchpad (30) para `TH`. Resumen por token:
+`d/summary.json` (índice `d/index-d-2026-12-03T18-05-29-544Z.json`).
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Los dos endpoints existen y responden en tokens pequeños: 90 de 90 con 200**, ningún 404. La doc los marca como **Beta**. `holders_chart` admite `days` = `7` ("all data", sin intervalos fijos), `30` (diario) o `max` (semanal). `top_holders` admite como mucho 40 holders en Solana. | Ledger: 90 llamadas con `question: "d"`, todas con status 200. Doc: docs.coingecko.com/reference/token-holders-chart-token-address y /reference/top-token-holders-token-address. | — |
+| [medido] **`holders_chart` da solo el NÚMERO de holders en el tiempo** (`token_holders_list: [[timestamp, count], …]`), no su concentración. Puntos por token: de 0 a 26 (mediana 9) en 7 días, a intervalos irregulares de horas. **3 de 60 vienen vacíos** (`token_holders_list: []`, con 200): uno de meteora-dbc, uno de pump-fun y uno de raydium-launchlab. | `HC(5E7f3ycfzZQZ5g6MspsNnN9xc4uYjiLxDbrkUk1mBAGS)` → `d/2026-12-03T18-05-09-*_0001` (9 puntos, todos con count = 1). Vacíos: `HC(9A3wjABTVDzQ8LbziVmApKghsv37R92xFTXYuNwqeFER)` → `d/2026-12-03T18-05-18-037Z_0037`, `HC(7EfGo7X7h8pLaxR2LWhEtXMDM11eh7PvxYUFcxgApump)` → `d/2026-12-03T18-05-22-272Z_0056`, `HC(CzznoUVAsYrvEJFfKLq2p7YVjEwTsy1cVf1GYj8kJDK5)` → `d/2026-12-03T18-05-25-868Z_0073`. | — |
+| [medido] **Primer timestamp frente a `pool_created_at`** (47 tokens con puntos y creados hace menos de 7 días, para que `days=7` no recorte el principio): el primer punto llega **en ≤ 1 h en 24 de 47** y **en ≤ 6 h en 32 de 47**. Ninguno es anterior a la creación. Diferencia mediana por launchpad: bags-fm 0,26 h · letsbonk-fun 0,51 h · meteora-dbc 1,18 h · raydium-launchlab 1,34 h · pump-fun 8,15 h · stonkfun 9,43 h. Máximo: **83,75 h** (pump-fun `8UdKdHHY…pump`, creado el 2026-11-26T22:57Z, primer punto el 2026-11-30T10:42Z). En 25 de 47, el primer punto vale 1 holder. | Ejemplos: `HC(AFdoRNvcg3m7qAsvhv3zcg8bUZftfys5ZQhcyENFrPKN)` (creado 03:42:59Z, primer punto 03:46:34Z) → `d/2026-12-03T18-05-10-643Z_0005`; `HC(8UdKdHHYwv3MHYtA6mJgJRgCMxLiDg2N5Y3pBoRQpump)` → `d/2026-12-03T18-05-23-085Z_0060`. Tabla completa en `d/summary.json` → `chart`. | [inferido] El número de holders **sí tiene histórico desde cerca del lanzamiento en la mitad de los tokens**, pero no en todos. En pump-fun y stonkfun, la mediana empieza 8–9 h tarde. Para tokens de más de 7 días habría que pedir `days=30`, que es diario, y no se ha probado. |
+| [medido] **`top_holders` es una foto actual**: un solo `last_updated_at` por token (26 de 30 son del 2026-12-03; los demás, del 25-11, 28-11, 01-12 y 02-12) y ningún histórico. **En 19 de 30 tokens devuelve un único holder con ~100 %**. Es la cuenta de la curva, etiquetada `"LP"` en pump-fun, `"Pool Authority"` en bags-fm/meteora-dbc y **sin etiqueta (`null`)** en letsbonk-fun, raydium-launchlab y stonkfun. | `TH(5E7f3ycfzZQZ5g6MspsNnN9xc4uYjiLxDbrkUk1mBAGS)` (1 holder, "Pool Authority", 100 %) → `d/2026-12-03T18-05-09-896Z_0002`; `TH(9xPjbgyv5pzKS2tsvLS4JStUkqskbwRovNuTnHdoJza1)` (1 holder, "LP", 100 %) → `d/2026-12-03T18-05-20-192Z_0047`. | [inferido] Que la curva tenga el 100 % mientras hay compradores (según `HC`) apunta a cobertura incompleta del Beta. Como la cuenta de la curva no siempre está etiquetada, no se puede excluir de forma fiable para calcular la concentración. |
+| [inferido] **La concentración de holders en el lanzamiento no se puede reconstruir hacia atrás con CoinGecko**: `top_holders` solo da la foto actual (y dominada por la curva), y `holders_chart` solo da el número de holders, no su reparto. Si la concentración es una señal, hay que capturarla en el momento (lo que exige ingesta casi en tiempo real) o calcularla on-chain. El número de holders sí puede usarse como señal temprana en ~la mitad de los tokens. | Filas anteriores. | Comprobar on-chain (RPC) los holders de algún token para medir la cobertura del Beta. |
