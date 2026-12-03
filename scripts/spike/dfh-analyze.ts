@@ -129,4 +129,42 @@ if (phase === "d") {
   });
   save("e", "tp-summary", { index: ix.file, rows });
   for (const x of rows) console.log(x.dex, x.mint.slice(0, 8), "completed", x.completed, "curveInTP", x.curve_in_tp, "destInTP", x.destination_in_tp, "others", JSON.stringify(x.other_dex_pools), x.rawFile?.split("/").at(-1)?.slice(0, 30));
+} else if (phase === "f") {
+  const ix = latest("f", "f");
+  const rows: any[] = [];
+  for (const r of ix.requests) {
+    if (r.status !== 200) { rows.push({ mint: r.key, dex: r.dex, status: r.status }); continue; }
+    const a = raw(r.rawFile).data.attributes;
+    rows.push({ mint: r.key, dex: r.dex, status: 200, rawFile: r.rawFile,
+      mint_authority: a.mint_authority, freeze_authority: a.freeze_authority, is_honeypot: a.is_honeypot,
+      gt_score: a.gt_score, gt_score_details: a.gt_score_details, gt_verified: a.gt_verified, is_nsfw: a.is_nsfw,
+      has_website: (a.websites ?? []).length > 0, has_twitter: !!a.twitter_handle, has_telegram: !!a.telegram_handle,
+      has_discord: !!a.discord_url, has_description: !!a.description, has_image: !!a.image_url,
+      categories_n: (a.categories ?? []).length, coingecko_coin_id: a.coingecko_coin_id,
+      holders_count: a.holders?.count ?? null, top10: a.holders?.distribution_percentage?.top_10 ?? null,
+      holders_last_updated: a.holders?.last_updated ?? null, developer_address: a.developer_address,
+      developer_holding_percentage: a.developer_holding_percentage, launchpad_completed: a.launchpad_details?.completed ?? null });
+  }
+  const q = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? +s[Math.floor(p * (s.length - 1))]!.toFixed(2) : null; };
+  const per: Record<string, any> = {};
+  for (const dex of [...Object.keys(S.per_dex).sort(), "ALL"]) {
+    const xs = rows.filter((x) => x.status === 200 && (dex === "ALL" || x.dex === dex)), n = xs.length;
+    const share = (f: (x: any) => boolean) => pct(xs.filter(f).length, n);
+    const gs = xs.map((x) => x.gt_score).filter((v) => typeof v === "number");
+    per[dex] = { n, mint_authority: counter(xs.map((x) => x.mint_authority)), freeze_authority: counter(xs.map((x) => x.freeze_authority)),
+      is_honeypot: counter(xs.map((x) => x.is_honeypot)), gt_verified: counter(xs.map((x) => x.gt_verified)), is_nsfw: counter(xs.map((x) => x.is_nsfw)),
+      gt_score_min: q(gs, 0), gt_score_p25: q(gs, 0.25), gt_score_median: q(gs, 0.5), gt_score_p75: q(gs, 0.75), gt_score_max: q(gs, 1),
+      gt_score_distinct: new Set(gs.map((v) => v.toFixed(4))).size,
+      pct_website: share((x) => x.has_website), pct_twitter: share((x) => x.has_twitter), pct_telegram: share((x) => x.has_telegram),
+      pct_discord: share((x) => x.has_discord), pct_description: share((x) => x.has_description), pct_image: share((x) => x.has_image),
+      pct_categories: share((x) => x.categories_n > 0), pct_coingecko_id: share((x) => !!x.coingecko_coin_id),
+      holders_count_null: xs.filter((x) => x.holders_count == null).length, holders_count_median: q(xs.map((x) => x.holders_count).filter((v) => v != null), 0.5),
+      top10_100: xs.filter((x) => x.top10 != null && Number(x.top10) >= 99.9).length, top10_null: xs.filter((x) => x.top10 == null).length,
+      holders_last_updated_dates: counter(xs.map((x) => x.holders_last_updated?.slice(0, 10) ?? null)),
+      developer_address_null: xs.filter((x) => !x.developer_address).length,
+      developer_holding_values: counter(xs.map((x) => x.developer_holding_percentage == null ? null : Number(x.developer_holding_percentage) > 0 ? ">0" : "0")),
+      launchpad_completed: counter(xs.map((x) => x.launchpad_completed)) };
+  }
+  save("f", "summary", { index: ix.file, per_dex: per, rows });
+  for (const [k, v] of Object.entries(per)) console.log(k, JSON.stringify(v));
 } else throw new Error("usage: dfh-analyze.ts d|e|e-cases|e-tp|f|h");
