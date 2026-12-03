@@ -167,4 +167,54 @@ if (phase === "d") {
   }
   save("f", "summary", { index: ix.file, per_dex: per, rows });
   for (const [k, v] of Object.entries(per)) console.log(k, JSON.stringify(v));
+} else if (phase === "h") {
+  // 1) OHLCV stability baseline (day 0) for the 40 pools.
+  const ix = latest("h", "h");
+  const H = JSON.parse(fs.readFileSync("data/raw/spike/h/ohlcv-stability-pools.json", "utf8"));
+  const base = ix.requests.map((r: any) => {
+    const p = H.pools.find((x: any) => x.pool_address === r.key);
+    if (r.status !== 200) return { pool_address: r.key, dex: r.dex, status: r.status };
+    const l: number[][] = raw(r.rawFile).data.attributes.ohlcv_list;
+    const ts = l.map((c) => c[0]!).sort((a, b) => a - b);
+    return { pool_address: r.key, dex: r.dex, status: 200, pool_created_at: p.pool_created_at, candles: l.length,
+      first: ts.length ? new Date(ts[0]! * 1000).toISOString() : null, last: ts.length ? new Date(ts.at(-1)! * 1000).toISOString() : null,
+      first_minus_created_h: ts.length ? hours(new Date(ts[0]! * 1000).toISOString(), p.pool_created_at) : null,
+      volume_sum: +l.reduce((s, c) => s + (c[5] ?? 0), 0).toFixed(2), pathQuery: r.pathQuery, rawFile: r.rawFile };
+  });
+  // 2) Calls per unit, from the ledger (questions d, e, f, h of 2026-12-03 and snap of 2026-12-02).
+  const L = fs.readFileSync("data/raw/spike/ledger.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const cnt = (q: string, re: RegExp) => L.filter((x) => x.question === q && re.test(x.path)).length;
+  const unit = {
+    enumerate_megafilter_per_pool: { calls: cnt("snap", /megafilter/), units: 29241 + 162 + 16, note: "snap: pages fetched / pools seen (incl. duplicates)" },
+    graduation_pools_multi_per_pool: { calls: cnt("e", /pools\/multi/), units: 1200 },
+    token_info_per_token: { calls: cnt("f", /\/info$/), units: 120 },
+    ohlcv_hour_per_pool: { calls: cnt("h", /ohlcv\/hour/), units: 40, note: "pools ≤ 3 d old; 1 call covers ≤ 1000 h" },
+    holders_chart_per_token: { calls: cnt("d", /holders_chart/), units: 60 },
+    top_holders_per_token: { calls: cnt("d", /top_holders/), units: 30 },
+  };
+  const per = (k: keyof typeof unit) => unit[k].calls / unit[k].units;
+  // OHLCV day: 1 call per pool covers launch→today (measured in c, limit=1000 ≤ 6 months).
+  const E = JSON.parse(fs.readFileSync("data/raw/spike/e/summary.json", "utf8")).per_dex;
+  const keyRaw = fs.readdirSync("data/raw/spike/meta").filter((f) => f.endsWith("_key.json")).sort().at(-1)!;
+  const key = raw(`data/raw/spike/meta/${keyRaw}`);
+  const remaining = key.current_remaining_monthly_calls, usable = Math.floor(remaining * 0.7);
+  const cost: Record<string, any> = {};
+  for (const dex of Object.keys(E).sort()) {
+    const g = E[dex].completed / E[dex].returned;
+    const c = per("enumerate_megafilter_per_pool") + per("graduation_pools_multi_per_pool") + per("token_info_per_token")
+      + 2 * per("ohlcv_hour_per_pool") /* curve: day (1) + hour (1) */ + g * 2 /* destination: day + hour */;
+    cost[dex] = { graduation_rate: +g.toFixed(3), calls_per_token: +c.toFixed(3) };
+  }
+  const frame = Object.fromEntries(Object.keys(S.per_dex).map((d) => [d, S.per_dex[d].frame_n]));
+  const frameN = Object.values(frame).reduce((a: number, b: any) => a + b, 0);
+  const avg = Object.keys(cost).reduce((s, d) => s + cost[d].calls_per_token * frame[d], 0) / frameN;
+  const out = { key_file: `data/raw/spike/meta/${keyRaw}`, remaining_monthly_credits: remaining, margin: 0.3, usable_credits: usable,
+    unit_costs: Object.fromEntries(Object.entries(unit).map(([k, v]) => [k, { ...v, per_unit: +(v.calls / v.units).toFixed(4) }])),
+    cost_per_token: cost, frame_n_by_dex: frame, avg_calls_per_token_frame_mix: +avg.toFixed(3),
+    viable_tokens_one_pass: Math.floor(usable / avg),
+    viable_tokens_daily_ohlcv_refresh_12d: Math.floor(usable / (avg + 11 * (2 * per("ohlcv_hour_per_pool")))),
+    note: "one pass = enumerate + graduation + TI + OHLCV day+hour of curve and destination once; daily refresh = + 11 extra OHLCV day+hour passes of the curve" };
+  save("h", "summary", { index: ix.file, ohlcv_baseline: base, cost: out });
+  console.log(JSON.stringify(out, null, 1));
+  for (const b of base) console.log(b.dex, b.pool_address.slice(0, 8), b.pool_created_at, b.candles, b.first, b.last, b.first_minus_created_h, b.volume_sum);
 } else throw new Error("usage: dfh-analyze.ts d|e|e-cases|e-tp|f|h");

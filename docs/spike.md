@@ -315,3 +315,30 @@ Raw: `f/2026-12-03T18-08-48-822Z_0001` … `f/2026-12-03T18-09-32-299Z_0120` (20
 | [medido] **Metadatos de redes y web** (% con valor): Twitter 69,2 % (bags-fm 80 · letsbonk-fun 85 · raydium-launchlab 75 · stonkfun 65 · pump-fun 60 · meteora-dbc 50); web 38,3 % (raydium-launchlab 75 · bags-fm 50 · meteora-dbc 35 · pump-fun 35 · stonkfun 20 · letsbonk-fun 15); descripción 55 %; imagen 81,7 % (meteora-dbc solo 25 %); Telegram 0,8 %; Discord 0 %. | `f/summary.json` → `per_dex.*.pct_*`. | [inferido] Varían entre tokens y probablemente vienen del metadata URI fijado al crear el token, así que serían **candidatas a señal del lanzamiento**. Pero es un valor actual sin fecha: no está medido que no cambien después. |
 | [medido] **`categories`**: `"Pump Fun"` en 15 de 20 tokens de pump-fun, pero también en 2 de bags-fm, 2 de raydium-launchlab y 1 de letsbonk-fun. | `f/summary.json` → `rows`. | [inferido] Es una clasificación de GeckoTerminal, no el launchpad real: **no usarla para asignar launchpad** (usar el dex del pool). |
 | [medido] **Holders en `TI`** (`holders.count`, `distribution_percentage.top_10`, `last_updated`): son actuales (105 de 120 actualizados el 2026-12-03). `top_10` ≥ 99,9 % en 81 de 120, y `count` es `null` en 9. **`developer_holding_percentage`**: `"0.0"` en 60, > 0 en 22 y `null` en 38. | `f/summary.json` → `per_dex.*.holders_*`, `developer_*`. | [inferido] Concentración y tenencia del desarrollador actuales, no del lanzamiento (igual que en d). La que salga > 0 hoy puede ser una señal de "el desarrollador no ha vendido", pero no de cómo empezó. |
+
+## h. Coste por token y estabilidad del OHLCV (40 llamadas de 150)
+
+`h` se ha añadido a `SUB_BUDGETS` con 150 (`scripts/lib/cg.ts`), con su test (`tests/cg.test.ts`,
+"h sub-budget is 150 and aborts at 150"). Con `h: 149` el test falla (comprobado). Resumen: `h/summary.json`
+(índice `h/index-h-2026-12-03T18-10-40-477Z.json`).
+
+### `/key` (segunda lectura del día)
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] A las 18:10:42Z, `current_total_monthly_calls: 2223` y **`current_remaining_monthly_calls: 497.777`**. El ledger tenía **2.227 líneas** (2.226 × 200 y 1 × 400), así que la diferencia es de −4 frente a las líneas y de −3 frente a las respuestas 200. En la lectura de las 17:37Z era de −1 frente a las 200. | `GET /key` → `meta/2026-12-03T18-10-42-019Z_0001`. | [inferido] Si `/key` no cuenta (2 lecturas anteriores en el ledger), sobra todavía 1 crédito que no aparece. Puede ser retraso del contador. Para el coste se usa la cifra de `/key`, que es más conservadora que el ledger. |
+
+### Coste real por token
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Coste por unidad, sacado del ledger**: enumerar en megafilter **0,052 llamadas/pool** (snap: 1.525 llamadas para 29.419 pools vistos, duplicados incluidos) · graduación en `pools/multi` **0,02/pool** (24 para 1.200) · token info **1/token** (120 para 120) · OHLCV hour **1/pool** (40 para 40; pools de ≤ 3 días, y una llamada cubre ≤ 1.000 h) · `holders_chart` 1/token · `top_holders` 1/token. OHLCV day: **1/pool** desde el lanzamiento hasta hoy (medido en c). | Ledger (`question` = snap, e, f, h, d); `h/summary.json` → `cost.unit_costs`. | — |
+| [inferido] **Coste por token para reunir graduación + OHLCV day y hour de la curva + OHLCV day y hour del destino (si gradúa) + token info**, con la tasa de graduación medida en e: pump-fun **3,09** · letsbonk-fun 3,10 · stonkfun 3,11 · raydium-launchlab 3,12 · bags-fm **4,17** · meteora-dbc **4,84** llamadas/token. Con la mezcla del snapshot (28.770 pools, 41 % meteora-dbc), la media es **3,84**. | `h/summary.json` → `cost.cost_per_token`. | No incluye holders (d): +1 por token si se quiere el número de holders. |
+| [inferido] **Muestra viable con los créditos del mes**: 497.777 restantes × 0,7 (30 % de margen) = **348.443 créditos utilizables**. Con **una sola pasada** al final del seguimiento (el OHLCV day/hour cubre toda la vida del pool): **~90.700 tokens**. Si el OHLCV de la curva se volviera a descargar a diario durante 12 días: **~13.500 tokens**. | `h/summary.json` → `cost.viable_tokens_*`. | Si las velas cambian hacia atrás (ver estabilidad, abajo), la pasada final da el dato más completo y además es la más barata. pump-fun está muestreado en el snapshot: su población es de ~1.500 pools/h, así que no se puede seguir entero. |
+
+### Estabilidad del OHLCV: descarga del día 0
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Lista sorteada y guardada antes de pedir nada**: `data/raw/spike/h/ohlcv-stability-pools.json`, con 40 pools creados el 2026-12-01 o el 2026-12-02 (`pool_created_at` en [2026-12-01T00:00Z, 2026-12-03T00:00Z)): 20 de pump-fun y 4 de cada uno de los otros 5 launchpads, con el mismo marco (< 7 d en `captured_at`). | `scripts/spike/dfh-sample.ts`. | — |
+| [medido] **Día 0** (2026-12-03, 18:10Z): `OH(addr, hour, limit=1000)` responde 200 en los 40, y **ninguno viene vacío**. Velas por pool: 1 en 30, 2 en 3, 3 en 5, 4 en 1, 5 en 1. La primera vela cae siempre en la hora de creación (de −0,96 a 0 h respecto a `pool_created_at`). Por pool se guardan el número de velas, la primera, la última y el volumen sumado. | `OH(94ctRhbgBWz1hMNXa4YCtqR4hgovdGsMqZuDLHgUahTr, hour, limit=1000)` → `h/2026-12-03T18-10-26-261Z_0001` … `h/2026-12-03T18-10-40-476Z_0040`; `h/summary.json` → `ohlcv_baseline`. | **Mañana (lo hace Alejandro, no este script)**: volver a descargar los 40 y comparar velas y volúmenes con el día 0 para medir las velas retroactivas (como la de `H2Lh93nG…` en c). |

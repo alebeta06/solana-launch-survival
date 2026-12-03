@@ -25,6 +25,7 @@ export const SUB_BUDGETS = {
   e: 100,
   f: 150,
   g: 300,
+  h: 150,
   meta: 10,
   snap: 1600,
 } as const;

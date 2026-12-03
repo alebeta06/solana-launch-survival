@@ -303,3 +303,12 @@ test("snap sub-budget is 1600 and aborts at 1600; global cap still 3000", async 
   await assert.rejects(c.get("/x", {}, "snap"), /sub-budget for question 'snap' reached: 1600\/1600/);
   assert.equal(calls.length, 1);
 });
+
+test("h sub-budget is 150 and aborts at 150", async () => {
+  assert.equal(SUB_BUDGETS.h, 150);
+  seedLedger(149, "h");
+  const c = client(fakeFetch([200]));
+  await c.get("/x", {}, "h");
+  await assert.rejects(c.get("/x", {}, "h"), /sub-budget for question 'h' reached: 150\/150/);
+  assert.equal(calls.length, 1);
+});
