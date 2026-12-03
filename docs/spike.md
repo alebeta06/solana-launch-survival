@@ -1,6 +1,7 @@
 # Spike día 1 — viabilidad de los datos (preguntas a, b, g, c)
 
 a, b y g: ejecutadas el 2026-12-02 entre 18:48 y 18:56 UTC; c: el mismo día entre 19:22 y 19:29 UTC.
+Día 2 (2026-12-03, 17:37–17:52 UTC): meta (`/key`) y recheck del conjunto B de c.
 Todas las llamadas pasaron por `scripts/lib/cg.ts` (ledger en `data/raw/spike/ledger.jsonl`). Este
 documento cubre a, b, g y c; d, e, f y h quedan pendientes.
 
@@ -14,10 +15,16 @@ documento cubre a, b, g y c; d, e, f y h quedan pendientes.
   (el orden de los parámetros en la petición real es: networks, dexes, sort, [filtros], page).
 - Scripts: `scripts/spike/a-dexes.ts`, `b-megafilter.ts` (log de cada llamada en
   `data/raw/spike/b/results.jsonl`), `b-analyze.ts` y `g-reserve.ts` (sin red), `g-frame.ts`,
-  `c-old.ts`, `c-tests.ts`, `c-boundary.ts`, `snap-cohorts.ts`, `snap-analyze.ts` (sin red).
+  `c-old.ts`, `c-tests.ts`, `c-boundary.ts`, `c-recheck.ts`, `snap-cohorts.ts`, `snap-analyze.ts` (sin red).
 
-**Llamadas gastadas** (ledger): a = 2 · b = 193 · g = 73 · c = 125 · snap = 1.525 · meta = 1 →
-**1.919 de 3.000**. Estados: 1.918 × 200 y 1 × 400 (en a). Ningún 401/403/404/429.
+**Llamadas gastadas** (ledger): a = 2 · b = 193 · g = 73 · c = 148 · snap = 1.525 · meta = 2 →
+**1.943 de 3.000**. Estados: 1.942 × 200 y 1 × 400 (en a). Ningún 401/403/404/429.
+
+**`/key` frente al ledger (día 2)**
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] El 2026-12-03T17:37:19Z, `/key` da `current_total_monthly_calls: 1917` (restantes 498.083 de 500.000). El ledger tenía en ese momento **1.919 líneas** (1.918 × 200 y 1 × 400), así que la diferencia es de −2 créditos frente a las líneas y de −1 frente a las respuestas 200. | `GET /key` → `meta/2026-12-03T17-37-19-474Z_0001`; lectura anterior (0 usados) → `meta/2026-12-02T18-25-21-751Z`. | [inferido] Lo más simple es que no consuman crédito ni `/key` ni la respuesta 400. También puede ser que el contador vaya con retraso. Con una sola lectura no se distingue. |
 
 ---
 
@@ -147,15 +154,29 @@ de Alejandro se usa la curva DBC en lugar de la de pump-fun, y además el pool d
 | [medido] Ventana `pool_created_hour_min=162&pool_created_hour_max=168` (de 6,75 a 7 días; leída a las 19:28Z): **549 páginas** (548 × 20 + 17 = 10.977 pools en 6 h), así que a esa edad la lista sigue siendo densa. Página elegida al azar: **28**. 10 pools elegidos al azar sin reemplazo (`node:crypto randomInt`), creados entre 2026-11-26T01:03:29Z y 01:04:13Z. | `MF(pump-fun, pool_created_hour_min=162&pool_created_hour_max=168, page=549)` (n=17) → `c/2026-12-02T19-28-19-580Z_0014`, y `page=550` (vacía) → `c/2026-12-02T19-28-15-570Z_0005` (el slug del nombre recorta el número de página; la petición exacta está en el ledger); página 28 → `c/2026-12-02T19-28-19-967Z_0015`. Lista completa en **`data/raw/spike/c/boundary-pools.json`**, para volver a consultarla cuando decida Alejandro. | — |
 | [medido] **Hoy los 10 responden 200** en `P(addr)`. Los 10: sin graduar (`completed: false`), transacciones 24 h = 0 y volumen 24 h = 0; reserva de $7,80 a $4.416. OHLCV `hour` (`limit=1000`): **0 velas en 1 pool**, 1 vela en 6, 2 velas en 2 y 5 velas en 1 (la última, 2026-11-27T19:00Z). | `P(7Fy8K2gbXbMHRoBaUZ3nFT7AbteVDvf5PyqeZncCExdc)` → `c/2026-12-02T19-28-20-192Z_0016`, `OH(7Fy8K2gb…, hour, limit=1000)` → `c/2026-12-02T19-28-20-423Z_0017` (5 velas); `H2Lh93nGffaU2MBno1eVqNt7cPjCWGRQvZcjfksA6aT` → `c/2026-12-02T19-28-21-297Z_0020` / `c/2026-12-02T19-28-23-725Z_0021` (reserva $613,27, **0 velas**); demás en `c/2026-12-02T19-28-2*` y `c/2026-12-02T19-28-3*` (seq 0016–0035, pool y OHLCV alternos). | [inferido] Un pool con reserva > 0 y sin ninguna vela puede ser una curva con solo la compra inicial del creador. Sin comprobar on-chain. |
 | [medido] **Anomalía:** `4bpnAK42fv9pa8QmsRRcfWvjCfzo1CAMw9Ts8wjYt6we` tiene `launchpad_details.graduation_percentage: -36.66`, un valor negativo, con reserva $7,80. | `P(4bpnAK42…)` → `c/2026-12-02T19-28-28-344Z_0030`. | Por qué es negativo; no usar `graduation_percentage` sin validarlo. |
-| — | — | **Pendiente (lo decide Alejandro): volver a consultar estos 10 pools** cuando megafilter los haya dejado de listar, para medir si siguen respondiendo y si su OHLCV cambia. |
+
+#### Recheck del conjunto B: 2026-12-03, a los ~7,7 días (23 llamadas de c)
+
+Script: `scripts/spike/c-recheck.ts`, fase `mf` (¿sigue megafilter listando los pools?) y fase `pools` (`P` + `OH`).
+Resumen: `c/recheck-mf-2026-12-03T17-37-47-872Z.json`, `c/recheck-mf-2026-12-03T17-38-05-787Z.json` y
+`c/recheck-pools-2026-12-03T17-52-07-045Z.json` (incluye los valores de ayer para comparar).
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **El filtro de edad acepta fracciones de hora, pero devuelve un rango desplazado 1–2 min hacia atrás respecto a lo pedido.** Al pedir la ventana 01:03:00–01:05:00Z, la respuesta trae 5 pools de **01:02:20 a 01:03:26Z**. Al pedir 00:58–01:10Z, trae 29 pools de **00:57:11 a 01:08:12Z**. Por eso la primera llamada no servía como prueba: no cubría el minuto de los pools (01:03:29–01:04:13Z). | `MF(pump-fun, pool_created_hour_min=184.5466&pool_created_hour_max=184.58, page=1)` → `c/2026-12-03T17-37-48-*_0001`; `MF(pump-fun, pool_created_hour_min=184.4682&pool_created_hour_max=184.6683, page=1)` → `c/2026-12-03T17-38-06-178Z_0001` y `page=2` (n=9, fin) → `c/2026-12-03T17-38-06-459Z_0002`. | [inferido] El servidor parece calcular la edad respecto a un "ahora" con 1–2 min de retraso (¿caché?). Al filtrar por edad, añadir margen. |
+| [medido] **Poda parcial a los ~7,7 días:** en la ventana 00:57–01:08Z megafilter lista **29 pools** (todos con volumen 24 h = 0). **9 de los 10 pools del conjunto B ya no aparecen**. **`7Fy8K2gbXbMHRoBaUZ3nFT7AbteVDvf5PyqeZncCExdc` sigue listado.** | Mismos ficheros (`c/2026-12-03T17-38-06-178Z_0001`, `…_0002`). | [inferido] Con la densidad de ayer (~33 pools/min en la zona completa) esa ventana tendría unos 400 pools, así que la mayor parte ya está podada. |
+| [medido] **Los 9 podados responden 200** en `P(addr)` y en `OH(addr, hour, limit=1000)`. Reserva, volumen 24 h (0), transacciones 24 h (0) y `launchpad_details` son **idénticos a los de ayer** (incluido `graduation_percentage: -36.66` en 4bpnAK42…). Las velas no cambian en 8 de los 9: ninguna vela nueva y la misma última vela. | `P(7GQUYhaK…)` → `c/2026-12-03T17-52-08-068Z_0003`, `OH(7GQUYhaK…, hour, limit=1000)` → `c/2026-12-03T17-52-08-331Z_0004`; demás: seq 0005–0020, pool y OHLCV alternos, en el orden de `boundary-pools.json`. | — |
+| [medido] **Excepción: `H2Lh93nGffaU2MBno1eVqNt7cPjCWGRQvZcjfksA6aT` (podado) pasa de 0 velas a 1**: ayer `OH(…, hour)` devolvía `ohlcv_list: []`, y hoy trae una vela de **2026-11-26T01:00Z** (la hora de su creación) con volumen $141,47. Su reserva ($613,27) y sus transacciones 24 h (0) no cambian. | Ayer: `c/2026-12-02T19-28-23-725Z_0021`; hoy: `OH(H2Lh93nG…, hour, limit=1000)` → `c/2026-12-03T17-52-08-807Z_0006`. | [inferido] GeckoTerminal indexó tarde una operación de la primera hora: **el OHLCV de un pool puede cambiar hacia atrás días después**. Las velas leídas en tiempo real no son definitivas. |
+| [medido] **Control todavía listado (`7Fy8K2gb…`):** responde 200 y todo es idéntico a ayer: reserva $2.158,89, volumen 24 h 0, 5 velas, la última de 2026-11-27T19:00Z. Es el **único de los 10 con actividad después del primer día de vida**: ayer tenía 5 velas y los demás 0–2 velas, todas del 2026-11-26. | `P(7Fy8K2gb…)` → `c/2026-12-03T17-52-07-495Z_0001`, `OH(7Fy8K2gb…, hour, limit=1000)` → `c/2026-12-03T17-52-07-756Z_0002`. | [inferido] **La poda podría depender de la última actividad, no solo de la edad.** Con n = 1 no está demostrado. |
+| [medido] **El acceso a pools podados queda confirmado también en pump-fun**: 9 de 9 responden 200 en `P` y `OH` a los ~7,7 días, ya fuera de megafilter. | Ledger: 20 llamadas de c del 2026-12-03T17:52Z, todas con 200. | **Comprobar si la poda por inactividad empieza antes de los 7 días.** Si fuera así, las cohortes más antiguas del snapshot (`cohorts-2026-12-02.jsonl`) ya habrían perdido pools inactivos al capturarse, y la supervivencia estaría sesgada al alza. |
 
 ### Qué devuelven los pools claramente muertos (resumen)
 
 | Respuesta | Evidencia |
 |---|---|
-| [medido] **Nunca 404** en 17 curvas, 17 destinos (multi), 17 `TP`, 5 `TI` y 10 pools del borde: todo 200. Un pool muerto **sigue siendo consultable por dirección** a los ~67 días (Meteora DBC/damm-v2) y a los ~7 días (pump-fun). | Ledger: 125 llamadas con `question: "c"`, todas con status 200. |
+| [medido] **Nunca 404** en 17 curvas, 17 destinos (multi), 17 `TP`, 5 `TI` y 10 pools del borde: todo 200. Un pool muerto **sigue siendo consultable por dirección** a los ~67 días (Meteora DBC/damm-v2) y, ya podado de megafilter, a los ~7,7 días (pump-fun, 9 de 9). | Ledger: 148 llamadas con `question: "c"`, todas con status 200. |
 | [medido] Lo que sí cambia: `reserve_in_usd` `"0.0"` o casi 0 ($0,0000009); `volume_usd` `"0.0"` o `null` (si nunca hubo operaciones); `transactions.h24` en 0 o `null`; `market_cap_usd: null`; `ohlcv_list: []` si nunca hubo operaciones; las velas se cortan en la última operación (aunque sea polvo de $0,003). | Ejemplos citados en las tablas anteriores: `c/2026-12-02T19-22-21-633Z_0002`, `c/2026-12-02T19-24-57-016Z_0054`, `c/2026-12-02T19-25-05-832Z_0055`, `c/2026-12-02T19-25-40-200Z_0070`. |
-| [inferido] **Consecuencia para el estudio:** megafilter sirve para **enumerar** cohortes (pools de ≤ 7 días) y el endpoint de pool + OHLCV `day` sirve para **seguirlas** después de la poda. Pero esto está medido en Meteora DBC/damm-v2 a 67 días y en pump-fun solo a 7 días: **falta comprobar pump-fun a > 7 días** (conjunto B, la próxima vez que se consulte). | — |
+| [inferido] **Consecuencia para el estudio:** megafilter sirve para **enumerar** cohortes (pools de ≤ 7 días) y el endpoint de pool + OHLCV `day` sirve para **seguirlas** después de la poda. Medido en Meteora DBC/damm-v2 a 67 días y en pump-fun a ~7,7 días, ya podados (recheck del conjunto B). Dos cautelas: el OHLCV puede cambiar hacia atrás (H2Lh93nG…), y la poda podría depender de la inactividad (sin demostrar). | — |
 
 ## snapshot. Captura de direcciones de cohortes antes de la poda (1.525 llamadas de 1.600)
 
