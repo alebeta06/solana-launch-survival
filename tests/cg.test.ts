@@ -312,3 +312,13 @@ test("h sub-budget is 150 and aborts at 150", async () => {
   await assert.rejects(c.get("/x", {}, "h"), /sub-budget for question 'h' reached: 150\/150/);
   assert.equal(calls.length, 1);
 });
+
+test("pilot sub-budget is 600 and aborts at 600; global cap still 3000", async () => {
+  assert.equal(SUB_BUDGETS.pilot, 600);
+  assert.equal(TOTAL_CAP, 3000);
+  seedLedger(599, "pilot");
+  const c = client(fakeFetch([200]));
+  await c.get("/x", {}, "pilot");
+  await assert.rejects(c.get("/x", {}, "pilot"), /sub-budget for question 'pilot' reached: 600\/600/);
+  assert.equal(calls.length, 1);
+});

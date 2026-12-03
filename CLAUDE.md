@@ -118,3 +118,6 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
 - **RPC: Helius**, para el contraste con la cadena. `HELIUS_API_KEY` va en `.env`. Su URL lleva la
   clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
   igual que la de CoinGecko.
+- **Tokens del piloto excluidos del análisis final.** Los 300 tokens de `data/raw/pilot/pilot-tokens.json`
+  (con ellos se eligen los umbrales de "vivo") no entran en ninguna cifra de supervivencia ni de señales:
+  hay que filtrarlos por `base_token_mint` y por `pool_address`.
