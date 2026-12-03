@@ -128,13 +128,20 @@ Decididas por Alejandro a partir de `docs/pilot.md` (§ Decisión). Donde contra
 esta sección (p. ej., las ventanas o el landmark de las señales), prevalecen estas.
 
 - **Hora activa** = hora con volumen ≥ $1.
-- **Muerte con resolución HORARIA**: el token muere en la hora siguiente a su última hora activa, si
-  después hay ≥ 48 h con < $10 de volumen en cada 24 h (X = $10, H = 1, D = 2). Si no se han observado
-  esas 48 h, está **CENSURADO**. En todo caso, se censura en la fecha de descarga − margen de estabilidad.
+- **Regla de muerte** (corrige la del 3 dic, "muere en la hora siguiente a su última hora activa si
+  después hay ≥ 48 h con < $10 en cada 24 h", que era ambigua). Implementada como función pura en
+  `src/survival/death.ts`, con tests en `tests/death.test.ts`:
+  - **Hora SOSTENIDA** = volumen ≥ $1 **y** volumen de las 24 h que acaban en ella (h−23..h, ventana
+    móvil) ≥ $10.
+  - **h\*** = la PRIMERA hora sostenida que no va seguida de ninguna otra hora sostenida en las 48 h
+    siguientes. **MUERTE en T = h\* + 1** (horas desde la creación).
+  - Si las 48 h posteriores a h\* no se han observado enteras (fecha de descarga − margen de estabilidad),
+    el token está **CENSURADO** en la última hora observada.
+  - **Sin ninguna hora sostenida → MUERTO en t = 0.** Estos tokens se publican también aparte (cuántos
+    son, por launchpad). Corrige la línea anterior: "los que no alcanzan el umbral en las primeras 24 h".
+  - Una hora sostenida después de h\* + 48 es una **REVIVISCENCIA**: no cambia T, se cuenta y se publica.
 - **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
   (en el análisis final **sí** se pide `/tokens/{mint}/pools`).
-- **Tokens que no alcanzan el umbral en las primeras 24 h** = **MUERTOS en t = 0**. Además, se publican
-  aparte (cuántos son, por launchpad).
 - **Horizontes publicados: 1 h, 6 h, 24 h, 7 d y 14 d.** Precisión ±1 h por el borde de la vela de
   creación (limitación documentada).
 - **Sensibilidad:** todo se publica también con X = $100.
