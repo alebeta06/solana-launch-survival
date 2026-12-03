@@ -62,4 +62,71 @@ if (phase === "d") {
   save("d", "summary", { index: ix.file, per_dex: per, chart, top });
   console.log(JSON.stringify(per, null, 1));
   for (const x of top) console.log(x.dex, x.mint.slice(0, 8), x.last_updated_at, x.n_holders_returned, JSON.stringify(x.labels), x.top1_pct, x.top10_pct_sum, x.top10_non_labeled_pool_pct_sum);
+} else if (phase === "e" || phase === "e-cases") {
+  const ix = latest("e", "e");
+  const pools: any[] = [];
+  for (const r of ix.requests) {
+    if (r.status !== 200) continue;
+    for (const p of raw(r.rawFile).data) {
+      const a = p.attributes, lp = a.launchpad_details;
+      const t = byPool.get(a.address);
+      pools.push({ pool_address: a.address, base_token_mint: t?.base_token_mint, dex: t?.dex,
+        dex_reported: p.relationships?.dex?.data?.id, pool_created_at: a.pool_created_at,
+        age_h_at_fetch: hours(ix.generated_at, a.pool_created_at), launchpad_details: lp ?? null, rawFile: r.rawFile });
+    }
+  }
+  if (phase === "e") {
+    const per: Record<string, any> = {};
+    for (const dex of Object.keys(S.per_dex).sort()) {
+      const xs = pools.filter((x) => x.dex === dex), lp = xs.filter((x) => x.launchpad_details);
+      const done = lp.filter((x) => x.launchpad_details.completed === true);
+      const gp = lp.map((x) => x.launchpad_details.graduation_percentage);
+      const ages = xs.map((x) => x.age_h_at_fetch).sort((a, b) => a - b);
+      per[dex] = { requested: S.per_dex[dex].e.length, returned: xs.length, dex_mismatch: xs.filter((x) => x.dex_reported !== dex).length,
+        launchpad_details_null: xs.length - lp.length, completed: done.length, graduation_rate_pct: pct(done.length, lp.length),
+        completed_with_destination: done.filter((x) => x.launchpad_details.migrated_destination_pool_address).length,
+        completed_with_completed_at: done.filter((x) => x.launchpad_details.completed_at).length,
+        completed_pct_values: counter(done.map((x) => x.launchpad_details.graduation_percentage)),
+        not_completed_with_destination: lp.filter((x) => !x.launchpad_details.completed && x.launchpad_details.migrated_destination_pool_address).length,
+        gp_negative: gp.filter((v) => v < 0).length, gp_over_100: gp.filter((v) => v > 100).length, gp_null: gp.filter((v) => v == null).length,
+        gp_min: Math.min(...gp.filter((v) => v != null)), gp_max: Math.max(...gp.filter((v) => v != null)),
+        gp_100_not_completed: lp.filter((x) => x.launchpad_details.graduation_percentage >= 100 && !x.launchpad_details.completed).length,
+        time_to_graduation_h: done.filter((x) => x.launchpad_details.completed_at)
+          .map((x) => hours(x.launchpad_details.completed_at, x.pool_created_at)).sort((a, b) => a - b),
+        age_h_min: ages[0], age_h_median: ages[Math.floor(ages.length / 2)], age_h_max: ages.at(-1) };
+    }
+    save("e", "summary", { index: ix.file, per_dex: per, pools });
+    console.log(JSON.stringify(per, null, 1));
+  } else {
+    // 10 cases for the TP(mint) cross-check: up to 2 completed per launchpad at random, fill with random non-completed.
+    const OUT = "data/raw/spike/e/tp-cases.json";
+    if (fs.existsSync(OUT)) throw new Error(`${OUT} exists`);
+    const { randomInt } = await import("node:crypto");
+    const shuffle = <T>(a: T[]) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = randomInt(0, i + 1); [x[i], x[j]] = [x[j]!, x[i]!]; } return x; };
+    const cases: any[] = [];
+    for (const dex of Object.keys(S.per_dex).sort())
+      cases.push(...shuffle(pools.filter((x) => x.dex === dex && x.launchpad_details?.completed)).slice(0, 2));
+    const rest = shuffle(pools.filter((x) => !cases.includes(x)));
+    while (cases.length < 10) cases.push(rest.shift());
+    const picked = shuffle(cases).slice(0, 10).map((x) => ({ dex: x.dex, base_token_mint: x.base_token_mint, pool_address: x.pool_address,
+      launchpad_details: x.launchpad_details }));
+    fs.writeFileSync(OUT, JSON.stringify({ generated_at: new Date().toISOString(),
+      rule: "up to 2 completed per launchpad at random (node:crypto), then random fill; then 10 at random", cases: picked }, null, 2));
+    console.log(`saved ${OUT}`, picked.map((x) => `${x.dex}:${x.launchpad_details?.completed}`));
+  }
+} else if (phase === "e-tp") {
+  const C = JSON.parse(fs.readFileSync("data/raw/spike/e/tp-cases.json", "utf8")).cases;
+  const ix = latest("e", "e-tp");
+  const rows = C.map((c: any) => {
+    const r = ix.requests.find((x: any) => x.key === c.base_token_mint);
+    const list: any[] = r?.status === 200 ? raw(r.rawFile).data : [];
+    const tp = list.map((p) => ({ address: p.attributes.address, dex: p.relationships?.dex?.data?.id, created: p.attributes.pool_created_at }));
+    const dest = c.launchpad_details?.migrated_destination_pool_address ?? null;
+    return { dex: c.dex, mint: c.base_token_mint, completed: c.launchpad_details?.completed ?? null, destination: dest,
+      tp_status: r?.status, tp_pools: tp, curve_in_tp: tp.some((p) => p.address === c.pool_address),
+      destination_in_tp: dest ? tp.some((p) => p.address === dest) : null,
+      other_dex_pools: tp.filter((p) => p.address !== c.pool_address).map((p) => p.dex), rawFile: r?.rawFile };
+  });
+  save("e", "tp-summary", { index: ix.file, rows });
+  for (const x of rows) console.log(x.dex, x.mint.slice(0, 8), "completed", x.completed, "curveInTP", x.curve_in_tp, "destInTP", x.destination_in_tp, "others", JSON.stringify(x.other_dex_pools), x.rawFile?.split("/").at(-1)?.slice(0, 30));
 } else throw new Error("usage: dfh-analyze.ts d|e|e-cases|e-tp|f|h");
