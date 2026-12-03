@@ -14,12 +14,13 @@ gitleaks protect --staged --redact -v --config .gitleaks.toml
 
 # (b) literal value of every *_KEY / *_SECRET / *_TOKEN in .env must not appear in staged changes.
 # .env is parsed, never sourced; values never reach argv or stdout.
-# Parsing follows dotenv: quoted value = up to the closing quote; unquoted value ends at the first '#'.
+# Parsing follows dotenv: quoted value (", ' or `) = up to the closing quote; unquoted value ends at the first '#'.
 # No `grep -q`: it exits on the first match, git diff gets SIGPIPE (141),
 # pipefail makes the pipeline fail and the secret slips through on big diffs.
 re_line='^[[:space:]]*(export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*(KEY|SECRET|TOKEN)[[:space:]]*=[[:space:]]*(.*)$'
 re_dq='^"([^"]*)"'
 re_sq="^'([^']*)'"
+re_bq='^`([^`]*)`'
 if [[ -f .env ]]; then
   vals=()
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -28,6 +29,7 @@ if [[ -f .env ]]; then
       v="${BASH_REMATCH[3]}"
       if [[ "$v" =~ $re_dq ]]; then v="${BASH_REMATCH[1]}"
       elif [[ "$v" =~ $re_sq ]]; then v="${BASH_REMATCH[1]}"
+      elif [[ "$v" =~ $re_bq ]]; then v="${BASH_REMATCH[1]}"
       else
         v="${v%%#*}"                       # unquoted: comment starts at the first '#'
         v="${v%"${v##*[![:space:]]}"}"     # trim trailing whitespace
