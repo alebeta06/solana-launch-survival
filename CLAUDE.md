@@ -95,3 +95,26 @@ por bots de volumen: medirlo antes de descartarlo.
 - Cualquier hallazgo nuevo va a `docs/FINDINGS.md` con su evidencia **antes** de llegar a la UI.
   Alejandro lo revisa a diario: es el punto de control humano.
 - No hacer commit de datos crudos grandes. Sí de la instantánea reducida que usa el modo sin clave.
+
+## Decisiones tras el spike (2–3 dic)
+
+Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arriba donde lo contradigan.
+
+- **Ventanas: 24 h, 7 d y 14 d.** 30 d queda descartada porque megafilter solo lista las cohortes
+  completas ~7 días (`docs/spike.md` § b), así que no se puede reconstruir hacia atrás.
+- **Cohortes hacia delante.** Se siguen las cohortes a partir de los snapshots de direcciones
+  (`data/raw/snapshots/`). La supervivencia se mide por **TOKEN**, agregando la curva, el pool de
+  destino y cualquier otro pool del token.
+- **Graduación:** siempre con `launchpad_details` (`pools/multi`). Nunca con el criterio "tiene un pool
+  en otro dex", que da falsos positivos (§ e).
+- **Señales = "señales de la primera hora"**, con análisis por landmark a +1 h desde la creación.
+  Nada que ocurra después del landmark puede ser predictor (sesgo de tiempo inmortal). Se publican
+  como **descartadas**, cada una con su dato:
+  - mint/freeze authority: 0 de 79 activas (§ f);
+  - `is_honeypot`: siempre `"unknown"` (§ f);
+  - concentración de holders: no se puede reconstruir hacia atrás con CoinGecko (§ d).
+- **El OHLCV puede añadir velas hacia atrás** (§ c, recheck). Hay que descargarlo lo más tarde posible
+  y censurar con margen. El margen se fijará con la prueba de estabilidad (§ h).
+- **RPC: Helius**, para el contraste con la cadena. `HELIUS_API_KEY` va en `.env`. Su URL lleva la
+  clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
+  igual que la de CoinGecko.
