@@ -125,6 +125,19 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
   clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
   igual que la de CoinGecko.
 
+### Contraste con la cadena (Helius)
+
+Cliente: `scripts/lib/helius.ts` (scope `rpc`). Por cada mint se registra:
+- **(a) Programa del mint** (SPL Token clásico o Token-2022) **y sus extensiones**. Hay que fijarse sobre todo en
+  `permanentDelegate`, `transferHook`, `transferFeeConfig`, `mintCloseAuthority` y `defaultAccountState`: dan poderes
+  sobre el token más allá de mint y freeze.
+- **(b) mint/freeze authority on-chain frente a lo que da CoinGecko**, incluidos los 41 tokens de la muestra f
+  que tienen ambos campos a `null` en CoinGecko (§ f).
+- **(c) Top holders de CoinGecko frente a `getTokenLargestAccounts`.**
+- **El programa y las extensiones quedan fijados al crear el token**: son candidatas a señal de P1.
+- **Censo con `getMultipleAccounts`**, hasta 100 cuentas por llamada (doc de Helius, confirmado el 2026-12-04).
+  Si una cuenta no existe, su posición en `value` vuelve `null`, y hay que comprobarlo elemento a elemento.
+
 ### Definición de "vivo" y diseño de señales (regla vigente)
 
 Historial de decisiones y su porqué: `docs/pilot.md` § Decisión
