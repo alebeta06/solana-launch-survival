@@ -256,6 +256,42 @@ así que quedan excluidos por sesgo, aunque siguen en el fichero. La regla y los
 | bags-fm | 820 | **789** | 31 |
 | **Total** | **29.241** | **28.770** | 471 |
 
+### Captura 2 (4-dic, scope pipeline, 546 llamadas de `capture`)
+
+**Método**: `scripts/pipeline/capture-cohorts.ts run 2026-12-04 data/raw/snapshots/cohorts-2026-12-02.jsonl`, con el mismo
+método que la captura 1 y con el presupuesto del pipeline (`data/raw/pipeline/ledger.jsonl`, pregunta `capture`). Los raw
+están en `data/raw/pipeline/capture/`. Salida: `data/raw/snapshots/cohorts-2026-12-04.jsonl` (mismos campos que la captura 1)
+y `cohorts-2026-12-04.summary.json`.
+- **Ventana por launchpad, fija en tiempo absoluto**: [`pool_created_at` más reciente de ese launchpad en la captura 1 − 5 min,
+  T0 + 5 min], con T0 = 2026-12-04T18:30:28Z. `pool_created_hour_min`/`max` se recalculan en cada petición, redondeados hacia
+  fuera, para que los bordes no se muevan mientras dura la captura. Son unas 46,8–47,1 h según el launchpad.
+- **pump-fun**: la población, en páginas de la ventana, se saca por duplicación y bisección (13 llamadas; una página vacía
+  indica que se ha pasado del final). Se sortean `round(P × 500/13.339)` páginas sin reemplazo (`node:crypto`) y el sorteo se
+  **guarda antes de pedirlas** (`pumpfun-sample-pages-2026-12-04.json`). Se piden en el orden del sorteo, y se ha comprobado
+  que el orden del ledger coincide con el sorteo guardado.
+- **Resto**: enumeración completa de la ventana, desde la página 1 hasta la primera con < 20 pools.
+- Las filas cuyo `pool_id` ya está en la captura 1 no se escriben; se cuentan como **solapes**.
+- Llamadas: **546** (todas 200), frente a ~487 estimadas con los ritmos de la captura 1. La diferencia viene de stonkfun
+  (126 páginas frente a ~31 estimadas).
+
+| Launchpad | n (nuevos) | Páginas | Solapes con la captura 1 | Duplicados dentro de la captura | Creados (min … max) | Ritmo (pools/h) captura 2 · captura 1 |
+|---|---|---|---|---|---|---|
+| pump-fun (muestra) | 2.827 | 147 de 3.921 (+13 de bisección) | 0 | 113 | 2026-12-02T19:44:32Z … 2026-12-04T18:08:09Z | ~1.664 · ~1.478 (estimados por páginas) |
+| meteora-dbc | 3.750 | 189 | 15 | 3 | 19:52:48Z … 18:30:26Z | 80,4 · 69,6 |
+| raydium-launchlab | 865 | 44 | 3 | 0 | 19:55:55Z … 18:30:34Z | 18,6 · 17,7 |
+| letsbonk-fun | 192 | 10 | 2 | 0 | 20:00:59Z … 18:27:10Z | **4,1 · 39,6** |
+| stonkfun | 2.505 | 126 | 1 | 4 | 19:57:40Z … 18:30:59Z | **53,8 · 12,6** |
+| bags-fm | 328 | 17 | 2 | 0 | 20:07:57Z … 18:17:17Z | 7,1 · 3,2 |
+| **Total** | **10.467** | | 23 | 120 | | |
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Las dos capturas se pueden combinar porque la fracción de muestreo de pump-fun es la misma.** Captura 1: 500 de 13.339 páginas (3,7484 %); captura 2: 147 de 3.921 (3,7490 %). En las dos, cada pool de pump-fun entra con la misma probabilidad (~3,75 %), así que la unión es una muestra con esa misma fracción. Los otros 5 launchpads se enumeran enteros en las dos. | `cohorts-2026-12-02.summary.json` y `cohorts-2026-12-04.summary.json` → `pumpfun_sampling`; `pumpfun-sample-pages-2026-12-0{2,4}.json`. | Las cifras por launchpad se publican por separado (pump-fun es una muestra; el resto, la población), nunca sumadas como si todo fuera muestra. |
+| [medido] **Sin doble conteo en la frontera**: hay 23 solapes por `pool_id`, todos dentro del margen de 5 min, y se descartan. Los pools del margen que no estaban en la captura 1 son **0** en los 6 launchpads. Ningún pool cae fuera de la ventana pedida (±1 min). | `summary.json` → `per_launchpad.*.overlap_previous`, `n_in_margin_not_in_previous`, `outside_window`. | [inferido] Regla para combinar: cada captura aporta los pools creados después del máximo de la anterior. Hoy esa regla no excluye ninguna fila. |
+| [medido] **Los 113 duplicados de pump-fun** salen de 8 pares de páginas sorteadas que distan 1 o 2 entre sí (937/938, 1068/1070, 1073/1074, 1659/1660, 2501/2503, 2993/2994, 3675/3676, 3713/3714). En la captura 1 hubo 162 en 500 páginas. | Ledger del pipeline (páginas) + raw por número de secuencia. | [inferido] Las páginas se desplazan mientras entran pools nuevos en la ventana (el borde nuevo es T0 + 5 min). Por la misma razón, puede saltarse algún pool. Con un desplazamiento de 1–2 páginas sobre 3.921, el efecto en la probabilidad de inclusión es pequeño, pero no está medido. |
+| [medido] **El ritmo de lanzamientos cambia mucho entre capturas**: letsbonk-fun pasa de 39,6 a 4,1 pools/h y stonkfun de 12,6 a 53,8. En letsbonk-fun, 2 páginas superan el `maxSpanMin` de la captura 1 (3 y 6; 659 y 801 min): se anotan, pero no se descartan, porque ese criterio servía para saltar la zona podada y dentro de una ventana de 2 días no hay poda. | `summary.json` → `created_min/max`, `n`, `pages_over_maxSpanMin`. | [inferido] Las curvas por launchpad mezclan cohortes con ritmos distintos. Hay que mostrar el n por cohorte. |
+| [medido] **El reloj del sistema retrocede a veces** (hasta ~118 ms): hay 8 marcas del ledger fuera de orden en estas 546 llamadas. Así que **ordenar los raw por nombre no da el orden de las peticiones**; el orden real es el número de secuencia (`_NNNN_`). Los propios scripts no se ven afectados, porque guardan página y raw por fila a partir de la respuesta (10.467 de 10.467 filas coinciden con su raw). | `data/raw/pipeline/ledger.jsonl`, p. ej. `…T18:32:12.711Z` seguida de `…T18:32:12.593Z`. | — |
+
 ---
 
 # Día 2 (2026-12-03): preguntas d, e, f y h
