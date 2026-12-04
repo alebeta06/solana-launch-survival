@@ -2,6 +2,26 @@
 
 > **Día 3** (detalle en `docs/spike.md` § h → Lectura 1): 40 llamadas de `h`, 40 × 200. [medido] Entre el día 0 y la lectura 1, **0 velas retroactivas, 0 cambiadas, 0 desaparecidas y 0 nuevas** en los 40 pools; con la ventana del día 0, `deathOf` no cambia en ninguno (29 de 40 cambian solo porque se completa la ventana de 48 h). [inferido] El margen todavía no se puede fijar: la lectura solo cubre velas de hasta ~3,6 días y la vela de `H2Lh93nG…` apareció a los ~7. Lecturas 2 (8-dic) y 3 (11-dic) con `dfh-fetch.ts h` + `h-stability-compare.ts`. Ledger: **2.649 de 3.000** (`h` = 80 de 150).
 >
+> **Presupuesto en scopes** (`feat(client): budget scopes…`):
+> - spike: `data/raw/spike/ledger.jsonl`, tope 3.000, sin cambios;
+> - pipeline: `data/raw/pipeline/ledger.jsonl`, tope 150.000: capture 6.000 · tokenpools 40.000 · graduation 2.000 · ohlcv 90.000 · tokeninfo 6.000 · naive 1.000 · demo 4.000 · stability 300 · meta 50.
+>
+> Las lecturas 2 y 3 de estabilidad: `dfh-fetch.ts h pipeline` (pregunta `stability`) y después `h-stability-compare.ts`. 48 tests del cliente y de `deathOf`, 7 de 7 mutaciones detectadas.
+>
+> **Alcance alineado con el listing** (CLAUDE.md § Alcance): pieza central "obvia frente a correcta", página "comprobar un token" y el 30 d explicado como hallazgo. Margen de censura provisional = 0.
+>
+> **Calendario**
+>
+> | Día | Qué |
+> |---|---|
+> | 4 | estabilidad (lectura 1, hecha), tope (scopes, hecho), captura 2 |
+> | 5 | Helius y pipeline de análisis |
+> | 6 | esqueleto de la web y "obvia frente a correcta" |
+> | 7–8 | pipeline completo, captura 3, lectura 2 y "comprobar un token" |
+> | 9–10 | web completa |
+> | 11–12 | lectura 3, descarga final y análisis |
+> | 13–14 | README, vídeo y entrega |
+>
 > Lo de abajo es el estado del fin del día 2, sin cambios salvo esta nota.
 
 Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Etiquetas: [medido] / [inferido].

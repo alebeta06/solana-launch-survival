@@ -112,8 +112,12 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
   - mint/freeze authority: 0 de 79 activas (§ f);
   - `is_honeypot`: siempre `"unknown"` (§ f);
   - concentración de holders: no se puede reconstruir hacia atrás con CoinGecko (§ d).
-- **El OHLCV puede añadir velas hacia atrás** (§ c, recheck). Hay que descargarlo lo más tarde posible
-  y censurar con margen. El margen se fijará con la prueba de estabilidad (§ h).
+- **El OHLCV puede añadir velas hacia atrás** (§ c, recheck). Hay que descargarlo lo más tarde posible.
+- **Margen de censura: provisionalmente 0.** En la lectura 1 de estabilidad (§ h) hubo 0 cambios en velas
+  de 13 a 87 h. Se revisa con la lectura 2 (8-dic), que cruza la poda de ~7 d.
+- **Presupuesto en dos scopes** (`scripts/lib/cg.ts`): el spike (`data/raw/spike/ledger.jsonl`, tope 3.000)
+  y el pipeline (`data/raw/pipeline/ledger.jsonl`, tope 150.000, con sus subpresupuestos). Las lecturas 2 y 3
+  de estabilidad van en el pipeline, con la pregunta `stability`.
 - **RPC: Helius**, para el contraste con la cadena. `HELIUS_API_KEY` va en `.env`. Su URL lleva la
   clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
   igual que la de CoinGecko.
@@ -150,3 +154,17 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
 - **Tokens del piloto excluidos del análisis final.** Los 300 tokens de `data/raw/pilot/pilot-tokens.json`
   no entran en ninguna cifra de supervivencia ni de señales: hay que filtrarlos por `base_token_mint` y
   por `pool_address`.
+
+### Alcance: alineación con el listing
+
+- **El proyecto es la idea n.º 1 del sponsor** ("Launchpad survival study"). El jurado pregunta: "¿es el insight
+  original y preciso, y lo compartiría la gente?". Además puntúa Usefulness, CoinGecko data at work, Execution,
+  Solana integration y Design/demo.
+- **Se entrega la herramienta, viva, con salida de ejemplo.** Un artículo puntual no cuenta.
+- **PIEZA CENTRAL: "la forma obvia frente a la forma correcta"**, calculadas sobre los mismos tokens:
+  - (a) "liquidez real" con `reserve_in_usd` frente a actividad sostenida (nuestra regla);
+  - (b) supervivencia a 30 d con la cola de megafilter frente a lo que de verdad se puede medir.
+    30 d no se puede medir porque megafilter poda a los ~7 días.
+- **El 30 d del listing se explica de frente en la web, como hallazgo.** No se esconde.
+- **PÁGINA "COMPROBAR UN TOKEN"**: pegas un mint y ves su launchpad, su edad, sus horas sostenidas y en qué punto
+  de la curva de supervivencia de su launchpad está. Datos en vivo (presupuesto `demo`) y atribución de CoinGecko.
