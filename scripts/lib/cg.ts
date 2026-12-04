@@ -1,4 +1,4 @@
-// Budgeted CoinGecko Pro API client for the Day-1 spike.
+// Budgeted CoinGecko Pro API client (spike and pipeline).
 //
 // Safety rules enforced here (see CLAUDE.md):
 // - Auth only via the `x-cg-pro-api-key` header; the key never goes in the URL.
@@ -8,7 +8,9 @@
 //   ledger and checked against the global cap and the per-question sub-budget
 //   BEFORE it is sent.
 // - 401/403 stop immediately; more than 3 consecutive 429 stop the run.
-// - A lockfile prevents two spike processes from running at once.
+// - A lockfile prevents two processes of the same budget scope from running at once.
+// - Budget SCOPES (spike, pipeline) are independent: each one has its own ledger, cap,
+//   sub-budgets, lock and raw-file folder (the folder of its ledger).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -16,8 +18,8 @@ import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
 
 export const BASE_URL = "https://pro-api.coingecko.com/api/v3";
-export const TOTAL_CAP = 3000;
-export const SUB_BUDGETS = {
+export const TOTAL_CAP = 3000; // spike scope
+export const SUB_BUDGETS = { // spike scope
   a: 10,
   b: 400,
   c: 150,
@@ -30,7 +32,21 @@ export const SUB_BUDGETS = {
   meta: 10,
   snap: 1600,
 } as const;
-export type Question = keyof typeof SUB_BUDGETS;
+export const PIPELINE_TOTAL_CAP = 150_000;
+export const PIPELINE_SUB_BUDGETS = {
+  capture: 6000,
+  tokenpools: 40_000,
+  graduation: 2000,
+  ohlcv: 90_000,
+  tokeninfo: 6000,
+  naive: 1000,
+  demo: 4000,
+  stability: 300,
+  meta: 50,
+} as const;
+export type SpikeQuestion = keyof typeof SUB_BUDGETS;
+export type PipelineQuestion = keyof typeof PIPELINE_SUB_BUDGETS;
+export type Question = SpikeQuestion | PipelineQuestion;
 
 export const RPM = 300;
 export const MAX_RETRIES = 3;
@@ -38,6 +54,27 @@ export const MAX_CONSECUTIVE_429 = 3;
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const DEFAULT_DATA_DIR = path.join(REPO_ROOT, "data/raw/spike");
+
+/** A budget scope: its own ledger (lock and raw files go in the ledger's folder), cap and sub-budgets. */
+export interface BudgetScope {
+  name: string;
+  ledgerPath: string;
+  totalCap: number;
+  subBudgets: Readonly<Record<string, number>>;
+}
+export const SPIKE_SCOPE: BudgetScope = Object.freeze({
+  name: "spike",
+  ledgerPath: path.join(DEFAULT_DATA_DIR, "ledger.jsonl"),
+  totalCap: TOTAL_CAP,
+  subBudgets: SUB_BUDGETS,
+});
+export const PIPELINE_SCOPE: BudgetScope = Object.freeze({
+  name: "pipeline",
+  ledgerPath: path.join(REPO_ROOT, "data/raw/pipeline/ledger.jsonl"),
+  totalCap: PIPELINE_TOTAL_CAP,
+  subBudgets: PIPELINE_SUB_BUDGETS,
+});
+export const SCOPES: Readonly<Record<string, BudgetScope>> = { spike: SPIKE_SCOPE, pipeline: PIPELINE_SCOPE };
 
 export class BudgetExceededError extends Error {}
 export class AuthError extends Error {}
@@ -61,6 +98,9 @@ export interface LedgerEntry {
 
 export interface ClientOptions {
   apiKey: string;
+  /** Budget scope (default: spike). */
+  scope?: BudgetScope;
+  /** Relocates the scope's ledger, lock and raw files to this folder (tests). Default: the ledger's folder. */
   dataDir?: string;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -73,6 +113,7 @@ export interface ClientOptions {
 type QueryValue = string | number | boolean | undefined;
 
 export class CgClient {
+  readonly scope: BudgetScope;
   readonly dataDir: string;
   readonly ledgerPath: string;
   private readonly lockPath: string;
@@ -97,9 +138,10 @@ export class CgClient {
   constructor(opts: ClientOptions) {
     if (!opts.apiKey) throw new Error("COINGECKO_API_KEY is missing");
     this.apiKey = opts.apiKey;
-    this.dataDir = opts.dataDir ?? DEFAULT_DATA_DIR;
-    this.ledgerPath = path.join(this.dataDir, "ledger.jsonl");
-    this.lockPath = path.join(this.dataDir, ".lock");
+    this.scope = opts.scope ?? SPIKE_SCOPE;
+    this.dataDir = opts.dataDir ?? path.dirname(this.scope.ledgerPath);
+    this.ledgerPath = opts.dataDir ? path.join(opts.dataDir, "ledger.jsonl") : this.scope.ledgerPath;
+    this.lockPath = path.join(path.dirname(this.ledgerPath), ".lock"); // one lock per ledger = per scope
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.now = opts.now ?? Date.now;
@@ -128,7 +170,8 @@ export class CgClient {
     question: Question,
   ): Promise<{ data: T; pathQuery: string; rawFile: string }> {
     if (this.closed) throw new Error("client is closed");
-    if (!(question in SUB_BUDGETS)) throw new Error(`unknown question: ${question}`);
+    if (!Object.hasOwn(this.scope.subBudgets, question))
+      throw new Error(`unknown question for scope '${this.scope.name}': ${question}`);
     const pathQuery = buildPathQuery(endpoint, query);
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
@@ -229,16 +272,17 @@ export class CgClient {
   private reserveBudget(question: Question): () => void {
     const { total, byQuestion } = this.usage();
     const totalWithPending = total + this.pendingTotal;
-    if (totalWithPending >= TOTAL_CAP) {
+    const { totalCap, subBudgets, name } = this.scope;
+    if (totalWithPending >= totalCap) {
       throw new BudgetExceededError(
-        `spike cap reached: ${totalWithPending}/${TOTAL_CAP} calls (ledger + in flight)`,
+        `${name} cap reached: ${totalWithPending}/${totalCap} calls (ledger + in flight)`,
       );
     }
     const pendingQ = this.pending.get(question) ?? 0;
     const used = (byQuestion[question] ?? 0) + pendingQ;
-    if (used >= SUB_BUDGETS[question]) {
+    if (used >= subBudgets[question]!) {
       throw new BudgetExceededError(
-        `sub-budget for question '${question}' reached: ${used}/${SUB_BUDGETS[question]} (ledger + in flight)`,
+        `sub-budget for question '${question}' reached: ${used}/${subBudgets[question]} (ledger + in flight)`,
       );
     }
     this.pendingTotal++;
@@ -287,7 +331,7 @@ export class CgClient {
       const state = pid === undefined ? "unreadable" : isAlive(pid) ? "alive" : "dead (stale lock)";
       throw new LockError(
         `lock ${this.lockPath} is held by pid ${pid ?? "?"} [${state}]; ` +
-          `if no spike process is running, delete the lock file by hand`,
+          `if no ${this.scope.name} process is running, delete the lock file by hand`,
       );
     }
     try {

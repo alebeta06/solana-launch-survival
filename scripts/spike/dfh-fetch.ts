@@ -4,12 +4,19 @@
 //   e-tp    TP(mint) for the 10 cases listed in data/raw/spike/e/tp-cases.json (drawn by dfh-analyze.ts e).
 //   f       token info for f (20/launchpad).
 //   h       OHLCV hour limit=1000 for data/raw/spike/h/ohlcv-stability-pools.json.
-// Writes an index (request, status, raw file) to data/raw/spike/<q>/index-<phase>-<ts>.json. 4xx are recorded, not fatal.
-// Usage: tsx scripts/spike/dfh-fetch.ts d|e|e-tp|f|h
+//           With scope "pipeline" (stability reads 2 and 3) it spends the pipeline budget, question "stability",
+//           and writes to data/raw/pipeline/stability/. Default scope: spike, question "h".
+// Writes an index (request, status, raw file) to <scope folder>/<q>/index-<phase>-<ts>.json. 4xx are recorded, not fatal.
+// Usage: tsx scripts/spike/dfh-fetch.ts d|e|e-tp|f|h [spike|pipeline]
 import fs from "node:fs";
-import { createClient, type Question } from "../lib/cg.js";
+import path from "node:path";
+import { createClient, SCOPES, type Question } from "../lib/cg.js";
 
 const phase = process.argv[2] ?? "";
+const scopeName = process.argv[3] ?? "spike";
+const scope = SCOPES[scopeName];
+if (!scope) throw new Error(`unknown scope: ${scopeName}`);
+if (scopeName !== "spike" && phase !== "h") throw new Error(`phase ${phase} only runs in the spike scope`);
 const S = JSON.parse(fs.readFileSync("data/raw/spike/samples-2026-12-03.json", "utf8"));
 const dexes = Object.keys(S.per_dex).sort();
 const N = "/onchain/networks/solana";
@@ -39,13 +46,13 @@ if (phase === "d") {
   for (const dex of dexes) for (const t of S.per_dex[dex].f)
     reqs.push({ key: t.base_token_mint, dex, endpoint: `${N}/tokens/${t.base_token_mint}/info`, query: {} });
 } else if (phase === "h") {
-  question = "h";
+  question = scopeName === "pipeline" ? "stability" : "h";
   for (const p of JSON.parse(fs.readFileSync("data/raw/spike/h/ohlcv-stability-pools.json", "utf8")).pools)
     reqs.push({ key: p.pool_address, dex: p.dex, endpoint: `${N}/pools/${p.pool_address}/ohlcv/hour`, query: { limit: 1000 } });
 } else throw new Error("usage: dfh-fetch.ts d|e|e-tp|f|h");
 
-console.log(`phase=${phase} question=${question} expected calls=${reqs.length} (+ retries)`);
-const client = createClient();
+console.log(`phase=${phase} scope=${scope.name} question=${question} expected calls=${reqs.length} (+ retries)`);
+const client = createClient({ scope });
 const index: any[] = [];
 try {
   for (const r of reqs) {
@@ -59,8 +66,8 @@ try {
     }
   }
 } finally {
-  const out = `data/raw/spike/${question!}/index-${phase}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-  fs.mkdirSync(`data/raw/spike/${question!}`, { recursive: true });
+  const out = path.relative(process.cwd(), path.join(client.dataDir, question!, `index-${phase}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ phase, generated_at: new Date().toISOString(), requests: index }, null, 2));
   client.close();
   console.log(`saved ${out}; statuses ${JSON.stringify(index.reduce((m, x) => ((m[x.status] = (m[x.status] ?? 0) + 1), m), {}))}`);

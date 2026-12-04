@@ -14,6 +14,9 @@ import {
   HttpError,
   TOTAL_CAP,
   SUB_BUDGETS,
+  SPIKE_SCOPE,
+  PIPELINE_SCOPE,
+  type BudgetScope,
   type ClientOptions,
   type LedgerEntry,
 } from "../scripts/lib/cg.js";
@@ -320,5 +323,105 @@ test("pilot sub-budget is 600 and aborts at 600; global cap still 3000", async (
   const c = client(fakeFetch([200]));
   await c.get("/x", {}, "pilot");
   await assert.rejects(c.get("/x", {}, "pilot"), /sub-budget for question 'pilot' reached: 600\/600/);
+  assert.equal(calls.length, 1);
+});
+
+// ---- budget scopes (spike vs pipeline) ----
+
+const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+/** The real scopes, with their ledgers moved under the test dir (same folder layout, never the real ledgers). */
+function testScopes(): { spike: BudgetScope; pipeline: BudgetScope } {
+  const move = (s: BudgetScope) => ({ ...s, ledgerPath: path.join(dir, path.relative(REPO, s.ledgerPath)) });
+  return { spike: move(SPIKE_SCOPE), pipeline: move(PIPELINE_SCOPE) };
+}
+function scoped(scope: BudgetScope, fetchImpl: typeof fetch): CgClient {
+  const c = new CgClient({ apiKey: FAKE_KEY, scope, fetchImpl, sleep: async () => {}, log: (l) => logs.push(l) });
+  open.push(c);
+  return c;
+}
+function seedAt(ledgerPath: string, n: number, question: string): void {
+  fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
+  const line = JSON.stringify({ ts: "x", method: "GET", path: "/seed", status: 200, bytes: 1, question });
+  fs.appendFileSync(ledgerPath, (line + "\n").repeat(n));
+}
+const lines = (p: string) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8").trim().split("\n").filter(Boolean).length : 0);
+
+test("scope config: spike unchanged; pipeline has its own ledger, cap 150000 and sub-budgets", () => {
+  assert.equal(SPIKE_SCOPE.ledgerPath, path.join(REPO, "data/raw/spike/ledger.jsonl"));
+  assert.equal(SPIKE_SCOPE.totalCap, 3000);
+  assert.deepEqual(SPIKE_SCOPE.subBudgets, SUB_BUDGETS);
+  assert.equal(PIPELINE_SCOPE.ledgerPath, path.join(REPO, "data/raw/pipeline/ledger.jsonl"));
+  assert.equal(PIPELINE_SCOPE.totalCap, 150_000);
+  assert.deepEqual({ ...PIPELINE_SCOPE.subBudgets }, { capture: 6000, tokenpools: 40_000, graduation: 2000, ohlcv: 90_000,
+    tokeninfo: 6000, naive: 1000, demo: 4000, stability: 300, meta: 50 });
+  // separate ledgers in separate folders, so locks and raw files are separate too
+  assert.notEqual(path.dirname(SPIKE_SCOPE.ledgerPath), path.dirname(PIPELINE_SCOPE.ledgerPath));
+});
+
+test("each scope writes its own ledger and raw files", async () => {
+  const s = testScopes();
+  const sc = scoped(s.spike, fakeFetch([200]));
+  await sc.get("/a", {}, "h");
+  sc.close();
+  const pc = scoped(s.pipeline, fakeFetch([200]));
+  const { rawFile } = await pc.getWithEvidence("/b", {}, "stability");
+  await pc.get("/c", {}, "meta");
+  assert.equal(lines(s.spike.ledgerPath), 1);
+  assert.equal(lines(s.pipeline.ledgerPath), 2);
+  assert.equal(pc.usage().total, 2);
+  assert.ok(path.resolve(REPO, rawFile).startsWith(path.join(path.dirname(s.pipeline.ledgerPath), "stability")), rawFile);
+});
+
+test("exhausting the spike scope does not affect the pipeline, and vice versa", async () => {
+  const s = testScopes();
+  seedAt(s.spike.ledgerPath, 3000, "b");
+  seedAt(s.pipeline.ledgerPath, 300, "stability");
+  const sc = scoped(s.spike, fakeFetch([200]));
+  await assert.rejects(sc.get("/x", {}, "meta"), /spike cap reached: 3000\/3000/);
+  const pc = scoped(s.pipeline, fakeFetch([200]));
+  await assert.rejects(pc.get("/x", {}, "stability"), /'stability' reached: 300\/300/);
+  await pc.get("/x", {}, "meta"); // pipeline total (300) is far below its cap, spike is full: still allowed
+  assert.equal(calls.length, 1);
+  assert.equal(lines(s.spike.ledgerPath), 3000);
+});
+
+test("pipeline cap is 150000, not the spike's 3000", async () => {
+  const s = testScopes();
+  seedAt(s.pipeline.ledgerPath, 3000, "ohlcv");
+  const pc = scoped(s.pipeline, fakeFetch([200]));
+  await pc.get("/x", {}, "ohlcv"); // 3000 calls used: a spike-sized cap would stop here
+  seedAt(s.pipeline.ledgerPath, 150_000 - 3001, "ohlcv");
+  await assert.rejects(pc.get("/x", {}, "meta"), /pipeline cap reached: 150000\/150000/);
+  assert.equal(calls.length, 1);
+});
+
+test("lock is per scope", () => {
+  const s = testScopes();
+  scoped(s.spike, fakeFetch([200]));
+  scoped(s.pipeline, fakeFetch([200])); // other scope: not blocked
+  assert.throws(() => scoped(s.pipeline, fakeFetch([200])), LockError);
+  assert.throws(() => scoped(s.spike, fakeFetch([200])), LockError);
+});
+
+test("questions belong to their scope", async () => {
+  const s = testScopes();
+  const sc = scoped(s.spike, fakeFetch([200]));
+  await assert.rejects(sc.get("/x", {}, "stability"), /unknown question for scope 'spike'/);
+  sc.close();
+  const pc = scoped(s.pipeline, fakeFetch([200]));
+  await assert.rejects(pc.get("/x", {}, "h"), /unknown question for scope 'pipeline'/);
+  assert.equal(calls.length, 0);
+});
+
+test("a question present in both scopes (meta) uses its own scope's sub-budget: spike 10, pipeline 50", async () => {
+  const s = testScopes();
+  seedAt(s.spike.ledgerPath, 10, "meta");
+  seedAt(s.pipeline.ledgerPath, 10, "meta");
+  const sc = scoped(s.spike, fakeFetch([200]));
+  await assert.rejects(sc.get("/x", {}, "meta"), /'meta' reached: 10\/10/);
+  const pc = scoped(s.pipeline, fakeFetch([200]));
+  await pc.get("/x", {}, "meta"); // 11th pipeline meta call: allowed
+  seedAt(s.pipeline.ledgerPath, 50 - 11, "meta");
+  await assert.rejects(pc.get("/x", {}, "meta"), /'meta' reached: 50\/50/);
   assert.equal(calls.length, 1);
 });

@@ -1,6 +1,7 @@
 // Spike h, OHLCV stability (no network): compare two reads of OH(addr, hour, limit=1000) for the 40 pools of
 // data/raw/spike/h/ohlcv-stability-pools.json, per pool and per candle.
-// A read = one index-h-<ts>.json written by `dfh-fetch.ts h`. Pass each read as the index path or as a prefix of
+// A read = one index-h-<ts>.json written by `dfh-fetch.ts h` (day 0 and read 1 in data/raw/spike/h; reads 2 and 3,
+// scope pipeline, in data/raw/pipeline/stability). Pass each read as the index path or as a prefix of
 // its timestamp (e.g. 2026-12-03 = day 0, 2026-12-04 = read 1). The first argument is the older read (A).
 //
 // Candle classes (t = candle open time, fetchA = time of the pool's raw file in read A, hA = floor(fetchA / 1 h)):
@@ -21,15 +22,17 @@ import path from "node:path";
 import { deathOf } from "../../src/survival/death.js";
 
 const DIR = "data/raw/spike/h";
+const READ_DIRS = [DIR, "data/raw/pipeline/stability"];
 const H = 3600;
 const [argA, argB] = process.argv.slice(2);
 if (!argA || !argB) throw new Error("usage: h-stability-compare.ts <readA> <readB>");
 
 function resolveIndex(arg: string): string {
   if (fs.existsSync(arg)) return arg;
-  const m = fs.readdirSync(DIR).filter((f) => f.startsWith(`index-h-${arg}`)).sort();
+  const m = READ_DIRS.filter((d) => fs.existsSync(d))
+    .flatMap((d) => fs.readdirSync(d).filter((f) => f.startsWith(`index-h-${arg}`)).map((f) => path.join(d, f)));
   if (m.length !== 1) throw new Error(`read "${arg}": expected exactly 1 index-h-${arg}*, found ${m.length}`);
-  return path.join(DIR, m[0]!);
+  return m[0]!;
 }
 const fetchedAt = (f: string) => {
   const m = path.basename(f).match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/)!;
