@@ -401,4 +401,16 @@ posterior a A, cambiada (O/H/L/C/V, comparación exacta) o desaparecida. Probado
 - **Lectura 2, 8-dic**: los pools tendrán entre ~5,75 y ~7,75 días, así que la lectura cruza el punto de poda de ~7 días.
 - **Lectura 3, 11-dic**: entre ~8,75 y ~10,75 días, todos ya podados de megafilter.
 
-En cada una: `dfh-fetch.ts h`, y luego `h-stability-compare.ts 2026-12-03 <fecha>` (frente al día 0) y `h-stability-compare.ts <lectura anterior> <fecha>`.
+En cada una: `dfh-fetch.ts h pipeline` (scope pipeline, pregunta `stability`), y luego `h-stability-compare.ts 2026-12-03 <fecha>` (frente al día 0) y `h-stability-compare.ts <lectura anterior> <fecha>`.
+
+### Sonda de indexación reciente (día 0, 4-dic; scope pipeline, 10 llamadas de `stability`)
+
+La lectura 1 no vio actividad nueva, así que no podía medir si las operaciones **recientes** se indexan tarde. Para eso,
+`scripts/pipeline/recent-probe.ts sample data/raw/snapshots/cohorts-2026-12-04.jsonl` sortea (`node:crypto`) 5 pools de
+pump-fun y 5 del resto, de entre los creados en las 2 h anteriores al sorteo (candidatos: 180 de pump-fun y 295 del resto).
+La lista se guarda **antes de pedir nada** en `data/raw/pipeline/stability/recent-pools.json`.
+`recent-probe.ts fetch` descarga `OH(addr, hour, limit=1000)` de los 10.
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] Día 0 (2026-12-04, ~18:37Z): **10 de 10 con 200, ninguno vacío**. Velas: 1 en 8 pools y 2 en 2 (pump-fun `CoRFgMiG…` y `DS9eewRn…`). Los 10 son 5 de pump-fun, 4 de meteora-dbc y 1 de raydium-launchlab. | Índice `pipeline/stability/index-recent-2026-12-04T18-37-04-588Z.json`; raw `pipeline/stability/2026-12-04T18-37-0*`. | **Mañana (Alejandro)**: `recent-probe.ts fetch` otra vez (10 llamadas) y comparar vela a vela con el día 0. `h-stability-compare.ts` lee la lista de los 40 pools; para esta sonda habrá que pasarle la lista como parámetro. |
