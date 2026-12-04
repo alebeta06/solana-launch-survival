@@ -269,23 +269,36 @@ test("concurrency: 20 simultaneous calls with sub-budget 10 send exactly 10", as
   assert.equal(ledger().length, 10);
 });
 
-test("concurrency: 10 simultaneous calls are spaced 200 ms apart (real timers)", async () => {
+test("concurrency: 10 simultaneous calls are spaced 200 ms apart (simulated clock)", async () => {
+  // Deterministic: a virtual clock and a timer queue replace Date.now/setTimeout. The 10 calls still run
+  // concurrently (Promise.all) and claim their send slots on their own; the driver only fires timers in order.
+  // (With real timers this test was flaky under CPU load: a late wake-up shrinks the NEXT gap to 200 − delay.)
+  let t = 1_000_000;
+  const timers: { at: number; seq: number; fire: () => void }[] = [];
+  let seq = 0;
   const sentAt: number[] = [];
   const base = fakeFetch([200]);
-  const c = new CgClient({
-    apiKey: FAKE_KEY,
-    dataDir: dir,
-    log: (l) => logs.push(l),
-    fetchImpl: (async (u: string | URL, i?: RequestInit) => {
-      sentAt.push(performance.now());
+  const c = client(
+    (async (u: string | URL, i?: RequestInit) => {
+      sentAt.push(t);
       return base(u, i);
     }) as typeof fetch,
-  });
-  open.push(c);
-  await Promise.all(Array.from({ length: 10 }, (_, i) => c.get("/ping", { i }, "a")));
+    { now: () => t, sleep: (ms) => new Promise<void>((fire) => timers.push({ at: t + ms, seq: seq++, fire })) },
+  );
+  let done = false;
+  const all = Promise.all(Array.from({ length: 10 }, (_, i) => c.get("/ping", { i }, "a"))).finally(() => (done = true));
+  while (!done) {
+    await new Promise((r) => setImmediate(r)); // let every runnable call reach its next sleep or finish
+    if (!timers.length) continue;
+    timers.sort((a, b) => a.at - b.at || a.seq - b.seq);
+    const next = timers.shift()!;
+    t = next.at;
+    next.fire();
+  }
+  await all;
   assert.equal(sentAt.length, 10);
-  const gaps = sentAt.slice(1).map((t, i) => t - sentAt[i]!);
-  for (const g of gaps) assert.ok(g >= 195, `gap ${g.toFixed(1)} ms < 200 ms (burst)`);
+  const gaps = sentAt.slice(1).map((x, i) => x - sentAt[i]!);
+  assert.deepEqual(gaps, Array(9).fill(200), `gaps ${gaps.join(",")} (burst if < 200)`);
 });
 
 test("non-retryable 4xx throws HttpError with status and redacted body, no retry", async () => {
