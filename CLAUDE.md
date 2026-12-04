@@ -115,9 +115,12 @@ Evidencia en `docs/spike.md`. Estas decisiones prevalecen sobre el brief de arri
 - **El OHLCV puede añadir velas hacia atrás** (§ c, recheck). Hay que descargarlo lo más tarde posible.
 - **Margen de censura: provisionalmente 0.** En la lectura 1 de estabilidad (§ h) hubo 0 cambios en velas
   de 13 a 87 h. Se revisa con la lectura 2 (8-dic), que cruza la poda de ~7 d.
-- **Presupuesto en dos scopes** (`scripts/lib/cg.ts`): el spike (`data/raw/spike/ledger.jsonl`, tope 3.000)
-  y el pipeline (`data/raw/pipeline/ledger.jsonl`, tope 150.000, con sus subpresupuestos). Las lecturas 2 y 3
-  de estabilidad van en el pipeline, con la pregunta `stability`.
+- **Presupuesto en scopes** (lógica común en `scripts/lib/budget.ts`):
+  - spike (`cg.ts`): `data/raw/spike/ledger.jsonl`, tope 3.000;
+  - pipeline (`cg.ts`): `data/raw/pipeline/ledger.jsonl`, tope 150.000, con sus subpresupuestos. Las lecturas 2 y 3
+    de estabilidad van aquí, con la pregunta `stability`;
+  - rpc (`helius.ts`, Helius): `data/raw/rpc/ledger.jsonl`, tope 5.000 (contrast 3.000 · meta 50). Ledger y logs
+    llevan solo el método JSON-RPC y sus parámetros, nunca la URL.
 - **RPC: Helius**, para el contraste con la cadena. `HELIUS_API_KEY` va en `.env`. Su URL lleva la
   clave en la query (`?api-key=`): **NUNCA registrar, imprimir ni guardar esa URL.** Hay que redactarla
   igual que la de CoinGecko.
