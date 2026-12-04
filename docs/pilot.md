@@ -291,3 +291,40 @@ Resultado por token: `data/raw/pilot/death-recompute.json`.
 [inferido]
 - **Los censurados (36,7 %) no son "vivos"**: casi todos son tokens con poca observación, a los que les faltan las 48 h después de h\*. letsbonk-fun tiene un 98 % de censurados, con una mediana de 40 h observadas, porque su ID empieza el 2026-12-01. Con 14 días de seguimiento la proporción caerá, pero los tokens de los últimos ~2 días antes de la descarga siempre saldrán censurados.
 - **En meteora-dbc, los muertos en T = 0 (19 de 50, 38,0 %) pueden estar inflados**: el piloto no incluye los demás pools del token, y en el conjunto A del spike (`docs/spike.md` § c) **12 de 17 tokens de Meteora DBC tenían también un pool en `pumpswap`**. Si la actividad de un token pasa a otro pool que no sea el destino de `launchpad_details`, aquí cuenta como muerto. En el análisis final se resuelve pidiendo `/tokens/{mint}/pools`.
+
+## Prueba de humo de Kaplan-Meier — PILOTO, EXCLUIDO, SOLO PARA COMPROBAR LA FORMA DE LA CURVA
+
+**Esto no es un resultado.** Los 300 tokens del piloto están excluidos de toda cifra del estudio. Aquí solo se comprueba que `km.ts` y
+`logrank.ts` funcionan con filas reales y que la forma de las curvas tiene sentido. Script: `scripts/pilot/km-smoke.ts` (sin red), sobre
+`data/raw/pilot/death-recompute.json` (regla vigente, margen 0). Salida: `data/raw/pilot/km-smoke.json`. Formato: S(t) [IC 95 % Greenwood log-log]
+(filas reales en riesgo después del horizonte). "sin dato" = menos de 30 en riesgo.
+
+**Censura de la regla vigente** (`deathOf`: censurado en T = lastObservedHour + 1). Log-rank entre los 6 launchpads:
+chi² 96.4, gl 5, p 3.0e-19.
+
+| Launchpad | n | Muertos | S(0 h) | S(1 h) | S(6 h) | S(24 h) |
+|---|---|---|---|---|---|---|
+| bags-fm | 50 | 46 | 96.0 % [84.9–99.0] (48) | sin dato (11) | sin dato (6) | sin dato (5) |
+| letsbonk-fun | 50 | 1 | 100.0 % (50) | 98.0 % [86.6–99.7] (49) | 98.0 % [86.6–99.7] (49) | 98.0 % [86.6–99.7] (48) |
+| meteora-dbc | 50 | 38 | 62.0 % [47.1–73.8] (31) | sin dato (15) | sin dato (12) | sin dato (12) |
+| pump-fun | 50 | 38 | 92.0 % [80.1–96.9] (46) | sin dato (15) | sin dato (14) | sin dato (12) |
+| raydium-launchlab | 50 | 44 | 98.0 % [86.6–99.7] (49) | sin dato (18) | sin dato (12) | sin dato (8) |
+| stonkfun | 50 | 23 | 78.0 % [63.8–87.2] (39) | sin dato (29) | sin dato (28) | sin dato (27) |
+
+**Censura en h\* (diagnóstico, NO es la regla)**: mientras la ventana de 48 h de h\* no esté completa, lo único que se sabe es T > h\*,
+porque la muerte se fecharía hacia atrás en h\* + 1. Con h\* = −1 no hay información. Log-rank: chi² 56.6, gl 5,
+p 6.0e-11.
+
+| Launchpad | n | Muertos | S(0 h) | S(1 h) | S(6 h) | S(24 h) |
+|---|---|---|---|---|---|---|
+| bags-fm | 50 | 46 | 96.0 % [84.9–99.0] (46) | sin dato (9) | sin dato (4) | sin dato (1) |
+| letsbonk-fun | 50 | 1 | sin dato (18) | sin dato (10) | sin dato (7) | sin dato (1) |
+| meteora-dbc | 50 | 38 | sin dato (23) | sin dato (5) | sin dato (2) | sin dato (2) |
+| pump-fun | 50 | 38 | 92.0 % [80.1–96.9] (38) | sin dato (7) | sin dato (6) | sin dato (4) |
+| raydium-launchlab | 50 | 44 | 98.0 % [86.6–99.7] (45) | sin dato (14) | sin dato (8) | sin dato (2) |
+| stonkfun | 50 | 23 | sin dato (24) | sin dato (13) | sin dato (10) | sin dato (6) |
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] Las funciones corren con filas reales. Con n = 50 por launchpad, casi todo queda en "sin dato" a partir de 1 h, que es lo que debe pasar con el umbral de 30. | `km-smoke.json`. | — |
+| [medido] **Con la censura de la regla, letsbonk-fun da S(24 h) = 98,0 %.** Pero 49 de sus 50 tokens están censurados (30 de ellos con h\* = 0), todos con menos de 48 h observadas (entre 24 y 44 h). Con la censura en h\*, el mismo launchpad da "sin dato" en todos los horizontes. | `death-recompute.json` → `rows` (dex = letsbonk-fun); `km-smoke.json` → `variants`. | [inferido] **La censura en lastObservedHour + 1 sesga la supervivencia al alza.** Un token censurado con la ventana de h\* incompleta se cuenta como vivo en horizontes en los que probablemente acabará fechado como muerto (en h\* + 1; las reviviscencias son el 0,5 %). En el piloto: 110 censurados, 104 con h\* ≥ 0 y 92 con h\* + 1 ≤ 24. **La regla es de Alejandro: no se ha cambiado.** |
