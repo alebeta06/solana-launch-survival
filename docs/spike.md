@@ -1,4 +1,4 @@
-# Spike — viabilidad de los datos (día 1: a, b, g, c · día 2: recheck de c, d, e, f, h)
+# Spike — viabilidad de los datos (día 1: a, b, g, c · día 2: recheck de c, d, e, f, h · día 3: h, lectura 1)
 
 a, b y g: ejecutadas el 2026-12-02 entre 18:48 y 18:56 UTC; c: el mismo día entre 19:22 y 19:29 UTC.
 Día 2 (2026-12-03, 17:37–17:52 UTC): meta (`/key`) y recheck del conjunto B de c.
@@ -316,7 +316,7 @@ Raw: `f/2026-12-03T18-08-48-822Z_0001` … `f/2026-12-03T18-09-32-299Z_0120` (20
 | [medido] **`categories`**: `"Pump Fun"` en 15 de 20 tokens de pump-fun, pero también en 2 de bags-fm, 2 de raydium-launchlab y 1 de letsbonk-fun. | `f/summary.json` → `rows`. | [inferido] Es una clasificación de GeckoTerminal, no el launchpad real: **no usarla para asignar launchpad** (usar el dex del pool). |
 | [medido] **Holders en `TI`** (`holders.count`, `distribution_percentage.top_10`, `last_updated`): son actuales (105 de 120 actualizados el 2026-12-03). `top_10` ≥ 99,9 % en 81 de 120, y `count` es `null` en 9. **`developer_holding_percentage`**: `"0.0"` en 60, > 0 en 22 y `null` en 38. | `f/summary.json` → `per_dex.*.holders_*`, `developer_*`. | [inferido] Concentración y tenencia del desarrollador actuales, no del lanzamiento (igual que en d). La que salga > 0 hoy puede ser una señal de "el desarrollador no ha vendido", pero no de cómo empezó. |
 
-## h. Coste por token y estabilidad del OHLCV (40 llamadas de 150)
+## h. Coste por token y estabilidad del OHLCV (80 llamadas de 150: 40 el día 2 y 40 en la lectura 1)
 
 `h` se ha añadido a `SUB_BUDGETS` con 150 (`scripts/lib/cg.ts`), con su test (`tests/cg.test.ts`,
 "h sub-budget is 150 and aborts at 150"). Con `h: 149` el test falla (comprobado). Resumen: `h/summary.json`
@@ -342,3 +342,27 @@ Raw: `f/2026-12-03T18-08-48-822Z_0001` … `f/2026-12-03T18-09-32-299Z_0120` (20
 |---|---|---|
 | [medido] **Lista sorteada y guardada antes de pedir nada**: `data/raw/spike/h/ohlcv-stability-pools.json`, con 40 pools creados el 2026-12-01 o el 2026-12-02 (`pool_created_at` en [2026-12-01T00:00Z, 2026-12-03T00:00Z)): 20 de pump-fun y 4 de cada uno de los otros 5 launchpads, con el mismo marco (< 7 d en `captured_at`). | `scripts/spike/dfh-sample.ts`. | — |
 | [medido] **Día 0** (2026-12-03, 18:10Z): `OH(addr, hour, limit=1000)` responde 200 en los 40, y **ninguno viene vacío**. Velas por pool: 1 en 30, 2 en 3, 3 en 5, 4 en 1, 5 en 1. La primera vela cae siempre en la hora de creación (de −0,96 a 0 h respecto a `pool_created_at`). Por pool se guardan el número de velas, la primera, la última y el volumen sumado. | `OH(94ctRhbgBWz1hMNXa4YCtqR4hgovdGsMqZuDLHgUahTr, hour, limit=1000)` → `h/2026-12-03T18-10-26-261Z_0001` … `h/2026-12-03T18-10-40-476Z_0040`; `h/summary.json` → `ohlcv_baseline`. | **Mañana (lo hace Alejandro, no este script)**: volver a descargar los 40 y comparar velas y volúmenes con el día 0 para medir las velas retroactivas (como la de `H2Lh93nG…` en c). |
+
+### Lectura 1 (4-dic)
+
+Descarga: `scripts/spike/dfh-fetch.ts h` sin cambios, con la misma lista y los mismos parámetros que el día 0
+(**40 llamadas, 40 × 200**; `h` pasa de 40 a 80 de 150). Índice: `h/index-h-2026-12-04T18-02-02-862Z.json`.
+Comparación sin red: `scripts/spike/h-stability-compare.ts <lecturaA> <lecturaB>`, que se reutiliza para las lecturas 2 y 3
+(p. ej. `2026-12-03 2026-12-08`). Resultado: `h/stability-2026-12-03T18-10-40-477Z-vs-2026-12-04T18-02-02-862Z.json`.
+El script clasifica cada vela como retroactiva (no estaba en A y su hora ya había acabado al leer A), nueva en la hora abierta de A,
+posterior a A, cambiada (O/H/L/C/V, comparación exacta) o desaparecida. Probado con una lectura falsa manipulada
+(1 vela de cada clase): detecta las 4.
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Nada cambió en ninguna vela.** Entre el día 0 (2026-12-03, 18:10:26–18:10:40Z) y la lectura 1 (2026-12-04, 18:01:50–18:02:02Z): **0 velas retroactivas, 0 velas con O/H/L/C/V distintos y 0 velas desaparecidas**, tanto en pump-fun (20 pools) como en el resto (20). El `ohlcv_list` es idéntico en los 40 (comprobado también comparando el JSON completo, y `meta` tampoco cambia). En total se comparan 60 velas; en la lectura 1 su hora había acabado hace entre 37 y 87 h (entre ~13 y ~63 h en el día 0). | `OH(94ctRhbgBWz1hMNXa4YCtqR4hgovdGsMqZuDLHgUahTr, hour, limit=1000)` → día 0 `h/2026-12-03T18-10-26-261Z_0001`, lectura 1 `h/2026-12-04T18-01-50-440Z_0001` … `h/2026-12-04T18-02-02-862Z_0040`; `stability-…json` → `groups`. | — |
+| [medido] **Velas nuevas posteriores a la línea base: 0** en los 40 pools, tampoco en la hora que estaba abierta al leer el día 0. Ninguno de los 40 operó en esas ~24 h. | `stability-…json` → `groups.*.new_after_A`, `new_in_open_hour_at_A`. | Como no hubo actividad, la prueba no puede ver si las operaciones **recientes** se indexan tarde: solo mide velas de 13 a 87 h. |
+| [medido] **`deathOf` con margen 0** (solo las velas del propio pool: sin destino de graduación ni otros pools). **Cada lectura con su propia ventana**: cambia status o T en **29 de 40** (pump-fun 16 de 20; resto 13 de 20): 27 pasan de censurado a muerto (pump-fun 15, resto 12) y 2 siguen censurados con T mayor (pump-fun 1, resto 1). En los 29, `h*` es el mismo. En el día 0 hay 11 muertos y 29 censurados; en la lectura 1, 38 y 2. **Con la lectura 1 recortada a la ventana del día 0**: cambia en **0 de 40**. | `stability-…json` → `rows[].death` (`A`, `B`, `B_cut_to_A`), `groups.*.death_changed_*`. | [inferido] Los 29 cambios se deben solo a que la ventana de 48 h se completa al pasar un día, no a cambios en los datos. Es el comportamiento esperado de la censura. |
+| [inferido] **Qué margen sugiere**: en la franja de 13 a 87 h después de cada vela, ningún dato cambió, así que esta lectura **no pide margen (0 h) para velas de hasta ~3,6 días**. | Filas anteriores. | — |
+| [inferido] **Por qué con una sola lectura todavía no se puede fijar**: (1) la única vela retroactiva que conocemos (`H2Lh93nG…`, § c recheck) apareció entre **6,7 y 7,7 días** después de que acabara su hora (vacía el 2026-12-02 a las 19:28Z, presente el 2026-12-03 a las 17:52Z; vela de 2026-11-26T01:00Z). La lectura 1 solo llega a 87 h (~3,6 días), así que no cubre ese plazo. (2) Aquella vela apareció cuando el pool ya estaba podado de megafilter (~7 días): si la reindexación va ligada a la poda, solo se verá en lecturas posteriores a los 7 días. (3) Con 0 casos en 40 pools, la cota superior al 95 % (regla del 3) sigue siendo de ~7,5 % de pools afectados. (4) Sin actividad nueva, no se mide el retraso de la indexación reciente. | § c (recheck), `c/2026-12-02T19-28-23-725Z_0021` y `c/2026-12-03T17-52-08-807Z_0006`. | Si el retraso real es de ~7 días, un margen de 7 días se comería buena parte de los horizontes de 7 d y 14 d en las cohortes recientes. Una alternativa es descargar en una pasada final tardía (ver coste, arriba), pero **la decisión es de Alejandro**. |
+
+**Próximas lecturas (mismos 40 pools y mismos parámetros, 40 llamadas cada una; quedan 70 de `h`)**:
+- **Lectura 2, 8-dic**: los pools tendrán entre ~5,75 y ~7,75 días, así que la lectura cruza el punto de poda de ~7 días.
+- **Lectura 3, 11-dic**: entre ~8,75 y ~10,75 días, todos ya podados de megafilter.
+
+En cada una: `dfh-fetch.ts h`, y luego `h-stability-compare.ts 2026-12-03 <fecha>` (frente al día 0) y `h-stability-compare.ts <lectura anterior> <fecha>`.
