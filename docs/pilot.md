@@ -248,7 +248,7 @@ correcciones del mismo día se anotan en la misma fila. Las cifras del porqué s
 | Hora sostenida | hora activa **y** volumen de h−23..h (ventana móvil) ≥ $10 | X = $10 queda 10 veces por encima del polvo. H = 1, porque con H ≥ 2 entre el 78 % y el 96 % de los tokens saldrían muertos desde la ventana 0 ([b](#b-horas-activas-por-ventana--de-ventanas), [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)). |
 | h\* y hora de creación virtual | la creación es una hora sostenida **virtual en h = −1**. h\* = la primera hora sostenida (la virtual incluida) sin otra hora sostenida en h\*+1..h\*+48. Sin hora sostenida en 0..47 → h\* = −1 | Con D = 2 (48 h) no revive ninguno de 127, frente a 2 de 158 con D = 1 ([d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads)). La hora virtual trata igual a un token sin actividad que a uno que se para: solo muere si se han observado 48 h. *Corregido el 3 dic: antes, "sin ninguna hora sostenida → muerto en t = 0"; y antes aún, "los que no alcanzan el umbral en las primeras 24 h → muertos en t = 0".* |
 | Muerte | **T = h\* + 1** (horas desde la creación, convención de final de la hora). Con h\* = −1, **T = 0**. Los muertos en T = 0 se publican también aparte | En 201 de 298 tokens, toda la actividad ≥ $1 está en la hora de creación ([hallazgo previo](#hallazgo-previo-casi-toda-la-actividad-está-en-la-hora-de-creación)): hace falta resolución horaria, no ventanas de 24 h. Con la regla vigente, **37 de 300 muertos en T = 0** ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). *Corregido el 3 dic: antes, "muere en la hora siguiente a su última hora activa si después hay ≥ 48 h con < $10 en cada 24 h (X = $10, H = 1, D = 2)", que era ambigua: un goteo de $1–9 movía la "última hora activa".* |
-| Censura | si h\*+1..h\*+48 no se ha observado entero (fecha de descarga − margen de estabilidad) → **censurado** en **T = lastObservedHour + 1** | El OHLCV puede añadir velas hacia atrás (`docs/spike.md` § c). El margen sale de la prueba de estabilidad (§ h), que aún no tiene el día 1. Con final de la hora, muertos y censurados usan el mismo reloj. *Corregido el 3 dic: antes, T = lastObservedHour.* |
+| Censura | si h\*+1..h\*+48 no se ha observado entero (fecha de descarga − margen de estabilidad) → **censurado en T = h\***. Si además h\* = −1 → **`no_info`**: fuera de KM, se cuenta aparte por launchpad | La muerte se fecha hacia atrás (T = h\* + 1), así que mientras la ventana de 48 h no esté completa solo se sabe T > h\*. El OHLCV puede añadir velas hacia atrás (`docs/spike.md` § c); margen provisional 0 (§ h). Limitación: censurar en la última actividad acerca la censura al evento (posible censura informativa). *Corregido el 4 dic: antes, censura en lastObservedHour + 1; inflaba la supervivencia porque las muertes se fechan hacia atrás ([prueba de humo](#prueba-de-humo-de-kaplan-meier--piloto-excluido-solo-para-comprobar-la-forma-de-la-curva)). Y antes aún (3 dic), T = lastObservedHour.* |
 | Reviviscencia | hora sostenida después de h\* + 48: no cambia T, se cuenta y se publica | Con la regla vigente: 1 de 186 muertos con reviviscencia observable ([recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
 | Volumen del token | curva hasta `completed_at` + destino desde `completed_at` + **demás pools del token** (`/tokens/{mint}/pools` en el análisis final) | Corrige la limitación de este piloto, en el que no se pidió y la actividad puede estar subestimada ([Descarga](#descarga); en meteora-dbc, ver el [recálculo](#recálculo-con-la-regla-de-muerte-exacta)). |
 | Horizontes | **1 h, 6 h, 24 h, 7 d y 14 d**; precisión ±1 h por el borde de la vela de creación | La actividad se concentra en las primeras horas ([a](#a-cuantiles-del-volumen-por-ventana-usd), [b](#b-horas-activas-por-ventana--de-ventanas)). La vela de la hora de creación empieza antes de la creación ([Método](#método-sin-red)). *Corregido el 3 dic: antes, ventanas de 24 h, 7 d y 14 d (decisiones tras el spike).* |
@@ -260,8 +260,9 @@ correcciones del mismo día se anotan en la misma fila. Las cifras del porqué s
 
 ## Recálculo con la regla de muerte exacta
 
-**Versión final del 3 dic**, con hora de creación virtual en h = −1 y convención de final de la hora. **Corrige
-el recálculo anterior de hoy**, que daba 43 muertos en t = 0 y censuraba en T = lastObservedHour.
+**Versión del 4 dic**, con hora de creación virtual en h = −1, convención de final de la hora y **censura en T = h\***
+(`no_info` si h\* = −1 sin 48 h observadas). Respecto a la versión del 3 dic (censura en lastObservedHour + 1), los muertos
+no cambian (ni su T ni sus reviviscencias); solo cambia el T de los censurados y 6 de ellos pasan a `no_info`.
 
 Script sin red: `scripts/pilot/death-recompute.ts`, que aplica `deathOf` de `src/survival/death.ts` a los 300 tokens.
 Resultado por token: `data/raw/pilot/death-recompute.json`.
@@ -271,60 +272,46 @@ Resultado por token: `data/raw/pilot/death-recompute.json`.
 - **"Muertos con T ≤ x"** = muertos con T ≤ x, sobre **todos** los tokens (censurados incluidos en el denominador). **No es supervivencia**: es solo para comparar. Los censurados pueden morir antes de x.
 - **Reviviscencias**: tokens con al menos una, sobre los muertos con más de 48 h observadas después de h\* (los únicos en los que se puede ver; incluye h\* = −1).
 
-| Launchpad | n | Muertos en T = 0 | Muertos con T ≤ 1 | T ≤ 6 | T ≤ 24 | Censurados (sin hora sostenida) | Reviviscencias (tokens / muertos con reviviscencia observable) | Horas observadas (mín. / mediana) |
-|---|---|---|---|---|---|---|---|---|
-| pump-fun | 50 | 4 (8,0 %) | 70,0 % | 72,0 % | 76,0 % | 12 (24,0 %; 0) | 0 / 38 (0,0 %) | 25 / 94 |
-| meteora-dbc | 50 | 19 (38,0 %) | 70,0 % | 76,0 % | 76,0 % | 12 (24,0 %; 2) | 0 / 37 (0,0 %) | 29 / 86 |
-| raydium-launchlab | 50 | 1 (2,0 %) | 64,0 % | 76,0 % | 84,0 % | 6 (12,0 %; 0) | 1 / 44 (2,3 %) | 26 / 123 |
-| letsbonk-fun | 50 | 0 (0,0 %) | 2,0 % | 2,0 % | 2,0 % | 49 (98,0 %; 2) | 0 / 1 (0,0 %) | 24 / 40 |
-| stonkfun | 50 | 11 (22,0 %) | 42,0 % | 44,0 % | 44,0 % | 27 (54,0 %; 2) | 0 / 22 (0,0 %) | 24 / 50 |
-| bags-fm | 50 | 2 (4,0 %) | 78,0 % | 88,0 % | 90,0 % | 4 (8,0 %; 0) | 0 / 44 (0,0 %) | 25 / 107 |
-| ALL | 300 | 37 (12,3 %) | 54,3 % | 59,7 % | 62,0 % | 110 (36,7 %; 6) | 1 / 186 (0,5 %) | 24 / 77 |
+| Launchpad | n | Muertos en T = 0 | Muertos con T ≤ 1 | T ≤ 6 | T ≤ 24 | Censurados (en T = h\*) | `no_info` (h\* = −1, < 48 h) | Reviviscencias (tokens / muertos con reviviscencia observable) | Horas observadas (mín. / mediana) |
+|---|---|---|---|---|---|---|---|---|---|
+| pump-fun | 50 | 4 (8,0 %) | 70,0 % | 72,0 % | 76,0 % | 12 (24,0 %) | 0 (0,0 %) | 0 / 38 (0,0 %) | 25 / 94 |
+| meteora-dbc | 50 | 19 (38,0 %) | 70,0 % | 76,0 % | 76,0 % | 10 (20,0 %) | 2 (4,0 %) | 0 / 37 (0,0 %) | 29 / 86 |
+| raydium-launchlab | 50 | 1 (2,0 %) | 64,0 % | 76,0 % | 84,0 % | 6 (12,0 %) | 0 (0,0 %) | 1 / 44 (2,3 %) | 26 / 123 |
+| letsbonk-fun | 50 | 0 (0,0 %) | 2,0 % | 2,0 % | 2,0 % | 47 (94,0 %) | 2 (4,0 %) | 0 / 1 (0,0 %) | 24 / 40 |
+| stonkfun | 50 | 11 (22,0 %) | 42,0 % | 44,0 % | 44,0 % | 25 (50,0 %) | 2 (4,0 %) | 0 / 22 (0,0 %) | 24 / 50 |
+| bags-fm | 50 | 2 (4,0 %) | 78,0 % | 88,0 % | 90,0 % | 4 (8,0 %) | 0 (0,0 %) | 0 / 44 (0,0 %) | 25 / 107 |
+| ALL | 300 | 37 (12,3 %) | 54,3 % | 59,7 % | 62,0 % | 104 (34,7 %) | 6 (2,0 %) | 1 / 186 (0,5 %) | 24 / 77 |
 
 [medido]
-- **Muertos en T = 0: 37 de 300 (12,3 %)**, frente a 43 con la versión anterior: los **6 tokens sin hora sostenida y con < 48 h observadas** (2 en letsbonk-fun, 2 en meteora-dbc y 2 en stonkfun) pasan a censurados.
+- **Muertos en T = 0: 37 de 300 (12,3 %).** Los **6 tokens sin hora sostenida y con < 48 h observadas** (2 en letsbonk-fun, 2 en meteora-dbc y 2 en stonkfun) son `no_info`: no se sabe nada de ellos todavía y quedan fuera de KM.
 - **Ningún muerto en T = 0 tiene reviviscencia**: ningún token tiene su primera hora sostenida en la 48 o después.
 - **Muertos con T ≤ 1: 54,3 %.**
 - **Reviviscencias: 1 de 186 (0,5 %)**: `sYuDRP9oHnGUaNeg6MfPTP1fwCxWLtkEAcmWmatdUV8` (raydium-launchlab), con h\* = 0, T = 1 y 1 hora sostenida después de h\* + 48.
 - `BW6RXatD…` (bags-fm), que salía revivido en [d](#d-mueren-y-reviven-por-combinación-todos-los-launchpads), no lo es con la regla horaria: sus horas de $342 (día 1) y $346 (día 3) están a ≤ 48 h, así que h\* = 90, T = 91, sin reviviscencias.
 
 [inferido]
-- **Los censurados (36,7 %) no son "vivos"**: casi todos son tokens con poca observación, a los que les faltan las 48 h después de h\*. letsbonk-fun tiene un 98 % de censurados, con una mediana de 40 h observadas, porque su ID empieza el 2026-12-01. Con 14 días de seguimiento la proporción caerá, pero los tokens de los últimos ~2 días antes de la descarga siempre saldrán censurados.
+- **Los censurados (34,7 %) no son "vivos"**: casi todos son tokens con poca observación, a los que les faltan las 48 h después de h\*. letsbonk-fun tiene un 98 % de censurados, con una mediana de 40 h observadas, porque su ID empieza el 2026-12-01. Con 14 días de seguimiento la proporción caerá, pero los tokens de los últimos ~2 días antes de la descarga siempre saldrán censurados.
 - **En meteora-dbc, los muertos en T = 0 (19 de 50, 38,0 %) pueden estar inflados**: el piloto no incluye los demás pools del token, y en el conjunto A del spike (`docs/spike.md` § c) **12 de 17 tokens de Meteora DBC tenían también un pool en `pumpswap`**. Si la actividad de un token pasa a otro pool que no sea el destino de `launchpad_details`, aquí cuenta como muerto. En el análisis final se resuelve pidiendo `/tokens/{mint}/pools`.
 
 ## Prueba de humo de Kaplan-Meier — PILOTO, EXCLUIDO, SOLO PARA COMPROBAR LA FORMA DE LA CURVA
 
 **Esto no es un resultado.** Los 300 tokens del piloto están excluidos de toda cifra del estudio. Aquí solo se comprueba que `km.ts` y
 `logrank.ts` funcionan con filas reales y que la forma de las curvas tiene sentido. Script: `scripts/pilot/km-smoke.ts` (sin red), sobre
-`data/raw/pilot/death-recompute.json` (regla vigente, margen 0). Salida: `data/raw/pilot/km-smoke.json`. Formato: S(t) [IC 95 % Greenwood log-log]
-(filas reales en riesgo después del horizonte). "sin dato" = menos de 30 en riesgo.
+`data/raw/pilot/death-recompute.json` (regla vigente: censura en T = h\*, `no_info` fuera de KM; margen 0). Salida: `data/raw/pilot/km-smoke.json`.
+Formato: S(t) [IC 95 % Greenwood log-log] (filas reales en riesgo después del horizonte). "sin dato" = menos de 30 en riesgo.
 
-**Censura de la regla vigente** (`deathOf`: censurado en T = lastObservedHour + 1). Log-rank entre los 6 launchpads:
-chi² 96.4, gl 5, p 3.0e-19.
+Log-rank entre los 6 launchpads: chi² 56.6, gl 5, p 6.0e-11.
 
-| Launchpad | n | Muertos | S(0 h) | S(1 h) | S(6 h) | S(24 h) |
-|---|---|---|---|---|---|---|
-| bags-fm | 50 | 46 | 96.0 % [84.9–99.0] (48) | sin dato (11) | sin dato (6) | sin dato (5) |
-| letsbonk-fun | 50 | 1 | 100.0 % (50) | 98.0 % [86.6–99.7] (49) | 98.0 % [86.6–99.7] (49) | 98.0 % [86.6–99.7] (48) |
-| meteora-dbc | 50 | 38 | 62.0 % [47.1–73.8] (31) | sin dato (15) | sin dato (12) | sin dato (12) |
-| pump-fun | 50 | 38 | 92.0 % [80.1–96.9] (46) | sin dato (15) | sin dato (14) | sin dato (12) |
-| raydium-launchlab | 50 | 44 | 98.0 % [86.6–99.7] (49) | sin dato (18) | sin dato (12) | sin dato (8) |
-| stonkfun | 50 | 23 | 78.0 % [63.8–87.2] (39) | sin dato (29) | sin dato (28) | sin dato (27) |
-
-**Censura en h\* (diagnóstico, NO es la regla)**: mientras la ventana de 48 h de h\* no esté completa, lo único que se sabe es T > h\*,
-porque la muerte se fecharía hacia atrás en h\* + 1. Con h\* = −1 no hay información. Log-rank: chi² 56.6, gl 5,
-p 6.0e-11.
-
-| Launchpad | n | Muertos | S(0 h) | S(1 h) | S(6 h) | S(24 h) |
-|---|---|---|---|---|---|---|
-| bags-fm | 50 | 46 | 96.0 % [84.9–99.0] (46) | sin dato (9) | sin dato (4) | sin dato (1) |
-| letsbonk-fun | 50 | 1 | sin dato (18) | sin dato (10) | sin dato (7) | sin dato (1) |
-| meteora-dbc | 50 | 38 | sin dato (23) | sin dato (5) | sin dato (2) | sin dato (2) |
-| pump-fun | 50 | 38 | 92.0 % [80.1–96.9] (38) | sin dato (7) | sin dato (6) | sin dato (4) |
-| raydium-launchlab | 50 | 44 | 98.0 % [86.6–99.7] (45) | sin dato (14) | sin dato (8) | sin dato (2) |
-| stonkfun | 50 | 23 | sin dato (24) | sin dato (13) | sin dato (10) | sin dato (6) |
+| Launchpad | n | `no_info` | n en KM | Muertos | Censurados (T = h\*) | S(0 h) | S(1 h) | S(6 h) | S(24 h) |
+|---|---|---|---|---|---|---|---|---|---|
+| bags-fm | 50 | 0 | 50 | 46 | 4 | 96.0 % [84.9–99.0] (46) | sin dato (9) | sin dato (4) | sin dato (1) |
+| letsbonk-fun | 50 | 2 | 48 | 1 | 47 | sin dato (18) | sin dato (10) | sin dato (7) | sin dato (1) |
+| meteora-dbc | 50 | 2 | 48 | 38 | 10 | sin dato (23) | sin dato (5) | sin dato (2) | sin dato (2) |
+| pump-fun | 50 | 0 | 50 | 38 | 12 | 92.0 % [80.1–96.9] (38) | sin dato (7) | sin dato (6) | sin dato (4) |
+| raydium-launchlab | 50 | 0 | 50 | 44 | 6 | 98.0 % [86.6–99.7] (45) | sin dato (14) | sin dato (8) | sin dato (2) |
+| stonkfun | 50 | 2 | 48 | 23 | 25 | sin dato (24) | sin dato (13) | sin dato (10) | sin dato (6) |
 
 | Respuesta | Evidencia | Sin resolver |
 |---|---|---|
 | [medido] Las funciones corren con filas reales. Con n = 50 por launchpad, casi todo queda en "sin dato" a partir de 1 h, que es lo que debe pasar con el umbral de 30. | `km-smoke.json`. | — |
-| [medido] **Con la censura de la regla, letsbonk-fun da S(24 h) = 98,0 %.** Pero 49 de sus 50 tokens están censurados (30 de ellos con h\* = 0), todos con menos de 48 h observadas (entre 24 y 44 h). Con la censura en h\*, el mismo launchpad da "sin dato" en todos los horizontes. | `death-recompute.json` → `rows` (dex = letsbonk-fun); `km-smoke.json` → `variants`. | [inferido] **La censura en lastObservedHour + 1 sesga la supervivencia al alza.** Un token censurado con la ventana de h\* incompleta se cuenta como vivo en horizontes en los que probablemente acabará fechado como muerto (en h\* + 1; las reviviscencias son el 0,5 %). En el piloto: 110 censurados, 104 con h\* ≥ 0 y 92 con h\* + 1 ≤ 24. **La regla es de Alejandro: no se ha cambiado.** |
+| [medido] Con la censura anterior (lastObservedHour + 1), letsbonk-fun daba S(24 h) = 98,0 % con 49 de 50 tokens censurados, todos con < 48 h observadas. Con la regla vigente, sus 47 censurados lo están en T = h\* y el launchpad da "sin dato" en todos los horizontes. | Esta sección en el commit `a9ebc2f`; `km-smoke.json` → `per_launchpad.letsbonk-fun`. | [inferido] Censurar en h\* acerca la censura al evento: si los tokens que se paran tienden a morir, la censura es informativa y KM puede sesgar (ver [Decisión](#decisión-alejandro-2026-12-03), fila Censura). |

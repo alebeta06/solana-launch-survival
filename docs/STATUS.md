@@ -10,14 +10,19 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Decisiones
     graduation 2.000 · ohlcv 90.000 · tokeninfo 6.000 · naive 1.000 · demo 4.000 · stability 300 · meta 50). Clave solo en el header.
   - `scripts/lib/helius.ts` (Helius JSON-RPC): scope **rpc** (tope 5.000: contrast 3.000 · meta 50), 5 peticiones/s. La URL lleva la clave
     y nunca se escribe: ledger y logs guardan solo el método y sus parámetros. Los errores JSON-RPC se guardan con código y mensaje.
-- **Regla de muerte**: `deathOf` en `src/survival/death.ts`, función pura (regla vigente en `CLAUDE.md`).
-- **`npm test`: 60 de 60** (`deathOf` 19, `cg` 29, `helius` 12), sin red. Mutaciones detectadas: 9 de 9 en `deathOf`, 7 de 7 en scopes,
-  5 de 5 en Helius y 2 de 2 en el test de concurrencia.
+- **Regla de muerte**: `deathOf` en `src/survival/death.ts`, función pura (regla vigente en `CLAUDE.md`): muerto, censurado en T = h\*
+  o `no_info` (h\* = −1 sin 48 h observadas; fuera de KM).
+- **Supervivencia** (`src/survival/`, funciones puras): `km.ts` (Kaplan-Meier, empates muerte antes que censura, IC Greenwood log-log,
+  "sin dato" con < 30 en riesgo, pesos de frecuencia y de muestreo), `logrank.ts` (k grupos), `landmark.ts` (P2, L = 1 h) y
+  `signals.ts` (precisión, recall, n, KM por grupo, log-rank y nº de señales probadas; nunca un promedio).
+- **`npm test`: 76 de 76** (`deathOf` 21, `cg` 29, `helius` 12, supervivencia 14), sin red. Mutaciones detectadas: 11 de 11 en `deathOf`,
+  8 de 8 en supervivencia, 7 de 7 en scopes, 5 de 5 en Helius y 2 de 2 en el test de concurrencia.
 - **Cohortes**: captura 1 `data/raw/snapshots/cohorts-2026-12-02.jsonl` (29.241 pools; 28.770 en el análisis) y **captura 2**
   `cohorts-2026-12-04.jsonl` (**10.467** pools nuevos), combinables (misma fracción de pump-fun). Script: `scripts/pipeline/capture-cohorts.ts`.
 - **Estabilidad del OHLCV**: `scripts/spike/dfh-fetch.ts h [spike|pipeline]` + `scripts/spike/h-stability-compare.ts <lecturaA> <lecturaB>`.
 - **Sonda de indexación reciente**: `scripts/pipeline/recent-probe.ts sample|fetch`.
-- **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed).
+- **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
+  `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
 
 ## Hecho hoy (día 3)
@@ -45,25 +50,45 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Decisiones
   muestra f, así que no hay dato de CoinGecko con el que compararlo.
 - **Decisión**: se registran el programa del mint y las extensiones de Token-2022 (`CLAUDE.md` § Contraste con la cadena).
 
+**Tarde (sin red salvo el censo):**
+- **Censo on-chain** (`docs/chain.md`; 398 llamadas de `contrast`): 39.708 mints de las capturas 1 y 2 (piloto incluido), slots 477491024–477491440.
+  - [medido] Mint o freeze authority activas: **0** en todos los launchpads. Token-2022: 81,7 % del total (pump-fun 99,2 %, stonkfun 100 %,
+    meteora-dbc 87,9 %, raydium-launchlab 35,3 %, letsbonk-fun 0,45 %, bags-fm 0 %).
+  - [medido] `transferFeeConfig` con comisión > 0: stonkfun 3.934 de 4.825 (81,5 %), raydium-launchlab 295 (6,8 %), meteora-dbc 252 (1,6 %).
+    `transferHook`: 56, todos en meteora-dbc. `permanentDelegate`, `mintCloseAuthority` y `defaultAccountState`: 0.
+  - [medido] Contraste (b) en la muestra f: los 120 tokens tienen mint y freeze revocadas on-chain, **incluidos los 41 que CoinGecko da como null**.
+- **`docs/FINDINGS.md`, F1**: comisiones de transferencia de Token-2022 (pendiente de revisión; lista "Por verificar").
+- **Supervivencia**: KM, log-rank, landmark y señales, con tests sintéticos de respuesta conocida (ver "Qué funciona").
+- **Cambio de censura (decisión de Alejandro)**: la prueba de humo de KM sobre el piloto mostró que censurar en lastObservedHour + 1
+  inflaba la supervivencia (letsbonk-fun daba S(24 h) = 98 % con 49 de 50 censurados), porque la muerte se fecha hacia atrás.
+  Ahora se censura en **T = h\***, y h\* = −1 sin 48 h observadas es **`no_info`** (fuera de KM, contado aparte).
+  [medido] En el piloto, los 190 muertos no cambian (ni T ni reviviscencias); de los 110 censurados, 104 siguen censurados (en T = h\*)
+  y 6 pasan a `no_info` (`pilot.md` § Recálculo y § Prueba de humo).
+
 ## Qué falta
 
 **Mañana (día 4, 5-dic):**
 - **Releer la sonda hacia las 18:30 UTC**: `tsx scripts/pipeline/recent-probe.ts fetch` (10 llamadas de `stability`) y comparar con el día 0.
   Para comparar hay que pasar la lista a `h-stability-compare.ts`, que ahora solo lee los 40 pools de `ohlcv-stability-pools.json`.
-- **Censo on-chain** con `getMultipleAccounts` (≤ 100 mints por llamada): programa, extensiones y mint/freeze authority (contrastes a y b).
-- **Pipeline de análisis**: Kaplan-Meier por launchpad con censura, y P1/P2, con tests sintéticos de respuesta conocida antes de usar datos reales.
+- **Pipeline de análisis sobre datos**: unir cohortes, volumen por token (curva + destino + demás pools), `deathOf` por token y
+  `data/findings/*.json` (KM por launchpad, `no_info` aparte, P1/P2).
+- **Esqueleto de la web** si da tiempo.
 
 **Calendario**
 
 | Día | Qué |
 |---|---|
-| 4 (hecho) | estabilidad (lectura 1), scopes, captura 2, sonda reciente, Helius |
-| 5 | censo on-chain y pipeline de análisis |
+| 4 (hecho) | estabilidad (lectura 1), scopes, captura 2, sonda reciente, Helius, **censo on-chain, F1, KM/log-rank/landmark/señales, censura en h\*** |
+| 5 | pipeline de análisis sobre datos |
 | 6 | esqueleto de la web y "obvia frente a correcta" |
 | 7–8 | pipeline completo, **captura 3**, **lectura 2 (8-dic)** y "comprobar un token" |
-| 9–10 | web completa |
-| 11–12 | **lectura 3 (11-dic)**, descarga final y análisis |
+| 9–10 | web completa; **noche del 10: descarga final, tanda 1 (cohortes antiguas)** |
+| 11–12 | **lectura 3 (11-dic)**, **descarga final, tanda 2 (cohortes recientes)** y análisis |
 | 13–14 | README, vídeo y entrega |
+
+**Descarga final en dos tandas.** [inferido] Son ~100.000–150.000 llamadas: a 300 RPM, entre 5,6 h (100.000) y 8,3 h (150.000).
+Las cohortes antiguas se descargan la noche del 10 y las recientes el 11–12. **Cada token se censura en su propia descarga**
+(lastObservedHour = hora de su descarga − margen).
 
 **Después:**
 - **Captura 3 antes del ~9-dic**: las cohortes más antiguas de la captura 1 dejan de estar en megafilter a los ~7 días.
@@ -89,7 +114,9 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Decisiones
 | [inferido] 3,09–4,84 llamadas/token; ~90.700 tokens viables en una pasada | spike.md § h |
 | [medido] 67 % de los tokens del piloto solo operan ≥ $1 en su hora de creación | pilot.md § Hallazgo previo |
 | [medido] Revividos con X = $10, H = 1: 2 de 158 (D = 1), 0 de 127 (D = 2) | pilot.md § d |
-| [medido] Regla vigente sobre el piloto: 37 de 300 muertos en T = 0; 110 censurados; 1 de 186 reviviscencias | pilot.md § Recálculo |
+| [medido] Regla vigente sobre el piloto: 37 de 300 muertos en T = 0; 104 censurados (en T = h\*) y 6 `no_info`; 1 de 186 reviviscencias | pilot.md § Recálculo |
+| [medido] Censo: 39.708 mints, 0 con mint/freeze activa, 81,7 % Token-2022; comisión > 0 en stonkfun 81,5 % | chain.md; `census-2026-12-04.summary.json` |
+| [medido] Contraste (b): 120 de 120 revocadas on-chain, incluidos los 41 null de CoinGecko | chain.md § Contraste (b) |
 | [medido] Estabilidad, lectura 1: 0 velas retroactivas/cambiadas/desaparecidas en 40 pools (velas de 13–87 h) | spike.md § h, Lectura 1 |
 | [medido] Captura 2: 10.467 pools; pump-fun 147 de 3.921 páginas (3,7490 %) | spike.md § snapshot, Captura 2 |
 | [medido] Mint de pump-fun del piloto en Token-2022 con `metadataPointer` y `tokenMetadata` (n = 1) | `data/raw/rpc/meta/2026-12-04T19-12-32-475Z_0001` |
@@ -100,9 +127,9 @@ Detalle y evidencia de cada cifra: `docs/spike.md` y `docs/pilot.md`. Decisiones
 |---|---|---|---|
 | spike (`data/raw/spike/ledger.jsonl`) | **2.649 de 3.000** | meta 3 · a 2 · b 193 · g 73 · c 148 · snap 1.525 · d 90 · e 34 · f 120 · h 80 · pilot 381 | 2.648 × 200, 1 × 400 |
 | pipeline (`data/raw/pipeline/ledger.jsonl`) | **556 de 150.000** | capture 546 de 6.000 · stability 10 de 300 | 556 × 200 |
-| rpc (`data/raw/rpc/ledger.jsonl`) | **1 de 5.000** | meta 1 de 50 | 1 × 200 |
+| rpc (`data/raw/rpc/ledger.jsonl`) | **399 de 5.000** | contrast 398 de 3.000 · meta 1 de 50 | 399 × 200 |
 
-- Hoy: spike 40 (`h`, lectura 1), pipeline 556 y rpc 1. Ningún 401/403/429.
+- Hoy: spike 40 (`h`, lectura 1), pipeline 556 y rpc 399. Ningún 401/403/429. La tarea de supervivencia y el cambio de censura no gastan llamadas.
 - `/key` no se ha leído hoy; la última lectura (2026-12-03T18:10:42Z) daba 497.777 créditos restantes de CoinGecko.
 
 ## Datos y copia de seguridad

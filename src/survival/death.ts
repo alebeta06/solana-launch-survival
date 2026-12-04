@@ -1,5 +1,5 @@
 // Death rule for a token (pure, no I/O). Decided 2026-12-03 (revised the same day: virtual creation hour and
-// end-of-hour time convention); see CLAUDE.md → "Definición de 'vivo'".
+// end-of-hour time convention; censoring corrected 2026-12-04); see CLAUDE.md → "Definición de 'vivo'".
 //
 // Hours are counted from the creation hour (h = 0 is the hourly candle that contains pool_created_at).
 // Time convention: END of the hour, so T = k means "after hour k−1 ends".
@@ -7,8 +7,11 @@
 // - The creation is a VIRTUAL sustained hour at h = −1, under the same rule.
 // - h* = the FIRST sustained hour (virtual one included) not followed by any other sustained hour in the next
 //   48 h (h*+1..h*+48). DEATH at T = h* + 1. With h* = −1 (no sustained hour in 0..47): DEAD at T = 0.
-// - If h*+1..h*+48 is not fully observed (h* + 48 > lastObservedHour), the token is CENSORED at
-//   T = lastObservedHour + 1 (the caller already subtracts the stability margin).
+// - If h*+1..h*+48 is not fully observed (h* + 48 > lastObservedHour), the token is CENSORED at T = h*: death is
+//   back-dated to h* + 1, so all that is known is "true T > h*" (KM convention: censored at T = alive through T).
+//   Censoring at lastObservedHour + 1 instead inflated survival (corrected 2026-12-04).
+//   With h* = −1 (no sustained hour and fewer than 48 h observed) nothing is known: status "no_info", T = null;
+//   the token stays out of KM and is counted apart. (The caller already subtracts the stability margin.)
 // - A sustained hour after h* + 48 is a REVIVAL: T does not change; revivals = number of such hours.
 
 export const ACTIVE_HOUR_USD = 1;
@@ -17,8 +20,9 @@ export const SUSTAIN_USD = 10;
 export const QUIET_H = 48;
 
 export interface DeathResult {
-  status: "dead" | "censored";
-  T: number;
+  status: "dead" | "censored" | "no_info";
+  /** null only for "no_info" */
+  T: number | null;
   /** −1 = the virtual creation hour (no real sustained hour in 0..47). */
   h_star: number;
   revivals: number;
@@ -54,7 +58,8 @@ export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): D
     const s = sustained[i]!;
     const next = sustained[i + 1];
     if (next !== undefined && next - s <= QUIET_H) continue;
-    if (s + QUIET_H > lastObservedHour) return { status: "censored", T: lastObservedHour + 1, h_star: s, revivals: 0 };
+    if (s + QUIET_H > lastObservedHour)
+      return s === -1 ? { status: "no_info", T: null, h_star: s, revivals: 0 } : { status: "censored", T: s, h_star: s, revivals: 0 };
     const revivals = sustained.filter((h) => h > s + QUIET_H).length;
     return { status: "dead", T: s + 1, h_star: s, revivals };
   }

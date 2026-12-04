@@ -42,12 +42,12 @@ for (const g of groups) {
   const deadBy = (T: number) => dead.filter((r: any) => r.T <= T).length;
   const revRisk = dead.filter((r: any) => r.revival_observable), revived = revRisk.filter((r: any) => r.revivals > 0);
   const obs = xs.map((r: any) => r.lastObservedHour).sort((a: number, b: number) => a - b);
-  per[g] = { n, dead: dead.length, censored: n - dead.length, censored_pct: pct(n - dead.length, n),
+  const censored = xs.filter((r: any) => r.status === "censored").length, noInfo = xs.filter((r: any) => r.status === "no_info").length;
+  per[g] = { n, dead: dead.length, censored, censored_pct: pct(censored, n), no_info: noInfo, no_info_pct: pct(noInfo, n),
     dead_t0: deadBy(0), dead_t0_pct: pct(deadBy(0), n),
     dead_by_1h_pct: pct(deadBy(1), n), dead_by_6h_pct: pct(deadBy(6), n), dead_by_24h_pct: pct(deadBy(24), n),
     revival_at_risk: revRisk.length, revived: revived.length, revived_pct: pct(revived.length, revRisk.length),
     dead_t0_with_revival: dead.filter((r: any) => r.T === 0 && r.revivals > 0).length,
-    censored_without_sustained_hour: xs.filter((r: any) => r.status === "censored" && r.h_star === -1).length,
     observed_hours_min: obs[0]! + 1, observed_hours_median: obs[Math.floor(obs.length / 2)]! + 1,
     short_observation_lt24h: xs.filter((r: any) => r.lastObservedHour < 23).length };
 }

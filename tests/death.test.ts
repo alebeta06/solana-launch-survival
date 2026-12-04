@@ -35,14 +35,22 @@ test("activity, 72 h of silence, activity again → dead at the first run, reviv
   assert.equal(r.revivals, 3);
 });
 
-test("activity until 20 h before the last observed hour → censored at the end of the last observed hour", () => {
-  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 100, h_star: 79, revivals: 0 });
+test("activity until 20 h before the last observed hour → censored at T = h* (the last sustained hour)", () => {
+  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 79, h_star: 79, revivals: 0 });
+});
+
+test("active until 5 h before the end → censored at T = the last sustained hour", () => {
+  assert.deepEqual(deathOf(series(100, range(0, 94, 100)), 99), { status: "censored", T: 94, h_star: 94, revivals: 0 });
+});
+
+test("30 h of silence after h* = 10 (hours 0..40 observed) → censored at T = 10, not at the end of observation", () => {
+  assert.deepEqual(deathOf(series(41, range(0, 10, 100)), 40), { status: "censored", T: 10, h_star: 10, revivals: 0 });
 });
 
 test("boundary: exactly 48 h of observed silence → dead; 47 h → censored", () => {
   const v = series(100, range(0, 9, 100));
   assert.deepEqual(deathOf(v, 9 + 48), { status: "dead", T: 10, h_star: 9, revivals: 0 });
-  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 57, h_star: 9, revivals: 0 });
+  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 9, h_star: 9, revivals: 0 });
 });
 
 test("$10 spread over 10 hours of $1 → sustained (at the 10th hour)", () => {
@@ -79,12 +87,15 @@ test("virtual creation hour: no activity and 48 h observed → dead, T = 0", () 
   assert.deepEqual(deathOf(series(48, {}), 47), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
-test("virtual creation hour: no activity and 20 h observed → censored, T = 20", () => {
-  assert.deepEqual(deathOf(series(20, {}), 19), { status: "censored", T: 20, h_star: -1, revivals: 0 });
+test("h* = −1 with 20 h observed → no_info (out of KM), T = null", () => {
+  assert.deepEqual(deathOf(series(20, {}), 19), { status: "no_info", T: null, h_star: -1, revivals: 0 });
+  // a $5 buy (never sustained) is the same: nothing is known yet
+  assert.deepEqual(deathOf(series(20, { 0: 5 }), 19), { status: "no_info", T: null, h_star: -1, revivals: 0 });
 });
 
-test("virtual creation hour: no activity and 47 h observed → censored, T = 47 (boundary)", () => {
-  assert.deepEqual(deathOf(series(47, {}), 46), { status: "censored", T: 47, h_star: -1, revivals: 0 });
+test("h* = −1 with 47 h observed → no_info; with 48 h → dead, T = 0 (boundary)", () => {
+  assert.deepEqual(deathOf(series(47, {}), 46), { status: "no_info", T: null, h_star: -1, revivals: 0 });
+  assert.deepEqual(deathOf(series(48, {}), 47), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
 test("first sustained hour at 60 → dead, T = 0, and that activity counts as revival", () => {

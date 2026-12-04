@@ -154,9 +154,12 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
   sostenida en las 48 h siguientes (h\*+1..h\*+48).
 - **Muerte en T = h\* + 1.** Con h\* = −1 (ninguna hora sostenida en 0..47), **muerto en T = 0**. Los
   muertos en T = 0 se publican también aparte (cuántos son, por launchpad).
-- **Censura:** si h\*+1..h\*+48 no se ha observado entero, el token está **CENSURADO** en
-  **T = lastObservedHour + 1**. La última hora observada es la de descarga menos el margen de
-  estabilidad. Incluye los tokens sin hora sostenida con menos de 48 h observadas.
+- **Censura:** si h\*+1..h\*+48 no se ha observado entero, el token está **CENSURADO en T = h\***
+  (la muerte se fecha hacia atrás, así que solo se sabe T > h\*). La última hora observada es la de
+  descarga menos el margen de estabilidad; cada token se censura en su propia descarga.
+- **`no_info`:** h\* = −1 sin 48 h observadas. Queda fuera de KM y se cuenta aparte por launchpad.
+- **Limitación (documentada):** censurar en la última actividad acerca la censura al evento (posible
+  censura informativa).
 - **Reviviscencia** = hora sostenida después de h\* + 48. No cambia T; se cuenta y se publica.
 - **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
   (en el análisis final se pide `/tokens/{mint}/pools`).
