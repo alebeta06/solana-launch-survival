@@ -181,7 +181,12 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
   Solana integration y Design/demo.
 - **Se entrega la herramienta, viva, con salida de ejemplo.** Un artículo puntual no cuenta.
 - **PIEZA CENTRAL: "la forma obvia frente a la forma correcta"**, calculadas sobre los mismos tokens:
-  - (a) "liquidez real" con `reserve_in_usd` frente a actividad sostenida (nuestra regla);
+  - (a) "liquidez real" con `reserve_in_usd` frente a actividad sostenida (nuestra regla). **Requisito de la descarga final**
+    (diseño en `docs/naive.md` § a): en cada lote se pide el `pools/multi` de la curva (y del destino si está graduado) justo antes
+    de su OHLCV, y se guarda `reserve_in_usd` junto al estado `deathOf` del token en esa misma pasada, con las dos horas. Si se
+    separan más de 1 h, la fila se marca. Con eso se construye una matriz de confusión por launchpad: "vivo por reserva"
+    (> $0, ≥ $100 y ≥ $1.000) frente a "vivo por actividad sostenida", con `no_info` aparte. Salida:
+    `data/findings/naive-confusion.json`;
   - (b) supervivencia a 30 d con la cola de megafilter frente a lo que de verdad se puede medir.
     30 d no se puede medir porque megafilter poda a los ~7 días.
 - **El 30 d del listing se explica de frente en la web, como hallazgo.** No se esconde.
