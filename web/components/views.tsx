@@ -306,6 +306,9 @@ export function MethodologyView({ km, naive }: { km: KmFile | null; naive: Naive
         <li>Holder concentration at launch: CoinGecko does not provide it backwards.</li>
         <li>Whether volume is organic: bot volume counts as activity.</li>
         <li>pump-fun is studied through a sample; the other launchpads in full. Their figures are never pooled as if all were samples.</li>
+        <li>The pump-fun sample was drawn by pages (blocks of consecutive pools), so its confidence intervals come from a bootstrap
+          that resamples whole pages, not from the usual formula, which would make them too narrow.</li>
+        <li>Metadata signals are evaluated on a stratified sample of tokens per launchpad, not on every token.</li>
         <li>Censoring at the last activity brings censoring close to the event (possible informative censoring).</li>
       </ul>
     </div>

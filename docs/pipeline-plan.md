@@ -1,0 +1,279 @@
+# Plan del pipeline de ejecución (cohortes capturadas → `data/findings/*.json`)
+
+Plan sin código. Etiquetas: [medido] (sale de un fichero o del ledger) / [inferido] (estimación, con su cálculo).
+Decisiones de Alejandro del 2026-12-05 al final (§ Decisiones). Lo pendiente depende de la prueba del 6-dic (§ i).
+
+## 0. Principios
+
+- **Una sola fuente de verdad para el formato de salida:** el pipeline valida cada `findings/*.json` con los mismos schemas zod
+  que la web. Los importa de `web/lib/schemas.ts` por ruta relativa: zod se resuelve desde `web/node_modules` y no se añade ninguna
+  dependencia a la raíz. La prueba del 6-dic confirma que tsx lo resuelve. Si la validación falla, no se escribe el fichero.
+- **Raw primero, análisis después.** Las etapas con red (1–3) solo descargan y guardan. Las etapas 4–6 no hacen llamadas, son
+  deterministas y se pueden repetir desde los raw.
+- **Cada token se censura en su propia descarga:** `lastObservedHour` = hora de su OHLCV − margen de estabilidad (provisionalmente 0;
+  se revisa con la lectura 2, el 8-dic).
+- **Presupuesto con el cliente de siempre** (`scripts/lib/cg.ts`, scope `pipeline`): ledger, tope, subpresupuestos y lock.
+
+## a) Etapas: entrada y salida en disco
+
+Directorio de trabajo por lote: `data/raw/pipeline/run/<lote>/` (no va al repo). Los checkpoints son JSONL de solo añadir, con una
+línea por unidad terminada.
+
+| # | Etapa | Entrada | Salida | Llamadas |
+|---|---|---|---|---|
+| 0 | **Población** | `data/raw/snapshots/cohorts-*.jsonl`, `data/raw/pilot/pilot-tokens.json` | `population.jsonl`: una línea por token con mint, pool de la curva, launchpad, cohorte, `pool_created_at`, página de pump-fun, fracción de muestreo y peso | 0 |
+| 1 | **`pools/multi` de la curva** (lotes de 50) | `population.jsonl` | `pm.jsonl` (por pool: `t_request`, `reserve_in_usd`, `launchpad_details`, fichero raw) | 1 por 50 pools |
+| 1b | **`pools/multi` del destino** (solo los graduados) | `pm.jsonl` → `migrated_destination_pool_address` | `pm.jsonl` | 1 por 50 destinos |
+| 2 | **Pools del token**: `tokens/multi?include=top_pools` (lotes de 50) si se acepta H-TM; si no, `tokens/{mint}/pools` con R1 | `population.jsonl` + `pm.jsonl` | `tp.jsonl` (por token: pools en los que el mint es el token **base**, sin la curva ni el destino; fuente: `tm` o `tp`) | H-TM: 1 por 50 tokens · R1: 1 por token graduado + 5 % de los no graduados |
+| 3 | **OHLCV horario** (`hour`, `limit=1000`) | `pm.jsonl` + `tp.jsonl` | `ohlcv.jsonl` (por pool: nº de velas, primera y última, `t_request`, fichero raw) | 1 por pool |
+| 3b | **Token info** (solo la muestra de P1) | `population.jsonl` (muestra estratificada) | `tokeninfo.jsonl` | 1 por token de la muestra (≤ 5.500) |
+| 4 | **Serie horaria por token** | raw de 1–3 | `data/derived/<lote>/series.jsonl` (volumen por hora desde h = 0 y `lastObservedHour`) | 0 |
+| 5 | **`deathOf` + reserva en la misma pasada** | `series.jsonl` + `pm.jsonl` | `data/derived/<lote>/tokens.jsonl` (estado `deathOf`, T, h\*, reviviscencias, "activo ahora", reserva y sus dos horas; marca si se separan > 1 h) | 0 |
+| 6 | **KM, log-rank y señales → findings** | `tokens.jsonl` de todos los lotes + censo on-chain | `data/findings/{km,naive,signals,chain}.json`, validados con `SCHEMAS` | 0 |
+
+**Orden real dentro de un lote:**
+- Las etapas 1 → 1b → 2 → 3 se ejecutan **por bloques de 50 tokens**, no etapa por etapa sobre toda la población.
+- Así el `pools/multi` de cada pool se pide justo antes de su OHLCV (CLAUDE.md § Alcance); en un bloque pasan unos 20–40 s entre los dos.
+- **Al reanudar, si el `pools/multi` de un bloque tiene más de 1 h y su OHLCV no está hecho, se pide de nuevo** (decisión 9;
+  1–2 llamadas por bloque).
+
+**Detalles por etapa:**
+- **0. Población:**
+  - corte de edad de spike.md: < 7 d en `captured_at`;
+  - fuera los pilotos, por `base_token_mint` **y** por `pool_address`: [medido] los 300 están en la cohorte 12-02, 50 por launchpad;
+  - las capturas son disjuntas (cada una se hace contra las anteriores); aun así se deduplica por mint, y si hay duplicados se avisa.
+- **2. Pools del token:** se descartan los pools en los que el mint es el *quote*. [medido] spike.md § e: `TP` trae pools de otros
+  tokens emparejados contra este.
+- **3. OHLCV:**
+  - [medido] spike.md § c: con `hour`, una llamada cubre las 1.000 h anteriores a ahora;
+  - [inferido] el token más antiguo (11-22) tendrá ~20 d = ~480 h el 12-dic, así que basta 1 llamada por pool;
+  - si una respuesta trae 1.000 velas, se pagina con `before_timestamp` y se registra.
+- **3b. Token info:**
+  - muestra aleatoria estratificada por launchpad, ≤ 5.500 tokens, con semilla fija;
+  - las señales P1 de metadatos se publican **como evaluadas sobre esa muestra** (n propio, distinto del n de KM).
+- **4. Unión de series:**
+  - de la curva, las velas hasta la hora de `completed_at`, incluida;
+  - del destino, desde la hora de `completed_at`, incluida;
+  - de los demás pools, todas;
+  - en la hora de la graduación se suman curva y destino: son operaciones distintas y no se cuentan dos veces;
+  - el volumen de la curva **después** de `completed_at` no cuenta como negociable (lección de rug-radar): se excluye y se cuenta aparte.
+- **5.** `deathOf` de `src/survival/death.ts`, sin cambios. De aquí sale la fila de la matriz "vivo por reserva" frente a "vivo por
+  actividad" (> $0, ≥ $100, ≥ $1.000; `no_info` aparte).
+- **6.**
+  - Funciones de `src/survival/`.
+  - **IC de pump-fun: bootstrap por página** (conglomerados de 20 pools consecutivos) en vez de Greenwood. Se anota en la metodología
+    de la web.
+  - `chain.json` sale del censo de Helius ya hecho: 0 llamadas.
+  - `naive.json` lleva `confusion_sets` + `megafilter_by_age` (el formato de la web).
+  - Cada fichero lleva `meta` y se escribe en un temporal que luego se renombra.
+
+## b) Población
+
+| Cohorte | Ventana de creación | Tokens en el análisis | Lote | Fuente |
+|---|---|---|---|---|
+| captura 1 (12-02) | 11-22 → 12-02 19:54Z | **28.470** (28.770 − 300 del piloto) | 1 | [medido] spike.md § Regla de análisis; piloto |
+| captura 2 (12-04) | 12-02 19:44Z → 12-04 18:30Z | **10.467** | **2** | [medido] `cohorts-2026-12-04.jsonl` |
+| captura 3 (8-dic) | 12-04 18:30Z → 12-08 ~18:30Z (~96 h) | **~21.600** | 2 | [inferido] 224,6 pools/h (captura 2) × 96 h |
+| captura 4 (11-dic) | 12-08 → 12-11 ~18:30Z (~72 h) | **~16.200** | 2 | [inferido] 224,6 × 72 h |
+| **Total** | | **~76.700** | | |
+
+Por launchpad (captura 1 sin piloto · captura 2): pump-fun 9.548 · 2.827; meteora-dbc 11.644 · 3.750; raydium-launchlab 3.242 · 865;
+stonkfun 2.208 · 2.505; letsbonk-fun 1.089 · 192; bags-fm 739 · 328.
+
+**pump-fun muestreado:**
+- [medido] fracción de 500/13.339 = 0,037484 en la captura 1 y de 147/3.921 = 0,037490 en la captura 2; las capturas 3 y 4 llevan
+  la suya;
+- cada token lleva su peso, 1/f;
+- dentro de pump-fun el muestreo es uniforme, así que el peso no cambia la curva de KM, pero sí los totales de población y la
+  combinación de capturas con fracciones distintas;
+- los launchpads no se agregan nunca;
+- el muestreo es por páginas, así que los IC salen del **bootstrap por página** (decisión 6).
+
+## c) Presupuesto (decisión 1: R2)
+
+Costes unitarios:
+- [medido] spike.md § h:
+  - `pools/multi`: 50 pools por llamada;
+  - OHLCV `hour`: 1 por pool;
+  - `tokens/{mint}/pools`: 1 por token.
+- `tokens/multi`: 50 tokens por llamada según la doc (plan Analyst o superior); se comprueba el 6-dic.
+- [medido] Tasa de graduación (spike.md § e, n = 200 por launchpad): meteora-dbc 88,5 % · bags-fm 55 % · raydium-launchlab 2,5 % ·
+  stonkfun 2 % · letsbonk-fun 1,5 % · pump-fun 1 %.
+- **Desconocido: `o`**, los demás pools por token con el token como base. Se mide el 6-dic; aquí va con `o` = 0 y `o` = 0,2.
+
+### Llamadas por etapa y cohorte
+
+| Cohorte | Tokens | Graduados [inf] | `tokens/multi` (H-TM) | `tokens/{mint}/pools` (R1) | `pools/multi` | OHLCV, H-TM (o = 0 … 0,2) | OHLCV, R1 (o = 0,2 solo en los consultados) |
+|---|---|---|---|---|---|---|---|
+| 12-02 | 28.470 | 10.948 | 570 | 11.824 | 789 | 39.418 … 45.112 | 41.783 |
+| 12-04 | 10.467 | 3.602 | 210 | 3.945 | 283 | 14.069 … 16.162 | 14.858 |
+| captura 3 [inf] | 21.564 | 7.420 | 432 | 8.128 | 581 | 28.984 … 33.297 | 30.610 |
+| captura 4 [inf] | 16.172 | 5.565 | 324 | 6.096 | 436 | 21.737 … 24.972 | 22.957 |
+| **Total** | **76.673** | **27.535** | **1.536** | **29.993** | **2.089** | **104.208 … 119.543** | **110.208** |
+
+### Topes (R2). En `budget.ts` **no se cambian hasta después de la prueba del 6-dic**
+
+| Subpresupuesto | Tope actual | Tope R2 | Necesario | ¿Cabe? |
+|---|---|---|---|---|
+| total | 150.000 | **165.000** | H-TM ~137.000 · R1 ~156.000 (con lo de abajo) | sí |
+| tokenpools | 40.000 | **pendiente:** 3.000 con H-TM · 32.000 con R1 | 1.536 · 29.993 | sí |
+| graduation (`pools/multi`) | 2.000 | **2.500** | 2.089 + repeticiones al reanudar | sí |
+| ohlcv | 90.000 | **115.000** | H-TM 104.208 + 76.673 × `o` · R1 ≤ 110.208 | **H-TM solo si `o` ≤ 0,14** [inferido: (115.000 − 104.208) / 76.673]; si no, plan B |
+| tokeninfo | 6.000 | 6.000 | ≤ 5.500 (muestra) | sí |
+| capture | 6.000 | 6.000 | 546 gastadas + ~1.950 de las capturas 3 y 4 [inf] | sí |
+| demo | 4.000 | 4.000 | página "comprobar un token" | sí |
+| stability | 300 | 300 | 20 gastadas + 80 de las lecturas 2 y 3 | sí |
+| meta | 50 | 50 | `/key` | sí |
+| naive | 1.000 | 1.000 | 150 gastadas; la reserva sale de la etapa 1 | sí |
+
+- [medido] Gastadas en `pipeline`: 716.
+- [medido] Créditos de CoinGecko: 497.777 en la última lectura de `/key` (2026-12-03T18:10:42Z). Se vuelve a leer el 6-dic, con la fecha
+  de reinicio y el límite real.
+
+### Hipótesis H-TM: `tokens/multi` en vez de `tokens/{mint}/pools`
+
+`/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools` acepta hasta 50 direcciones por llamada (doc, plan Analyst o superior).
+- **Duda:** la doc dice que devuelve "el pool más líquido de cada token", y no sabemos si eso limita la lista de `top_pools`.
+- La respuesta de ejemplo trae `completed_at` y `migrated_destination_pool_address`.
+- **Prueba (6-dic):** ~100 tokens estratificados por launchpad, con graduados y no graduados. Por token se compara el conjunto de pools
+  (con el token como base) de `tokens/multi` frente a `tokens/{mint}/pools`.
+- **Se acepta** si coincide en **≥ 99 % de los tokens** y en **el 100 % de los que tienen volumen fuera de la curva y el destino**.
+  Entonces el tope de tokenpools baja a 3.000.
+- **Si no**, R1: `tokens/{mint}/pools` para los graduados y para una auditoría aleatoria del 5 % de los no graduados. Con la auditoría
+  se mide cuánto volumen de otros pools se pierde, y esa cifra se publica. Tope: 32.000.
+
+### Plan B (reserva, no se aplica ahora)
+
+Si el tiempo o el presupuesto aprietan (por ejemplo, `o` > 0,14 con H-TM, o un lote que no acaba en una noche):
+- se muestrea la **captura 4** en los launchpads con mucho n (meteora-dbc, pump-fun y stonkfun), con una muestra aleatoria estratificada
+  y su peso;
+- los launchpads pequeños (raydium-launchlab, letsbonk-fun y bags-fm) se mantienen enteros.
+
+La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es la que menos se pierde.
+
+## d) Reanudable y paralelo (decisión 4)
+
+- **Paralelo:**
+  - 3 llamadas en vuelo a la vez, con el **limitador global de `cg.ts` a 300 RPM**: turnos reservados, el mismo para los 3;
+  - backoff ante 429 y 5xx (ya en `cg.ts`: 3 reintentos, `retry-after`);
+  - 3 respuestas 429 seguidas → parada limpia.
+- **Checkpoint por etapa y por pool o token** (`pm.jsonl`, `tp.jsonl`, `ohlcv.jsonl`, `tokeninfo.jsonl`):
+  - la línea se escribe **después** de guardar el raw y apuntar la llamada en el ledger, con una sola escritura;
+  - al arrancar se leen los checkpoints y se salta lo hecho;
+  - una última línea truncada se descarta y se avisa;
+  - nada se reescribe en sitio.
+- **Errores:** un 404 o 422 se apunta como estado terminal (`error`) y no se reintenta.
+- **Parada limpia al llegar al tope** (`BudgetExceededError`):
+  - no se lanza ninguna llamada nueva;
+  - se esperan las que están en vuelo y se escriben sus líneas;
+  - se escribe `progress.json` (temporal + renombrar);
+  - códigos de salida: 0 = terminado · 2 = tope · 3 = 429 · 1 = otro error.
+- **Lock por scope** (`BudgetStore`): no puede haber dos ejecuciones a la vez.
+- **Las etapas 4–6 no tienen estado:** se rehacen enteras desde los raw, con temporal + renombrar.
+
+## e) Modos
+
+- `--dry-run`:
+  - cuenta las llamadas pendientes por subpresupuesto, con las tasas de spike.md § e para los graduados aún desconocidos;
+  - **no crea el cliente HTTP** (hay un test que lo comprueba);
+  - imprime la tabla de presupuesto y la duración estimada.
+- `--limit N`: N tokens por launchpad, aleatorios con semilla fija y estratificados.
+- `--cohort 12-02|12-04|cap3|cap4` (se puede repetir) y `--lote 1|2|test`, que define el directorio de trabajo.
+- `--concurrency K`: 3 por defecto.
+- `--sink derived|findings`: la prueba escribe en `data/derived/test/`, nunca en `data/findings/` (la web lo mostraría).
+
+## f) Ejecución nocturna
+
+- Se lanza fuera de Claude Code, desde la raíz:
+  `nohup node --import tsx scripts/pipeline/run.ts --lote 1 > data/raw/pipeline/run/lote1/run.log 2>&1 &`.
+  La clave se lee de `.env` con dotenv y nunca se imprime: el log usa el mismo `redact` que el ledger.
+- **Log de progreso cada 60 s:** etapa, bloques y tokens hechos de los totales, llamadas gastadas por subpresupuesto, RPM de los
+  últimos 5 min, ETA y última respuesta no 200. Se sigue con `tail -f`.
+- **Antes de lanzarlo:**
+  - `--dry-run` del mismo lote;
+  - comprobar que Windows no suspende el equipo: WSL se congela si se suspende;
+  - copia de `data/raw` hecha.
+- **Si se cae a mitad:**
+  - código 1 o caída del equipo: relanzar **el mismo comando**, que reanuda donde iba;
+  - código 3 (429): esperar 10 min y relanzar;
+  - código 2 (tope): no relanzar; decidir con Alejandro (plan B).
+  - Los tokens que se descargan más tarde quedan censurados más tarde (cada uno en su propia descarga): no hay que hacer nada más.
+  - Si una caída deja un bloque con el `pools/multi` de hace más de 1 h, se repite solo ese bloque.
+
+## g) Duración estimada (decisión 3: 12-04 pasa al lote 2)
+
+- [medido] **El ritmo real en serie es de 113–149 RPM**, no 300. Rachas más largas del ledger: capture 546 llamadas en 290 s,
+  naive 82 en 33 s y stability 10 en 5 s.
+- Con 3 en paralelo se espera llegar a ~300; se mide el 6-dic.
+- [inferido] Con `o` = 0,2; token info no incluido (≤ 5.500, se reparte entre los lotes):
+
+| Lote | Cohortes | Llamadas H-TM | Llamadas R1 | a 300 RPM | a 130 RPM (en serie) |
+|---|---|---|---|---|---|
+| **1 (noche del 10)** | 12-02 | ~46.500 | ~54.400 | **2,6 h** (H-TM) · **3,0 h** (R1) | 6,0 h · 7,0 h |
+| **2 (noche del 11)** | 12-04 + capturas 3 y 4 | ~76.700 | ~87.900 | **4,3 h** (H-TM) · **4,9 h** (R1) | 9,8 h · 11,3 h |
+
+- Con la cohorte 12-04 en el lote 2, tiene 6,6–8,6 d de seguimiento en lugar de 5,6–7,6 d.
+- El horizonte de 14 d solo lo alcanzan los tokens de la captura 1 creados antes del ~11-26: con menos de 30 en riesgo saldrá "no data".
+
+## h) Tests previstos
+
+`deathOf` ya está cubierto (21 tests). Faltan:
+- **Unión de series** (función pura):
+  - curva hasta la hora de `completed_at` y destino desde ella;
+  - hora de graduación con los dos pools sumados;
+  - volumen de la curva tras `completed_at` excluido y contado;
+  - pools de quote excluidos;
+  - token sin destino;
+  - otros pools sumados;
+  - sin doble conteo;
+  - `lastObservedHour` = hora del OHLCV − margen.
+- **Checkpoint y reanudación** (cliente simulado):
+  - caída forzada en la llamada k → relanzar → mismo resultado, n llamadas en total y ninguna duplicada;
+  - última línea truncada descartada;
+  - tope → parada limpia con código 2 y sin líneas a medias;
+  - `pools/multi` de más de 1 h → se repite solo ese bloque;
+  - el lock impide dos ejecuciones.
+- **Paralelo:** con 3 en vuelo y un reloj simulado, nunca más de 300 llamadas en ninguna ventana de 60 s; un 429 aplica backoff y
+  3 seguidos paran.
+- **Modos:**
+  - `--dry-run` no hace ninguna llamada y su recuento coincide con el de una ejecución simulada;
+  - `--limit` es determinista con la semilla;
+  - `--sink derived` nunca escribe en `data/findings/`.
+- **Población:** pilotos excluidos por mint y por pool; corte de edad; duplicados entre capturas; peso de pump-fun; muestra de token info
+  estratificada.
+- **Bootstrap por página:** con conglomerados sintéticos muy correlacionados, el IC es más ancho que el de Greenwood; con conglomerados
+  independientes, parecido.
+- **Validación de salida:**
+  - el pipeline importa `web/lib/schemas.ts` con tsx y zod se resuelve;
+  - cada `findings/*.json` generado pasa `SCHEMAS[name].parse`;
+  - un objeto que no lo pasa no deja fichero;
+  - extremo a extremo con raw sintéticos → `km.json` que la web carga.
+- Como siempre, romper el código a propósito para comprobar que cada batería lo detecta.
+
+## i) Prueba pequeña: 6-dic (decisión 10). Tope: 1.500 llamadas del scope `pipeline`
+
+| Parte | Qué mide | Llamadas [inferido] | Subpresupuesto |
+|---|---|---|---|
+| `/key` | créditos restantes, fecha de reinicio y límite real | 1 | meta |
+| H-TM | `tokens/multi` frente a `tokens/{mint}/pools` en ~100 tokens | ~102 (2 `tokens/multi` + 100 `tokens/{mint}/pools`) + 2 `pools/multi` para saber cuáles han graduado | tokenpools · graduation |
+| De punta a punta | 50 tokens por launchpad (300, de la cohorte 12-02, sin pilotos): mide `o`, RPM en paralelo, reanudación real (se corta a mitad y se relanza) y salida validada en `data/derived/test/` | `pools/multi` ~8 + pools del token ~6 (H-TM) o ~90 (R1) + OHLCV ~375 + 300 × `o` (≤ ~60) + token info 30 (5 por launchpad) | graduation · tokenpools · ohlcv · tokeninfo |
+| **Total** | | **~590–680** (margen de reintentos y paginación hasta 1.500) | |
+
+Los 300 tokens de la prueba se vuelven a descargar en el lote 1: cada token se censura en su descarga final.
+
+## Decisiones (Alejandro, 2026-12-05)
+
+1. **Presupuesto:** R2, con topes de 165.000 en total, 2.500 de `pools/multi` y 115.000 de ohlcv. El tope de tokenpools depende de H-TM:
+   3.000 si se acepta y 32.000 con R1 si no. Los topes de `budget.ts` se cambian **después** de la prueba.
+2. **H-TM:** se prueba el 6-dic con ~100 tokens. Criterio de aceptación: ≥ 99 % de los tokens y 100 % de los que tienen volumen fuera de la
+   curva y el destino. Si no se cumple, R1.
+3. **Lotes:** la cohorte 12-04 pasa al lote 2.
+4. **Paralelo:** 3 a la vez, con el limitador global a 300 RPM, backoff ante 429 y parada limpia al llegar al tope.
+5. **Token info:** muestra estratificada de ≤ 5.500 tokens. Las señales P1 de metadatos se publican como evaluadas sobre esa muestra.
+6. **IC de pump-fun:** bootstrap por página (conglomerado), anotado en la metodología de la web.
+7. **Fichero:** `naive.json` (CLAUDE.md y naive.md corregidos).
+8. **Schemas:** se importan de `web/lib/schemas.ts`. La prueba confirma que tsx resuelve zod.
+9. **`pools/multi` de más de 1 h:** se repite.
+10. **Prueba pequeña:** adelantada al 6-dic, con un tope de 1.500 llamadas (§ i).
+11. **Plan B:** muestrear la captura 4 en los launchpads con mucho n, con peso, y mantener enteros los pequeños. Queda en reserva y no
+    se aplica ahora.

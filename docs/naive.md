@@ -116,7 +116,7 @@ equivoca la forma obvia ("vivo" = el pool tiene reserva) frente a la regla vigen
 - En cada celda: n, y la proporción sobre la fila y sobre la columna. También el desglose por edad del token en la descarga
   (≤ 1 d, 1–7 d, 7–14 d y > 14 d), porque la reserva de una curva muerta no cambia con la edad y la actividad sí.
 
-**Salida**: `data/findings/naive-confusion.json` con consulta, parámetros, timestamp y n (regla 2 de `CLAUDE.md`). La web la muestra
+**Salida**: `data/findings/naive.json` (`confusion_sets`; antes se llamaba `naive-confusion.json`) con consulta, parámetros, timestamp y n (regla 2 de `CLAUDE.md`). La web la muestra
 junto a (b): "lo que ve megafilter a 30 d" frente a "lo que pasa en la cohorte".
 
 **Requisito de la descarga final**: anotado en `CLAUDE.md` § Alcance.

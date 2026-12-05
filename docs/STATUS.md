@@ -99,18 +99,19 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 |---|---|
 | 4 (hecho) | estabilidad (lectura 1), scopes, captura 2, sonda reciente, Helius, **censo on-chain, F1, KM/log-rank/landmark/señales, censura en h\*** |
 | 5 (hecho) | relectura de la sonda, corrección de la lectura 1 (27 de 40), **"obvia frente a correcta" (b) y diseño de (a)**, F2 |
-| 6 | esqueleto de la web; **pipeline de ejecución** (tokenpools → `pools/multi` con reserva → OHLCV → series por token → `deathOf` → KM y señales → `data/findings/*.json`) |
-| 7–8 | pipeline de ejecución reanudable y **probado con una muestra pequeña**, **captura 3 + lectura 2 (8-dic)** y "comprobar un token" |
-| 9–10 | web completa; **noche del 10: descarga final, tanda 1 (cohortes antiguas)** |
-| 11–12 | **captura 4 + lectura 3 (11-dic)**, después **descarga final, tanda 2 (cohortes recientes)** y análisis |
+| 6 | **prueba pequeña del pipeline** (≤ 1.500 llamadas de `pipeline`): `/key`, hipótesis H-TM (`tokens/multi`), 50 tokens por launchpad de punta a punta (mide `o` y las llamadas por minuto en paralelo). Plan: `docs/pipeline-plan.md` |
+| 7–8 | pipeline completo y reanudable, topes definitivos en `budget.ts` tras la prueba, **captura 3 + lectura 2 (8-dic)** y "comprobar un token" |
+| 9–10 | web completa; **noche del 10: descarga final, lote 1 (cohorte 12-02)** |
+| 11–12 | **captura 4 + lectura 3 (11-dic)**, después **descarga final, lote 2 (12-04 + capturas 3 y 4)** y análisis |
 | 13–14 | README, vídeo y entrega |
 
-**Descarga final en dos tandas.** [inferido] Son ~100.000–150.000 llamadas: a 300 RPM, entre 5,6 h (100.000) y 8,3 h (150.000).
-Las cohortes antiguas se descargan la noche del 10 y las recientes el 11–12. **Cada token se censura en su propia descarga**
+**Descarga final en dos lotes** (`docs/pipeline-plan.md` § g). Lote 1, la noche del 10: cohorte 12-02. Lote 2, la noche del 11:
+12-04 (pasa al lote 2 para ganar un día de seguimiento hacia los 7 d) + capturas 3 y 4. [inferido] ~3,0 h y ~4,9 h a 300 RPM con R1
+(3 llamadas en paralelo); en serie (113–149 RPM medidos) más del doble. **Cada token se censura en su propia descarga**
 (lastObservedHour = hora de su descarga − margen).
 
 **Después:**
-- **Captura 3 el 8-dic (con la lectura 2) y captura 4 el 11-dic (antes de la tanda 2 de la descarga final).** Motivo: los pools creados
+- **Captura 3 el 8-dic (con la lectura 2) y captura 4 el 11-dic (antes del lote 2 de la descarga final).** Motivo: los pools creados
   **después** de la captura 2 (4-dic 18:30Z) empiezan a podarse de megafilter hacia el 11-dic (~7 días). Los de la captura 1 ya están
   guardados. `capture-cohorts.ts run <día> <capturas anteriores, separadas por comas>`.
 - **Lecturas 2 y 3 de estabilidad**: `dfh-fetch.ts h pipeline`. Quedan 280 de `stability`; las lecturas 2 y 3 necesitan 80.

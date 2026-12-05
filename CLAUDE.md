@@ -187,7 +187,7 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
     de su OHLCV, y se guarda `reserve_in_usd` junto al estado `deathOf` del token en esa misma pasada, con las dos horas. Si se
     separan más de 1 h, la fila se marca. Con eso se construye una matriz de confusión por launchpad: "vivo por reserva"
     (> $0, ≥ $100 y ≥ $1.000) frente a "vivo por actividad sostenida", con `no_info` aparte. Salida:
-    `data/findings/naive-confusion.json`;
+    `data/findings/naive.json` (`confusion_sets` + `megafilter_by_age`, el formato que lee la web);
   - **"Activo ahora" se publica siempre junto a la regla**, en la misma tabla y con las reviviscencias: alguna hora sostenida
     (misma definición que `deathOf`) en las últimas 48 h observadas. Nunca se publica "N de M vivos" por la regla sin esa columna
     al lado. No cambia la regla (T sigue siendo el primer silencio de 48 h); es una columna más;
