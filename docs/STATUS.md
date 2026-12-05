@@ -85,6 +85,21 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   [medido] En el piloto, los 190 muertos no cambian (ni T ni reviviscencias); de los 110 censurados, 104 siguen censurados (en T = h\*)
   y 6 pasan a `no_info` (`pilot.md` § Recálculo y § Prueba de humo).
 
+## Pipeline de ejecución (5-dic, tarde; 0 llamadas)
+
+- **Hecho:**
+  - `run.ts` ejecuta las etapas 1 → 1b → 2 (`tm`/`tp`/`both`) → 3 (+ 3b) por bloques de 50, con checkpoints. Antes del OHLCV vuelve a
+    pedir `pools/multi` si tiene más de 1 h, fija la selección del lote en `run-rows.jsonl`, para con Ctrl+C y su `--dry-run` no crea el cliente.
+  - `htm-compare.ts` aplica la regla de H-TM (estricta con ≥ 10 tokens con volumen; si no, cota: regla del tres o Clopper-Pearson) y mide `o`.
+  - `include_inactive_source=true` en los dos endpoints de pools del token.
+  - 111 tests pasan, y las mutaciones las detectan todas salvo una equivalente.
+- **Dry-runs** (sin llamadas; estimaciones con las tasas de graduación de spike.md § e):
+  - prueba de mañana: 300 tokens, **723–783 llamadas**;
+  - lote 1 (12-02, `tm`): 28.470 tokens, **40.970–46.664 llamadas, 2,3–2,6 h a 300 RPM** (5,3–6,0 h en serie).
+- **Total de mañana:** ~850–950 llamadas (tope 1.500). Comandos en el resumen de la sesión del 5-dic. Pendiente según el resultado:
+  - modo R1 (`tp` solo para graduados + auditoría del 5 %), si se rechaza H-TM;
+  - tamaño por launchpad de la muestra de token info del lote 1.
+
 ## Qué falta
 
 **Siguiente:**
