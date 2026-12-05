@@ -120,6 +120,7 @@ test("htm-compare, full top_pools: 80 tokens, ≥ 10 with volume → strict rule
   assert.equal(r.report.n.with_volume_outside, 14); // e2e: X0..X55 (12, hour volume) + sample: X60, X70 (day volume > 0)
   assert.equal(r.report.decision.rule, "strict");
   assert.equal(r.report.decision.accepted, true);
+  assert.deepEqual(r.report.o_e2e, { extra_pools_tp: 12, tokens: 60, o: 0.2 }); // X0, X5 … X55
   const urls = s.newUrls();
   assert.equal(urls.filter((u) => u.startsWith("/tokens/multi/")).length, 1);
   assert.equal(urls.filter((u) => /^\/tokens\/M\d+\/pools/.test(u)).length, 20);

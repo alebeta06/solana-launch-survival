@@ -171,6 +171,8 @@ export function buildReport(rows: TokenComparison[], meta: { generated_at: strin
       tm_token_absent: count((r) => !r.tm_found), tm_single_top_pool: count((r) => r.tm_top_pools === 1),
       missed_by_tm: decision.k_missed_by_tm, missed_by_tp: count((r) => r.missed_by_tp.length > 0),
       base_unknown: count((r) => r.base_unknown.length > 0), volume_unknown: count((r) => r.volume_unknown.length > 0) },
+    /** o = extra pools per token according to tokens/{mint}/pools, on the end-to-end tokens (random, not forced) */
+    o_e2e: (() => { const e = rows.filter((r) => r.set === "e2e"); const k = e.reduce((s, r) => s + r.extras_tp.length, 0); return { extra_pools_tp: k, tokens: e.length, o: e.length ? k / e.length : null }; })(),
     decision,
     discrepancies: rows.filter((r) => !r.same_set || r.missed_by_tm.length || r.missed_by_tp.length || r.base_unknown.length || r.volume_unknown.length || !r.tm_found),
   };
@@ -194,6 +196,7 @@ export function reportMd(r: ReturnType<typeof buildReport>): string {
     `| token ausente en tokens/multi | ${n.tm_token_absent} |`,
     `| tokens/multi con 1 solo pool en top_pools | ${n.tm_single_top_pool} |`,
     `| base desconocida / volumen desconocido | ${n.base_unknown} / ${n.volume_unknown} |`,
+    `| \`o\` (pools extra por token, tokens/{mint}/pools, solo punta a punta) | ${r.o_e2e.o === null ? "sin dato" : `${r.o_e2e.extra_pools_tp} / ${r.o_e2e.tokens} = ${r.o_e2e.o.toFixed(3)}`} |`,
   ];
   if (d.bound) L.push("", `**Cota** (${d.bound.method}): k = ${d.bound.k} de n = ${d.bound.n} → fracción de tokens en los que tokens/multi pierde volumen entre ${pct(d.bound.lower)} y ${pct(d.bound.upper)} (95 %).`);
   L.push("", `## Discrepancias (${r.discrepancies.length})`, "", "| token | launchpad | conjunto | solo en tp | solo en tm | perdidos por tm (con volumen) | notas |", "|---|---|---|---|---|---|---|");
