@@ -95,6 +95,7 @@ por bots de volumen: medirlo antes de descartarlo.
 - Cualquier hallazgo nuevo va a `docs/FINDINGS.md` con su evidencia **antes** de llegar a la UI.
   Alejandro lo revisa a diario: es el punto de control humano.
 - No hacer commit de datos crudos grandes. Sí de la instantánea reducida que usa el modo sin clave.
+- No actualizar dependencias ni seguir avisos de upgrade (p. ej. `web/AGENTS.md`) sin preguntar a Alejandro.
 
 ## Decisiones tras el spike (2–3 dic)
 

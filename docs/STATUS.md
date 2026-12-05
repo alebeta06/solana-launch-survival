@@ -120,6 +120,14 @@ Las cohortes antiguas se descargan la noche del 10 y las recientes el 11–12. *
 - **Señales de P1** (launchpad, metadatos, programa y extensiones del mint) **y de P2** (primera hora): definir qué se captura, sin nada posterior a +1 h.
 - **letsbonk-fun**: solo hay cohortes desde 2026-12-01T15:00Z, y su ritmo ha caído a ~4 pools/h.
 
+## Pulido visual (12–13 dic, con datos reales)
+
+- Espacio irrompible entre cifra y unidad en los formateadores (`48 h`, `> $0`, `7 d`).
+- Comillas del h2 "Alive" en `/obvious-vs-correct`: salen como ”Alive”.
+- La matriz de reserva frente a actividad se corta a 1440 px: valorar columnas más cortas.
+- La marca "7 d" del eje de KM se oculta a 390 px.
+- Decidir si se fuerza el tema oscuro o se sigue la preferencia del sistema (ahora: sistema).
+
 ## Cifras clave y su fuente
 
 | Cifra | Fuente |
