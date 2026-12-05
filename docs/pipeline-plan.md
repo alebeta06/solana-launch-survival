@@ -135,8 +135,26 @@ Costes unitarios:
 `/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools` acepta hasta 50 direcciones por llamada (doc, plan Analyst o superior).
 - **Duda:** la doc dice que devuelve "el pool más líquido de cada token", y no sabemos si eso limita la lista de `top_pools`.
 - La respuesta de ejemplo trae `completed_at` y `migrated_destination_pool_address`.
-- **Prueba (6-dic):** ~100 tokens estratificados por launchpad, con graduados y no graduados. Por token se compara el conjunto de pools
-  (con el token como base) de `tokens/multi` frente a `tokens/{mint}/pools`.
+- **Prueba (6-dic):** por token se compara el conjunto de pools (con el token como base) de `tokens/multi` frente a `tokens/{mint}/pools`,
+  pedidos a la vez.
+- **La muestra fuerza los casos con pools extra** (`scripts/pipeline/htm-sample.ts`, sin llamadas →
+  `data/raw/pipeline/run/htm/htm-sample.json`, semilla 20261206). Son **104 tokens**:
+  - **A, 14 casos con pools extra asegurados en disco.** Su respuesta guardada de `tokens/{mint}/pools` lista un pool con el token
+    como base que no es ni la curva ni el destino:
+    - 12 del conjunto A de spike.md § c (meteora-dbc de ~67 días con un pool `pumpswap` de terceros; en 2 de ellos la respuesta ni
+      siquiera trae la curva);
+    - HCnvnxJK… (stonkfun, con `meteora-damm-v2`) y 8AYRTqCY… (letsbonk-fun, con `meteora`), de spike.md § e.
+  - **B, 13:** los demás tokens con respuesta guardada (solo curva + destino).
+  - **C, 47:** graduados de la muestra `pools/multi` de spike.md § e: todos los de los launchpads pequeños, 20 de meteora-dbc y 20 de bags-fm.
+  - **D, 30:** 5 no graduados por launchpad, de la misma muestra.
+  - Pilotos fuera.
+- **El informe da el n de cada criterio:**
+  - tokens comparados;
+  - tokens con algún pool extra (según cada endpoint);
+  - **tokens con volumen fuera de la curva y el destino**: algún pool extra con volumen > 0 en su OHLCV `day` desde la creación
+    (1 llamada por pool extra; ≤ 60).
+- **Si hay menos de 10 tokens con volumen fuera de la curva y el destino, la prueba NO decide y se amplía.** Lo que hay en disco no
+  asegura ninguno: los 14 pools extra guardados tienen `volume_usd.h24` = 0 y no tenemos su OHLCV.
 - **Se acepta** si coincide en **≥ 99 % de los tokens** y en **el 100 % de los que tienen volumen fuera de la curva y el destino**.
   Entonces el tope de tokenpools baja a 3.000.
 - **Si no**, R1: `tokens/{mint}/pools` para los graduados y para una auditoría aleatoria del 5 % de los no graduados. Con la auditoría
@@ -255,9 +273,9 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
 | Parte | Qué mide | Llamadas [inferido] | Subpresupuesto |
 |---|---|---|---|
 | `/key` | créditos restantes, fecha de reinicio y límite real | 1 | meta |
-| H-TM | `tokens/multi` frente a `tokens/{mint}/pools` en ~100 tokens | ~102 (2 `tokens/multi` + 100 `tokens/{mint}/pools`) + 2 `pools/multi` para saber cuáles han graduado | tokenpools · graduation |
+| H-TM | `tokens/multi` frente a `tokens/{mint}/pools` en 104 tokens (muestra preparada) | 3 `tokens/multi` + 104 `tokens/{mint}/pools` + ≤ 60 OHLCV `day` de los pools extra = **≤ 167** | tokenpools · ohlcv |
 | De punta a punta | 50 tokens por launchpad (300, de la cohorte 12-02, sin pilotos): mide `o`, RPM en paralelo, reanudación real (se corta a mitad y se relanza) y salida validada en `data/derived/test/` | `pools/multi` ~8 + pools del token ~6 (H-TM) o ~90 (R1) + OHLCV ~375 + 300 × `o` (≤ ~60) + token info 30 (5 por launchpad) | graduation · tokenpools · ohlcv · tokeninfo |
-| **Total** | | **~590–680** (margen de reintentos y paginación hasta 1.500) | |
+| **Total** | | **~650–750** (margen de reintentos, paginación y una posible ampliación de H-TM hasta 1.500) | |
 
 Los 300 tokens de la prueba se vuelven a descargar en el lote 1: cada token se censura en su descarga final.
 
