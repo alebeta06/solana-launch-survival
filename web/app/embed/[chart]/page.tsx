@@ -20,11 +20,12 @@ export default async function Embed({ params }: { params: Promise<{ chart: strin
   return (
     <>
       <Banners frozenAt={state.frozenAt} synthetic={state.synthetic} />
-      <main>
+      <main className="embed">
         {c === "km" && <KmView km={dataOf(loadFinding("km"))} compact />}
-        {c === "megafilter-by-age" && <><MegafilterByAge naive={dataOf(loadFinding("naive"))} /><Attribution /></>}
+        {c === "megafilter-by-age" && <MegafilterByAge naive={dataOf(loadFinding("naive"))} />}
         {c === "reserve-vs-activity" && <ConfusionTables naive={dataOf(loadFinding("naive"))} />}
       </main>
+      <footer className="site"><Attribution /></footer>
     </>
   );
 }

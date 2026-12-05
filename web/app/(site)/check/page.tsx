@@ -1,5 +1,4 @@
 import { CheckForm } from "@/components/CheckForm";
-import { Attribution } from "@/components/common";
 
 export default function Check() {
   return (
@@ -9,7 +8,6 @@ export default function Check() {
         <p>Paste a mint to see its launchpad, its age, its sustained hours and where it stands on its launchpad&apos;s survival curve.</p>
       </div>
       <CheckForm />
-      <Attribution />
     </>
   );
 }

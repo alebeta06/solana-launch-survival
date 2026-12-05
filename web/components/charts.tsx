@@ -6,7 +6,7 @@ import { colorOf } from "@/lib/colors";
 import { horizon, num, pct } from "@/lib/format";
 import { atRiskKey, ciKey, LOG_T0, mergeKm, sKey, type KmSeries, type MergedRow } from "@/lib/km-merge";
 
-const axis = { fill: "var(--text-secondary)", fontSize: 13 } as const;
+const axis = { fill: "var(--text-secondary)", fontSize: 15 } as const;
 const tLabel = (t_h: number) => horizon(t_h);
 
 function KmTip({ active, payload, names }: { active?: boolean; payload?: Array<{ payload: MergedRow }>; names: string[] }) {
@@ -37,10 +37,10 @@ export function KmChart({ series, ticks, height = 440, label }: { series: KmSeri
     <figure className="chart" aria-label={label}>
       <ResponsiveContainer width="100%" height={height}>
         <ComposedChart data={data} margin={{ top: 12, right: 24, bottom: 8, left: 4 }}>
-          <CartesianGrid stroke="var(--rule)" vertical={false} />
-          <XAxis dataKey="t" type="number" scale="log" domain={[LOG_T0, maxT]} allowDataOverflow ticks={ticks.filter((t) => t <= maxT)}
-            tickFormatter={tLabel} tick={axis} label={{ value: "hours since creation (log scale)", position: "insideBottom", offset: -4, fill: "var(--text-secondary)", fontSize: 13 }} height={44} />
-          <YAxis domain={[0, 1]} tickFormatter={(s: number) => pct(s, 0)} tick={axis} width={52} />
+          <CartesianGrid stroke="var(--grid)" vertical={false} />
+          <XAxis stroke="var(--rule)" dataKey="t" type="number" scale="log" domain={[LOG_T0, maxT]} allowDataOverflow ticks={ticks.filter((t) => t <= maxT)}
+            tickFormatter={tLabel} tick={axis} label={{ value: "hours since creation (log scale)", position: "insideBottom", offset: -4, fill: "var(--text-secondary)", fontSize: 15 }} height={48} />
+          <YAxis stroke="var(--rule)" domain={[0, 1]} tickFormatter={(s: number) => pct(s, 0)} tick={axis} width={52} />
           <Tooltip content={<KmTip names={names} />} />
           {names.map((lp) => (
             <Area key={`ci-${lp}`} dataKey={ciKey(lp)} type="stepAfter" stroke="none" fill={colorOf(lp)} fillOpacity={0.12}
@@ -71,12 +71,12 @@ export function CountChart({ points, color, label }: { points: CountPoint[]; col
     <figure className="chart" aria-label={label}>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data} margin={{ top: 28, right: 16, bottom: 4, left: 4 }}>
-          <CartesianGrid stroke="var(--rule)" vertical={false} />
-          <XAxis dataKey="label" tick={axis} />
-          <YAxis scale="log" domain={[1, "dataMax"]} allowDataOverflow tickFormatter={(n: number) => num(n)} tick={axis} width={64} />
+          <CartesianGrid stroke="var(--grid)" vertical={false} />
+          <XAxis stroke="var(--rule)" dataKey="label" tick={axis} />
+          <YAxis stroke="var(--rule)" scale="log" domain={[1, "dataMax"]} allowDataOverflow tickFormatter={(n: number) => num(n)} tick={axis} width={64} />
           <Tooltip content={<CountTip />} cursor={{ fill: "var(--rule)", fillOpacity: 0.4 }} />
           <Bar dataKey="plot" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false}>
-            <LabelList dataKey="n" position="top" formatter={(v: unknown) => num(typeof v === "number" ? v : null)} fill="var(--text-primary)" fontSize={13} />
+            <LabelList dataKey="n" position="top" formatter={(v: unknown) => num(typeof v === "number" ? v : null)} fill="var(--text-primary)" fontSize={15} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

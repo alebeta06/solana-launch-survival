@@ -1,6 +1,5 @@
 import { dataOf, loadFinding } from "@/lib/findings";
 import { ConfusionTables, MegafilterByAge } from "@/components/views";
-import { Attribution } from "@/components/common";
 
 export default function ObviousVsCorrect() {
   const naive = dataOf(loadFinding("naive"));
@@ -17,7 +16,6 @@ export default function ObviousVsCorrect() {
       <section>
         <h2>What megafilter lists, by age</h2>
         <MegafilterByAge naive={naive} />
-        <Attribution />
       </section>
     </>
   );
