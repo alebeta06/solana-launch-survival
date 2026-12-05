@@ -81,8 +81,9 @@ Por launchpad (captura 1 sin piloto · captura 2): pump-fun 9.548 · 2.827; mete
 stonkfun 2.208 · 2.505; letsbonk-fun 1.089 · 192; bags-fm 739 · 328.
 
 **pump-fun muestreado:**
-- [medido] fracción de 500/13.339 = 0,037484 en la captura 1 y de 147/3.921 = 0,037490 en la captura 2; las capturas 3 y 4 llevan
-  la suya;
+- [medido] fracción **real** (páginas cuyos pools están en el fichero / páginas del marco): 496/13.339 = 0,037184 en la captura 1 y
+  147/3.921 = 0,037490 en la captura 2; las capturas 3 y 4 llevan la suya. En la captura 1 se sortearon 500 páginas, pero 4 se
+  descartaron por poca densidad (spike.md § Límites): **posible sesgo menor**, anotado en la metodología;
 - cada token lleva su peso, 1/f;
 - dentro de pump-fun el muestreo es uniforme, así que el peso no cambia la curva de KM, pero sí los totales de población y la
   combinación de capturas con fracciones distintas;
@@ -155,10 +156,25 @@ Costes unitarios:
     (1 llamada por pool extra; ≤ 60).
 - **Si hay menos de 10 tokens con volumen fuera de la curva y el destino, la prueba NO decide y se amplía.** Lo que hay en disco no
   asegura ninguno: los 14 pools extra guardados tienen `volume_usd.h24` = 0 y no tenemos su OHLCV.
-- **Se acepta** si coincide en **≥ 99 % de los tokens** y en **el 100 % de los que tienen volumen fuera de la curva y el destino**.
-  Entonces el tope de tokenpools baja a 3.000.
-- **Si no**, R1: `tokens/{mint}/pools` para los graduados y para una auditoría aleatoria del 5 % de los no graduados. Con la auditoría
+- **Cobertura ampliada:** en la prueba de punta a punta (50 por launchpad) se pide **también `tokens/{mint}/pools` para los 300 tokens**
+  (modo `both` de `run.ts`). La comparación cubre **~404 tokens** (104 de `htm-sample.json` + 300), y `o` se mide sobre el endpoint completo.
+- **Qué se compara:** por token, el conjunto de **pools extra** (token como base, ni la curva ni el destino, que se conocen por
+  `pools/multi`) que da cada endpoint. Se informa también de la coincidencia del conjunto completo.
+- **Volumen:** cada pool extra lleva su OHLCV.
+  - En los 104 de `htm-sample.json`: 1 llamada `day` por pool extra (hay tokens de ~67 días).
+  - En los 300: se usa el OHLCV `hour` que `run.ts` ya pide para cada pool extra. Cubre 1.000 h, más que la edad de esos tokens, así que
+    da el mismo dato sin otra llamada.
+  - "Con volumen" = suma de volumen > 0.
+- **Regla de decisión** (`scripts/pipeline/htm-compare.ts`):
+  - **Si hay ≥ 10 tokens con volumen fuera de la curva y el destino:** se acepta H-TM si los pools extra coinciden en **≥ 99 % de los tokens**
+    y en el **100 % de los que tienen volumen**.
+  - **Si hay < 10:** se acepta H-TM y **se publica la cota**, contando cada token en el que `tokens/multi` no cubre un pool extra con volumen
+    (k de n): con k = 0, < 3/n al 95 % (regla del tres); con k > 0, IC exacto de Clopper-Pearson al 95 %.
+  - En los dos casos, el informe lista cada discrepancia.
+- **Si no se acepta**, R1: `tokens/{mint}/pools` para los graduados y para una auditoría aleatoria del 5 % de los no graduados. Con la auditoría
   se mide cuánto volumen de otros pools se pierde, y esa cifra se publica. Tope: 32.000.
+- **Ojo** [medido en la doc, sin llamada]: en la respuesta de ejemplo de `tokens/multi`, un token graduado trae **1 solo pool** en `top_pools`
+  (el destino, sin la curva). Es el caso que la prueba tiene que detectar.
 
 ### Plan B (reserva, no se aplica ahora)
 
@@ -174,7 +190,8 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
 - **Paralelo:**
   - 3 llamadas en vuelo a la vez, con el **limitador global de `cg.ts` a 300 RPM**: turnos reservados, el mismo para los 3;
   - backoff ante 429 y 5xx (ya en `cg.ts`: 3 reintentos, `retry-after`);
-  - 3 respuestas 429 seguidas → parada limpia.
+  - parada limpia en la **4.ª respuesta 429 seguida**: `cg.ts` tolera 3 (`MAX_CONSECUTIVE_429 = 3`) y lanza `RateLimitStopError`
+    en la siguiente (test propio en `tests/cg.test.ts`).
 - **Checkpoint por etapa y por pool o token** (`pm.jsonl`, `tp.jsonl`, `ohlcv.jsonl`, `tokeninfo.jsonl`):
   - la línea se escribe **después** de guardar el raw y apuntar la llamada en el ledger, con una sola escritura;
   - al arrancar se leen los checkpoints y se salta lo hecho;
@@ -186,6 +203,9 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
   - se esperan las que están en vuelo y se escriben sus líneas;
   - se escribe `progress.json` (temporal + renombrar);
   - códigos de salida: 0 = terminado · 2 = tope · 3 = 429 · 1 = otro error.
+- **Corte brusco** (corte de luz, `kill -9`, suspensión de WSL): las llamadas que estaban en vuelo, **como mucho 3**, quedan en el
+  ledger y en raw pero sin línea de checkpoint, así que **se repiten al relanzar**. Aceptado (Alejandro, 2026-12-05): cuesta ≤ 3 llamadas
+  por corte. Las paradas controladas (error, tope o 429) no repiten nada: lo comprueban los tests.
 - **Lock por scope** (`BudgetStore`): no puede haber dos ejecuciones a la vez.
 - **Las etapas 4–6 no tienen estado:** se rehacen enteras desde los raw, con temporal + renombrar.
 
@@ -252,7 +272,7 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
   - `pools/multi` de más de 1 h → se repite solo ese bloque;
   - el lock impide dos ejecuciones.
 - **Paralelo:** con 3 en vuelo y un reloj simulado, nunca más de 300 llamadas en ninguna ventana de 60 s; un 429 aplica backoff y
-  3 seguidos paran.
+  la 4.ª respuesta 429 seguida para (código 3).
 - **Modos:**
   - `--dry-run` no hace ninguna llamada y su recuento coincide con el de una ejecución simulada;
   - `--limit` es determinista con la semilla;
@@ -273,9 +293,9 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
 | Parte | Qué mide | Llamadas [inferido] | Subpresupuesto |
 |---|---|---|---|
 | `/key` | créditos restantes, fecha de reinicio y límite real | 1 | meta |
-| H-TM | `tokens/multi` frente a `tokens/{mint}/pools` en 104 tokens (muestra preparada) | 3 `tokens/multi` + 104 `tokens/{mint}/pools` + ≤ 60 OHLCV `day` de los pools extra = **≤ 167** | tokenpools · ohlcv |
-| De punta a punta | 50 tokens por launchpad (300, de la cohorte 12-02, sin pilotos): mide `o`, RPM en paralelo, reanudación real (se corta a mitad y se relanza) y salida validada en `data/derived/test/` | `pools/multi` ~8 + pools del token ~6 (H-TM) o ~90 (R1) + OHLCV ~375 + 300 × `o` (≤ ~60) + token info 30 (5 por launchpad) | graduation · tokenpools · ohlcv · tokeninfo |
-| **Total** | | **~650–750** (margen de reintentos, paginación y una posible ampliación de H-TM hasta 1.500) | |
+| De punta a punta (`run.ts --stage2 both`) | 50 tokens por launchpad (300, de la cohorte 12-02, sin pilotos): mide `o` y el RPM en paralelo; reanudación real (se corta a mitad y se relanza) | `pools/multi` 6 + 1–6 de destinos + `tokens/multi` 6 + `tokens/{mint}/pools` 300 (+ páginas 2) + OHLCV `hour` 300 curvas + ~75 destinos + 300 × `o` + token info 30 (5 por launchpad) = **~720–780** con `o` ≤ 0,2 | graduation · tokenpools · ohlcv · tokeninfo |
+| H-TM (`htm-compare.ts`) | `tokens/multi` frente a `tokens/{mint}/pools` en los 104 de `htm-sample.json`; reutiliza los 300 de arriba | 3 `tokens/multi` + 104 `tokens/{mint}/pools` + 1 OHLCV `day` por pool extra (≥ 14 conocidos; ≤ 60) = **~120–170** | tokenpools · ohlcv |
+| **Total** | | **~840–950** (margen para reintentos, páginas 2 y una posible ampliación de H-TM hasta 1.500) | |
 
 Los 300 tokens de la prueba se vuelven a descargar en el lote 1: cada token se censura en su descarga final.
 
@@ -283,8 +303,12 @@ Los 300 tokens de la prueba se vuelven a descargar en el lote 1: cada token se c
 
 1. **Presupuesto:** R2, con topes de 165.000 en total, 2.500 de `pools/multi` y 115.000 de ohlcv. El tope de tokenpools depende de H-TM:
    3.000 si se acepta y 32.000 con R1 si no. Los topes de `budget.ts` se cambian **después** de la prueba.
-2. **H-TM:** se prueba el 6-dic con ~100 tokens. Criterio de aceptación: ≥ 99 % de los tokens y 100 % de los que tienen volumen fuera de la
-   curva y el destino. Si no se cumple, R1.
+2. **H-TM:** se prueba el 6-dic sobre ~404 tokens (104 forzados + los 300 de punta a punta, con los dos endpoints). Con ≥ 10 tokens con
+   volumen fuera de la curva y el destino: ≥ 99 % y 100 % de los que tienen volumen; con < 10, se acepta y se publica la cota (regla del
+   tres o Clopper-Pearson). Si no se acepta, R1.
+12. **429:** se para en la 4.ª respuesta 429 seguida, como hace el código.
+13. **Fracción de pump-fun:** la real (496/13.339 en la captura 1), con el posible sesgo de las 4 páginas descartadas en la metodología.
+14. **Corte brusco:** se aceptan ≤ 3 llamadas repetidas por corte (§ d).
 3. **Lotes:** la cohorte 12-04 pasa al lote 2.
 4. **Paralelo:** 3 a la vez, con el limitador global a 300 RPM, backoff ante 429 y parada limpia al llegar al tope.
 5. **Token info:** muestra estratificada de ≤ 5.500 tokens. Las señales P1 de metadatos se publican como evaluadas sobre esa muestra.
