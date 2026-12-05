@@ -44,7 +44,7 @@ for (const sub of ["c", "e"])
 const destOf = new Map<string, string>();
 for (const info of poolInfo.values()) if (info.destination && LAUNCHPADS.includes(info.dex)) destOf.set(info.base, info.destination);
 
-interface Entry { mint: string; launchpad: string | null; group: "A" | "B" | "C" | "D"; reason: string; graduated: boolean | null; source: string; extra_pools?: { address: string; dex: string }[] }
+interface Entry { mint: string; launchpad: string | null; group: "A" | "B" | "C" | "D"; reason: string; graduated: boolean | null; curve: string | null; destination: string | null; source: string; extra_pools?: { address: string; dex: string }[] }
 const sample = new Map<string, Entry>();
 const add = (e: Entry) => { if (!sample.has(e.mint)) sample.set(e.mint, e); };
 
@@ -57,9 +57,10 @@ for (const f of files("c", /tokens_.*_pools\.json$/).concat(files("e", /tokens_.
   const extras = base.filter((p) => p !== curve && p.attributes.address !== dest).map((p) => ({ address: p.attributes.address, dex: strip(p.relationships.dex!.data.id) }));
   const launchpad = curve ? strip(curve.relationships.dex!.data.id) : [...poolInfo.values()].find((i) => i.base === mint && LAUNCHPADS.includes(i.dex))?.dex ?? null;
   const src = path.relative(REPO_ROOT, f);
+  const curveAddr = curve?.attributes.address ?? [...poolInfo.entries()].find(([, i]) => i.base === mint && LAUNCHPADS.includes(i.dex))?.[0] ?? null;
   if (!dest) throw new Error(`no known destination for ${mint} (needed to tell extra pools apart)`);
-  if (extras.length) add({ mint, launchpad, group: "A", reason: `extra base pool(s) besides curve and destination${curve ? "" : "; answer lacks the curve"}`, graduated: true, source: src, extra_pools: extras });
-  else add({ mint, launchpad, group: "B", reason: `saved answer: curve + destination only${curve ? "" : "; answer lacks the curve"}`, graduated: true, source: src });
+  if (extras.length) add({ mint, launchpad, group: "A", reason: `extra base pool(s) besides curve and destination${curve ? "" : "; answer lacks the curve"}`, graduated: true, curve: curveAddr, destination: dest, source: src, extra_pools: extras });
+  else add({ mint, launchpad, group: "B", reason: `saved answer: curve + destination only${curve ? "" : "; answer lacks the curve"}`, graduated: true, curve: curveAddr, destination: dest, source: src });
 }
 
 // C + D: the spike e pools/multi sample (200 per launchpad from the 12-02 snapshot)
@@ -74,10 +75,10 @@ LAUNCHPADS.forEach((lp, k) => {
   const grad = eCurves.filter(([, i]) => i.dex === lp && i.completed && !sample.has(i.base));
   const nGrad = lp === "meteora-dbc" || lp === "bags-fm" ? 20 : grad.length;
   for (const [addr, i] of pick(grad, nGrad, 1000 + k))
-    add({ mint: i.base, launchpad: lp, group: "C", reason: "graduated (spike e pools/multi)", graduated: true, source: `spike e pools/multi, curve ${addr}` });
+    add({ mint: i.base, launchpad: lp, group: "C", reason: "graduated (spike e pools/multi)", graduated: true, curve: addr, destination: i.destination, source: `spike e pools/multi, curve ${addr}` });
   const notGrad = eCurves.filter(([, i]) => i.dex === lp && !i.completed && !sample.has(i.base));
   for (const [addr, i] of pick(notGrad, 5, 2000 + k))
-    add({ mint: i.base, launchpad: lp, group: "D", reason: "not graduated (spike e pools/multi)", graduated: false, source: `spike e pools/multi, curve ${addr}` });
+    add({ mint: i.base, launchpad: lp, group: "D", reason: "not graduated (spike e pools/multi)", graduated: false, curve: addr, destination: null, source: `spike e pools/multi, curve ${addr}` });
 });
 
 const entries = [...sample.values()];
