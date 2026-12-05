@@ -1,0 +1,100 @@
+{
+ "meta": {
+  "schema_version": 1,
+  "generated_at": "2000-01-01T00:00:00Z",
+  "generator": "tests/fixtures (hand-made)",
+  "query": "SYNTHETIC FIXTURE — made-up confusion",
+  "params": {
+   "quiet_h": 48
+  },
+  "n": 100,
+  "synthetic": true
+ },
+ "kind": "naive",
+ "confusion_sets": [
+  {
+   "population": "cohort",
+   "label": "Synthetic cohort",
+   "rows": [
+    {
+     "launchpad": "synthetic-a",
+     "reserve_threshold_usd": 0,
+     "n": 100,
+     "rule": {
+      "reserve_alive_activity_alive": 10,
+      "reserve_alive_activity_dead": 70,
+      "reserve_dead_activity_alive": 5,
+      "reserve_dead_activity_dead": 15
+     },
+     "active_now": {
+      "reserve_alive_activity_alive": 20,
+      "reserve_alive_activity_dead": 60,
+      "reserve_dead_activity_alive": 5,
+      "reserve_dead_activity_dead": 15
+     },
+     "revivals": {
+      "k": 12,
+      "n": 100
+     }
+    },
+    {
+     "launchpad": "synthetic-a",
+     "reserve_threshold_usd": 100,
+     "n": 100,
+     "rule": {
+      "reserve_alive_activity_alive": 8,
+      "reserve_alive_activity_dead": 60,
+      "reserve_dead_activity_alive": 7,
+      "reserve_dead_activity_dead": 25
+     },
+     "active_now": {
+      "reserve_alive_activity_alive": 15,
+      "reserve_alive_activity_dead": 53,
+      "reserve_dead_activity_alive": 10,
+      "reserve_dead_activity_dead": 22
+     },
+     "revivals": {
+      "k": 12,
+      "n": 100
+     }
+    }
+   ],
+   "no_info": [
+    {
+     "launchpad": "synthetic-a",
+     "n": 7
+    }
+   ]
+  }
+ ],
+ "megafilter_by_age": [
+  {
+   "dex": "synthetic-a",
+   "age_d": 1,
+   "n": 1000,
+   "window_from": "2000-01-01T00:00:00Z",
+   "window_to": "2000-01-02T00:00:00Z"
+  },
+  {
+   "dex": "synthetic-a",
+   "age_d": 7,
+   "n": 300,
+   "window_from": "2000-01-01T00:00:00Z",
+   "window_to": "2000-01-02T00:00:00Z"
+  },
+  {
+   "dex": "synthetic-a",
+   "age_d": 14,
+   "n": 50,
+   "window_from": "2000-01-01T00:00:00Z",
+   "window_to": "2000-01-02T00:00:00Z"
+  },
+  {
+   "dex": "synthetic-a",
+   "age_d": 30,
+   "n": 10,
+   "window_from": "2000-01-01T00:00:00Z",
+   "window_to": "2000-01-02T00:00:00Z"
+  }
+ ]
+}

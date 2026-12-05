@@ -10,3 +10,7 @@ data/raw/
 # local tooling
 .claude/settings.local.json
 .claude-flow/
+
+# web (Next.js)
+.next/
+*.tsbuildinfo

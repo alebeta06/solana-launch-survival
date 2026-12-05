@@ -1,0 +1,45 @@
+{
+ "meta": {
+  "schema_version": 1,
+  "generated_at": "2000-01-01T00:00:00Z",
+  "generator": "tests/fixtures (hand-made)",
+  "query": "SYNTHETIC FIXTURE — made-up census",
+  "params": {},
+  "n": 300,
+  "synthetic": true
+ },
+ "kind": "chain",
+ "slot_range": {
+  "from": 1,
+  "to": 2
+ },
+ "per_launchpad": [
+  {
+   "launchpad": "synthetic-a",
+   "n_mints": 200,
+   "token2022": 150,
+   "mint_or_freeze_active": 0,
+   "transfer_fee_gt0": 20,
+   "transfer_hook": 1,
+   "permanent_delegate": 0,
+   "mint_close_authority": 0,
+   "default_account_state": 0
+  },
+  {
+   "launchpad": "synthetic-b",
+   "n_mints": 100,
+   "token2022": 10,
+   "mint_or_freeze_active": 0,
+   "transfer_fee_gt0": 0,
+   "transfer_hook": 0,
+   "permanent_delegate": 0,
+   "mint_close_authority": 0,
+   "default_account_state": 0
+  }
+ ],
+ "contrast_b": {
+  "n": 20,
+  "revoked_onchain": 20,
+  "coingecko_null": 5
+ }
+}

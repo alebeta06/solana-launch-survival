@@ -1,0 +1,87 @@
+{
+ "meta": {
+  "schema_version": 1,
+  "generated_at": "2000-01-01T00:00:00Z",
+  "generator": "tests/fixtures (hand-made)",
+  "query": "SYNTHETIC FIXTURE — made-up signals",
+  "params": {
+   "landmark_h": 1
+  },
+  "n": 500,
+  "synthetic": true
+ },
+ "kind": "signals",
+ "multiple_testing": {
+  "signals_tested": 3,
+  "alpha": 0.05,
+  "bonferroni_threshold": 0.016666666666666666
+ },
+ "signals": [
+  {
+   "id": "s1",
+   "label": "Synthetic signal s1",
+   "question": "P1",
+   "status": "kept",
+   "discard_reason": null,
+   "horizon_h": 1,
+   "n": 500,
+   "n_positive": 50,
+   "precision": 0.7,
+   "recall": 0.3,
+   "period": {
+    "from": "2000-01-01T00:00:00Z",
+    "to": "2000-01-15T00:00:00Z"
+   },
+   "logrank": {
+    "chi2": 4.2,
+    "df": 1,
+    "p": 0.04
+   },
+   "passes_bonferroni": false
+  },
+  {
+   "id": "s2",
+   "label": "Synthetic signal s2",
+   "question": "P1",
+   "status": "discarded",
+   "discard_reason": "synthetic: no variation",
+   "horizon_h": 1,
+   "n": 500,
+   "n_positive": 50,
+   "precision": null,
+   "recall": null,
+   "period": {
+    "from": "2000-01-01T00:00:00Z",
+    "to": "2000-01-15T00:00:00Z"
+   },
+   "logrank": {
+    "chi2": null,
+    "df": 1,
+    "p": null
+   },
+   "passes_bonferroni": null
+  },
+  {
+   "id": "s3",
+   "label": "Synthetic signal s3",
+   "question": "P2",
+   "status": "kept",
+   "discard_reason": null,
+   "horizon_h": 168,
+   "n": 500,
+   "n_positive": 50,
+   "precision": 0.55,
+   "recall": 0.4,
+   "period": {
+    "from": "2000-01-01T00:00:00Z",
+    "to": "2000-01-15T00:00:00Z"
+   },
+   "logrank": {
+    "chi2": 4.2,
+    "df": 1,
+    "p": 0.04
+   },
+   "passes_bonferroni": false
+  }
+ ]
+}
