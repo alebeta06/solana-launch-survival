@@ -52,3 +52,40 @@ entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice na
    tokens sin comisión, y por tanto a la regla de "vivo".
 4. Qué hacen los 9 programas de `transferHook` de meteora-dbc.
 5. Si alguna autoridad ha cambiado ya la comisión de algún token (hoy, vigente = anterior en todos). Haría falta otra lectura del censo.
+
+---
+
+## F2 · La forma obvia frente a la forma correcta (megafilter y cola de 30 d, 2026-12-05)
+
+**Estado: pendiente de revisión.** Fuente: `docs/naive.md` § b, `data/raw/pipeline/naive/naive-counts.json` y `naive-summary.json`.
+Se hizo con 150 llamadas (scope pipeline, pregunta `naive`). Es un solo día de calendario (T0 = 2026-12-05T19:01:31Z), con una ventana de
+24 h (± 5 min) por edad. Las cifras de la cola de 30 d son **de pump-fun**: 99 de los 100 pools sorteados (el otro es de meteora-dbc y no
+entra en ellas). n = 99 para la reserva y n = 50 con OHLCV para la actividad. El margen de estabilidad es 0 (provisional) y no se cuentan
+los otros pools del token.
+
+### Qué se ha medido
+
+| Cifra | Etiqueta | Evidencia |
+|---|---|---|
+| **Pools que lista megafilter** de una ventana de 24 h, según la edad: **pump-fun 39.509 (1 d) · 4.553 (7 d) · 559 (14 d) · 216 (30 d)**; **meteora-dbc 1.990 · 51 · 119 · 2**. 0 pools fuera de ventana en las 8. | [medido] | `naive.md`, primera tabla; `naive-counts.json` → `windows[]` (última página y la siguiente vacía, con su raw). |
+| **En meteora-dbc el conteo no baja con la edad de forma monótona**: hay 51 pools a 7 d y 119 a 14 d. | [medido] | Misma tabla. |
+| **pump-fun, cola de 30 d, por reserva** (`reserve_in_usd` de la curva, de `pools/multi`): **95 de 99 > $0, 91 ≥ $100 y 83 ≥ $1.000**. Los 4 con $0 son los 4 graduados (su curva queda vacía al migrar). | [medido] | `naive-summary.json` → `groups.pump-fun.alive_by_reserve`. |
+| **pump-fun, volumen 24 h > 0** (curva + destino): **24 de 99**, y 13 de esos 24 suman menos de $10. | [medido] | `groups.pump-fun.alive_by_volume_h24_gt0`; `rows[].volume_h24`. |
+| **Reserva de una curva muerta frente a una nueva**: la mediana de las 99 curvas de 30 d es **$1.502** (p25 $1.251, p75 $1.658). Una curva de pump-fun recién creada tiene ~$1.600 (medido el día 1). | [medido] | `rows[].reserve_in_usd`; `spike.md` § g y § b. |
+| **pump-fun, regla vigente y "activo ahora"**, en la misma tabla (n = 50): **muertos por la regla 50 de 50 · con reviviscencias 40 de 50 · activos ahora (alguna hora sostenida en las últimas 48 h) 11 de 50**. Por la regla, T ≤ 1 h en 14, ≤ 24 h en 29 y ≤ 7 d en 48. | [medido] | `groups.pump-fun.ohlcv_subset` → `status`, `with_revivals`, `active_now_sustained_last_48h`; `rows[].activity`. |
+| **Reserva frente a actividad** (n = 50, umbral $0): por la regla, 47 vivos por reserva y muertos, 3 muertos por las dos y 0 vivos. Frente a "activo ahora": 10 vivos por las dos, 37 vivos por reserva e inactivos, 1 activo con reserva $0 (graduado: la actividad está en el destino) y 2 inactivos por las dos. Con $1.000 frente a "activo ahora": 9 · 29 · 2 · 10. | [medido] | `ohlcv_subset.confusion_reserve_vs_activity`, `confusion_reserve_vs_active_now`. |
+
+### Lectura
+
+- [inferido] **216 serían ~0,5 % de un día al ritmo actual de ~40.000/día; no conocemos cuántos se lanzaron hace 30 d.** El denominador
+  que vería un estudio hecho sobre la cola de megafilter no es la cohorte.
+- [inferido] **Megafilter conserva los que vuelven a tener actividad**: en la cola de 30 d, 40 de 50 tienen reviviscencias, frente a 1 de
+  186 en las cohortes del piloto. El criterio real de poda no se conoce.
+- [inferido] En pump-fun, `reserve_in_usd` de la curva mide lo que queda en ella, no si alguien opera el token: una curva muerta
+  conserva más o menos la reserva de una nueva.
+
+### Por verificar
+
+1. Que el conteo por edad se mantenga en otros días de calendario. Es una sola lectura, y el ritmo de lanzamientos cambia de un día a otro.
+2. Por qué meteora-dbc no es monótona entre 7 y 14 d.
+3. Cuánto pesan los otros pools del token (`/tokens/{mint}/pools`) en la regla y en "activo ahora". Aquí solo se cuentan la curva y el destino.
