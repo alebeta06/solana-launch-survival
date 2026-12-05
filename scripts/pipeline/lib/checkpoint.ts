@@ -22,7 +22,7 @@ export class Checkpoint<L extends CheckpointLine = CheckpointLine> {
   constructor(readonly file: string, private readonly warn: (msg: string) => void = (m) => process.stderr.write(m + "\n")) {}
 
   /** Reads the file (if any). Returns the finished units by key; a repeated key keeps its FIRST line. */
-  load(): ReadonlyMap<string, L> {
+  load(opts: { readOnly?: boolean } = {}): ReadonlyMap<string, L> {
     this.done.clear();
     this.loaded = true;
     if (!fs.existsSync(this.file)) return this.done;
@@ -44,7 +44,7 @@ export class Checkpoint<L extends CheckpointLine = CheckpointLine> {
       if (!parsed || isLast) {
         if (isLast) {
           this.warn(`checkpoint ${path.basename(this.file)}: discarding truncated last line (${Buffer.byteLength(line)} bytes)`);
-          fs.truncateSync(this.file, offset);
+          if (!opts.readOnly) fs.truncateSync(this.file, offset); // read-only (dry run): ignore it, touch nothing
           break;
         }
         throw new CheckpointCorruptError(`checkpoint ${this.file}: invalid line ${i + 1} (not the last one); not guessing`);
@@ -53,6 +53,22 @@ export class Checkpoint<L extends CheckpointLine = CheckpointLine> {
       offset += Buffer.byteLength(line) + 1;
     }
     return this.done;
+  }
+
+  get isLoaded(): boolean {
+    return this.loaded;
+  }
+
+  /** The line for `key` (after load). */
+  get(key: string): L | undefined {
+    this.assertLoaded();
+    return this.done.get(key);
+  }
+
+  /** Every line whose key starts with `prefix`, in file order. */
+  withPrefix(prefix: string): L[] {
+    this.assertLoaded();
+    return [...this.done.values()].filter((l) => l.key.startsWith(prefix));
   }
 
   has(key: string): boolean {

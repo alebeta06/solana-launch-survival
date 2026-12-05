@@ -29,6 +29,8 @@ export interface RunOptions {
   usage?: () => { total: number; byQuestion: Record<string, number> };
   now?: () => number;
   log?: (line: string) => void;
+  /** Checked before each new task: true → stop like an error (exit 1, "interrupted"); in-flight tasks still finish. */
+  cancelled?: () => boolean;
   /** Write progress.json every N finished tasks (and always at the end). */
   progressEvery?: number;
 }
@@ -50,7 +52,7 @@ export async function runStage(opts: RunOptions): Promise<RunResult> {
   const now = opts.now ?? Date.now;
   const log = opts.log ?? ((l) => process.stderr.write(l + "\n"));
   const cp = opts.checkpoint;
-  cp.load();
+  if (!cp.isLoaded) cp.load(); // a caller running many small stages keeps one loaded checkpoint
 
   const seen = new Set<string>();
   for (const t of opts.tasks) {
@@ -88,6 +90,7 @@ export async function runStage(opts: RunOptions): Promise<RunResult> {
 
   const worker = async () => {
     while (!stopping && next < pending.length) {
+      if (opts.cancelled?.()) { stop("error", new Error("interrupted (signal); in-flight calls finish, relaunch to resume")); break; }
       const task = pending[next++]!;
       inFlight++;
       try {

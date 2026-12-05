@@ -8,34 +8,13 @@ import { CgClient, LockError, type ClientOptions } from "../scripts/lib/cg.js";
 import type { BudgetScope } from "../scripts/lib/budget.js";
 import { Checkpoint, CheckpointCorruptError } from "../scripts/pipeline/lib/checkpoint.js";
 import { EXIT, runStage, type Task } from "../scripts/pipeline/lib/runner.js";
+import { VClock } from "./helpers.js";
 
 const FAKE_KEY = "FAKE-runner-key-not-real-7";
 let dir: string;
 const open: CgClient[] = [];
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "runner-test-")); });
 afterEach(() => { while (open.length) open.pop()!.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-
-/** Virtual clock: sleep() parks a timer; drive() advances time to the next timer once all ready work has run. */
-class VClock {
-  t = 0;
-  private timers: { at: number; seq: number; r: () => void }[] = [];
-  private seq = 0;
-  now = () => this.t;
-  sleep = (ms: number) => new Promise<void>((r) => this.timers.push({ at: this.t + Math.max(0, ms), seq: this.seq++, r }));
-  async drive<T>(p: Promise<T>): Promise<T> {
-    let done = false;
-    p.then(() => (done = true), () => (done = true));
-    while (!done) {
-      await new Promise((r) => setImmediate(r));
-      if (done || !this.timers.length) continue;
-      this.timers.sort((a, b) => a.at - b.at || a.seq - b.seq);
-      const x = this.timers.shift()!;
-      this.t = Math.max(this.t, x.at);
-      x.r();
-    }
-    return p;
-  }
-}
 
 type Reply = number | ((url: string) => number);
 /** Fake fetch: records send times and the max number of calls in flight; answers with `reply` after `latencyMs`. */
