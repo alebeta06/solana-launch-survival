@@ -72,8 +72,9 @@ Los 50 primeros del orden del sorteo llevan OHLCV, y los 50 son de pump-fun. Los
 - **Vivo por actividad sostenida** (la regla vigente): `deathOf` con margen 0 sobre el volumen horario del token, que es la curva hasta la
   hora de `completed_at` (inclusive) más el destino desde esa hora (inclusive). Vivo = censurado (todavía no ha muerto). No incluye otros
   pools del token (`/tokens/{mint}/pools`), que sí entrarán en la descarga final.
-- **Activo ahora** (medida añadida, ver abajo): alguna hora sostenida (con la misma definición que `deathOf`) en las últimas 48 h observadas,
-  aunque el token haya muerto antes según la regla.
+- **Activo ahora**: alguna hora sostenida (con la misma definición que `deathOf`) en las últimas 48 h observadas, aunque el token haya
+  muerto antes según la regla. **Se publica siempre junto a la regla, en la misma tabla y con las reviviscencias** (decisión del 5-dic,
+  `CLAUDE.md` § Alcance): la cifra de la regla nunca aparece sin esta columna al lado.
 
 | Respuesta | Evidencia | Sin resolver |
 |---|---|---|
@@ -83,7 +84,7 @@ Los 50 primeros del orden del sorteo llevan OHLCV, y los 50 son de pump-fun. Los
 | [medido] **pump-fun, por actividad sostenida (la regla vigente): 0 de 50 vivos.** Los 50 están muertos según `deathOf`. Su T (hora de muerte) se reparte así: ≤ 1 h en 14, ≤ 24 h en 29 y ≤ 7 d en 48. El máximo es 221 h. | `groups.pump-fun.ohlcv_subset.alive_by_activity`, `rows[].activity`; `OH(…)` en `naive-fetch.json`. | — |
 | [medido] **Matriz reserva frente a la regla** (n = 50, pump-fun): con el umbral de $0, **47 vivos por reserva y muertos por actividad**, 3 muertos por las dos y **0 vivos por actividad**. Con $100: 43 / 7 / 0. Con $1.000: 38 / 12 / 0. | `ohlcv_subset.confusion_reserve_vs_activity`. | — |
 | [medido] **Pero 40 de los 50 tienen reviviscencias** (horas sostenidas después de h\* + 48), frente a 1 de 186 en el piloto. **Activos ahora: 11 de 50.** Matriz reserva frente a "activo ahora": con $0, 10 vivos por las dos, **37 vivos por reserva e inactivos**, 1 activo con reserva $0 (`FNuBWqv5…`, graduado; la actividad está en el destino) y 2 muertos por las dos. Con $1.000: 9 / 29 / 2 / 10. | `ohlcv_subset.with_revivals`, `active_now_sustained_last_48h`, `confusion_reserve_vs_active_now`; `rows[].activity.revivals`, `last_sustained_hour`. Comprobado: revivals > 0 ⇔ última hora sostenida > h\* + 48 en los 50. | [inferido] Lo que megafilter conserva a los 30 d está muy enriquecido en tokens que volvieron a tener actividad después de morir. Es una muestra con sesgo de supervivencia, no la cohorte. |
-| [inferido] **Lo que concluiría quien hiciera la idea del listing tal cual** (pump-fun): "a los 30 días sigue vivo el ~84–96 % de los tokens" (por reserva: 83 y 95 de 99) o "~24 %" (por volumen 24 h > 0: 24 de 99). **Las dos cifras salen de un denominador equivocado**: son ~216 pools que megafilter conserva de los ~40.000 que se lanzan en un día (filas de arriba), y no las cohortes. Además, la reserva no mide actividad. Por nuestra regla, **ninguno** de los 50 sobrevive sin interrupción, y solo 11 de 50 están activos ahora. | Filas anteriores. | El "activo ahora" no es la regla publicada: la regla vigente fecha la muerte en el primer silencio de 48 h, y las reviviscencias se publican aparte. **Que la proporción de reviviscencias de esta cola (40 de 50) justifique cambiar algo es decisión de Alejandro**; en las cohortes que seguimos hacia delante solo se ha medido en el piloto (1 de 186). |
+| [inferido] **Lo que concluiría quien hiciera la idea del listing tal cual** (pump-fun): "a los 30 días sigue vivo el ~84–96 % de los tokens" (por reserva: 83 y 95 de 99) o "~24 %" (por volumen 24 h > 0: 24 de 99). **Las dos cifras salen de un denominador equivocado**: son ~216 pools que megafilter conserva de los ~40.000 que se lanzan en un día (filas de arriba), y no las cohortes. Además, la reserva no mide actividad. Por nuestra regla, **ninguno** de los 50 sobrevive sin interrupción, y solo 11 de 50 están activos ahora. | Filas anteriores. | La regla no cambia: T es el primer silencio de 48 h. "Activo ahora" y las reviviscencias se publican en la misma tabla que la regla (decisión del 5-dic). En las cohortes que seguimos hacia delante, las reviviscencias solo se han medido en el piloto (1 de 186). |
 
 **Límites de (b)**: es una sola ventana de 24 h por edad, un solo día de calendario (T0 = 5-dic) y n = 50 con OHLCV, todos de pump-fun.
 No se piden los otros pools del token (`/tokens/{mint}/pools`). El margen de estabilidad es 0 (provisional, spike.md § h).
@@ -109,8 +110,8 @@ equivoca la forma obvia ("vivo" = el pool tiene reserva) frente a la regla vigen
 **Matrices, por launchpad** (pump-fun como muestra al ~3,75 %, con su n; los demás, enteros; nunca sumados como si todo fuera muestra):
 - Filas: **vivo por reserva** del pool de curva, con 3 umbrales: > $0, ≥ $100 y ≥ $1.000. Variante: reserva de curva + destino.
 - Columnas: **vivo por actividad sostenida** = `deathOf` censurado (no muerto) en el momento de la descarga.
-- Además, la misma matriz contra **"activo ahora"** (alguna hora sostenida en las últimas 48 h observadas), por lo visto en (b).
-  **Solo se publica si Alejandro lo aprueba.**
+- Además, la misma matriz contra **"activo ahora"** (alguna hora sostenida en las últimas 48 h observadas), y las reviviscencias.
+  Se publica siempre al lado de la de la regla (decisión del 5-dic).
 - **`no_info`** va aparte (no tiene estado de actividad), con su reserva, y no entra en las matrices.
 - En cada celda: n, y la proporción sobre la fila y sobre la columna. También el desglose por edad del token en la descarga
   (≤ 1 d, 1–7 d, 7–14 d y > 14 d), porque la reserva de una curva muerta no cambia con la edad y la actividad sí.

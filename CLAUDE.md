@@ -187,6 +187,9 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
     separan más de 1 h, la fila se marca. Con eso se construye una matriz de confusión por launchpad: "vivo por reserva"
     (> $0, ≥ $100 y ≥ $1.000) frente a "vivo por actividad sostenida", con `no_info` aparte. Salida:
     `data/findings/naive-confusion.json`;
+  - **"Activo ahora" se publica siempre junto a la regla**, en la misma tabla y con las reviviscencias: alguna hora sostenida
+    (misma definición que `deathOf`) en las últimas 48 h observadas. Nunca se publica "N de M vivos" por la regla sin esa columna
+    al lado. No cambia la regla (T sigue siendo el primer silencio de 48 h); es una columna más;
   - (b) supervivencia a 30 d con la cola de megafilter frente a lo que de verdad se puede medir.
     30 d no se puede medir porque megafilter poda a los ~7 días.
 - **El 30 d del listing se explica de frente en la web, como hallazgo.** No se esconde.
