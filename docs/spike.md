@@ -413,4 +413,22 @@ La lista se guarda **antes de pedir nada** en `data/raw/pipeline/stability/recen
 
 | Respuesta | Evidencia | Sin resolver |
 |---|---|---|
-| [medido] Día 0 (2026-12-04, ~18:37Z): **10 de 10 con 200, ninguno vacío**. Velas: 1 en 8 pools y 2 en 2 (pump-fun `CoRFgMiG…` y `DS9eewRn…`). Los 10 son 5 de pump-fun, 4 de meteora-dbc y 1 de raydium-launchlab. | Índice `pipeline/stability/index-recent-2026-12-04T18-37-04-588Z.json`; raw `pipeline/stability/2026-12-04T18-37-0*`. | **Mañana (Alejandro)**: `recent-probe.ts fetch` otra vez (10 llamadas) y comparar vela a vela con el día 0. `h-stability-compare.ts` lee la lista de los 40 pools; para esta sonda habrá que pasarle la lista como parámetro. |
+| [medido] Día 0 (2026-12-04, ~18:37Z): **10 de 10 con 200, ninguno vacío**. Velas: 1 en 8 pools y 2 en 2 (pump-fun `CoRFgMiG…` y `DS9eewRn…`). Los 10 son 5 de pump-fun, 4 de meteora-dbc y 1 de raydium-launchlab. | Índice `pipeline/stability/index-recent-2026-12-04T18-37-04-588Z.json`; raw `pipeline/stability/2026-12-04T18-37-0*`. | Relectura del 5-dic: abajo. |
+
+#### Relectura de la sonda (5-dic; 10 llamadas de `stability`, que pasa a 20 de 300)
+
+`recent-probe.ts fetch` sin cambios (misma lista, mismos parámetros): **10 llamadas, 10 × 200**, de 18:57:20Z a 18:57:23Z
+(~24,3 h después del día 0). Índice: `pipeline/stability/index-recent-2026-12-05T18-57-23-467Z.json`.
+`h-stability-compare.ts` acepta ahora un tercer parámetro con la lista de pools (por defecto, la de los 40) y escribe el resultado
+junto a esa lista:
+`h-stability-compare.ts <index-recent día 0> <index-recent 5-dic> data/raw/pipeline/stability/recent-pools.json`.
+Resultado: `pipeline/stability/stability-2026-12-04T18-37-04-588Z-vs-2026-12-05T18-57-23-467Z.json`.
+Cuando el pool se creó en la misma hora de la lectura (no hay ninguna hora completa observada), `deathOf` no está definido.
+El script lo marca como `no_complete_hour` en lugar de llamarlo (1 caso: meteora-dbc `J4m9WZ1n…`, creado a las 18:10:46Z y leído a las 18:37:04Z).
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Ninguna vela retroactiva y ninguna cambiada.** El día 0 había 12 velas: 9 de horas ya terminadas al leer (que acababan entre ~0,6 y ~1,6 h antes) y 3 de la hora en curso (18:00Z: `CoRFgMiG…`, `DS9eewRn…` y `J4m9WZ1n…`). En la relectura: **0 velas nuevas en horas ya terminadas el día 0, 0 velas nuevas en la hora que estaba en curso, 0 velas con O/H/L/C/V distintos y 0 desaparecidas**, tanto en pump-fun (5) como en el resto (5). En 9 de los 10 pools el `ohlcv_list` es idéntico al del día 0. | `OH(CoRFgMiGfynusE8hjgQKHjDbCkBsW8JaqkZJTBZgwNED, hour, limit=1000)` → día 0 `pipeline/stability/2026-12-04T18-37-00-317Z_0003`, relectura `pipeline/stability/2026-12-05T18-57-21-342Z_0003` (resto: `…_0001` … `…_0010` de cada lectura); `stability-…json` → `groups`. | — |
+| [medido] **1 vela nueva posterior al día 0**: pump-fun `CoRFgMiG…`, vela de 2026-12-04T19:00Z (empieza ~0,4 h después de la lectura del día 0), con $4,57 de volumen. Es actividad normal, no indexación tardía. | `stability-…json` → `rows[2].after_A`. | — |
+| [medido] **`deathOf`** (margen 0, solo velas del propio pool), cada lectura con su ventana: día 0 = 6 censurados, 3 `no_info` y 1 `no_complete_hour`; relectura = 7 censurados y 3 `no_info`. Cambia en 2 de 10: `CoRFgMiG…` pasa de `no_info` a censurado en T = 2 (por la vela de las 19:00Z) y `J4m9WZ1n…` pasa de `no_complete_hour` a `no_info`. **Con la relectura recortada a la ventana del día 0: cambia en 0 de 10.** | `stability-…json` → `rows[].death`, `groups.*.death_changed_*`. | — |
+| [inferido] **No se ve indexación tardía de lo reciente**: ninguna de las 9 velas que acababan de cerrar (de 0,6 a 1,6 h) ni las 3 de la hora en curso cambió en 24 h, y no apareció ninguna en horas ya pasadas. Esto no pide margen para las velas de más de ~0,6 h. | Filas anteriores. | n = 10 pools: con 0 casos, la cota superior al 95 % (regla del 3) es de ~30 % de pools afectados. No mide velas de menos de ~0,6 h, ni el plazo de ~7 días de § c (eso lo miden las lecturas 2 y 3). |

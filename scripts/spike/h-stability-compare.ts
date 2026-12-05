@@ -14,9 +14,12 @@
 // deathOf on each read (margin 0, this pool's own candles only: no graduation, no other pools):
 //   (1) each read with its own window (lastObservedHour = last complete hour before that read);
 //   (2) read B cut to read A's window, so only data changes can move status/T.
-// Usage: tsx scripts/spike/h-stability-compare.ts <readA> <readB>
+// Usage: tsx scripts/spike/h-stability-compare.ts <readA> <readB> [pools.json]
 //   e.g. tsx scripts/spike/h-stability-compare.ts 2026-12-03 2026-12-04
-// Writes data/raw/spike/h/stability-<A>-vs-<B>.json (A/B = the index timestamps).
+//   pools.json: list of pools ({ pools: [{ pool_address, dex, pool_created_at }] }); default = the 40 of
+//   data/raw/spike/h/ohlcv-stability-pools.json. For the recent-indexing probe pass
+//   data/raw/pipeline/stability/recent-pools.json and the index-recent-*.json paths as the reads.
+// Writes <dir of pools.json>/stability-<A>-vs-<B>.json (A/B = the index timestamps).
 import fs from "node:fs";
 import path from "node:path";
 import { deathOf } from "../../src/survival/death.js";
@@ -24,8 +27,9 @@ import { deathOf } from "../../src/survival/death.js";
 const DIR = "data/raw/spike/h";
 const READ_DIRS = [DIR, "data/raw/pipeline/stability"];
 const H = 3600;
-const [argA, argB] = process.argv.slice(2);
-if (!argA || !argB) throw new Error("usage: h-stability-compare.ts <readA> <readB>");
+const [argA, argB, poolsArg] = process.argv.slice(2);
+if (!argA || !argB) throw new Error("usage: h-stability-compare.ts <readA> <readB> [pools.json]");
+const POOLS_FILE = poolsArg ?? `${DIR}/ohlcv-stability-pools.json`;
 
 function resolveIndex(arg: string): string {
   if (fs.existsSync(arg)) return arg;
@@ -53,11 +57,11 @@ function loadRead(arg: string) {
     }
     byPool.set(r.key, { rawFile: r.rawFile, fetch: fetchedAt(r.rawFile), candles });
   }
-  return { file, label: path.basename(file).replace(/^index-h-|\.json$/g, ""), byPool };
+  return { file, label: path.basename(file).replace(/^index-(h|recent)-|\.json$/g, ""), byPool };
 }
 
 const A = loadRead(argA), B = loadRead(argB);
-const pools = JSON.parse(fs.readFileSync(`${DIR}/ohlcv-stability-pools.json`, "utf8")).pools;
+const pools = JSON.parse(fs.readFileSync(POOLS_FILE, "utf8")).pools;
 const iso = (t: number) => new Date(t * 1000).toISOString();
 const FIELDS = ["open", "high", "low", "close", "volume"] as const;
 
@@ -90,9 +94,10 @@ const rows = pools.map((p: any) => {
 
   const h0 = Math.floor(Date.parse(p.pool_created_at) / 1000 / H) * H;
   const lohA = (Math.floor(a.fetch / H) * H - H - h0) / H, lohB = (Math.floor(b.fetch / H) * H - H - h0) / H;
-  const dA = deathOf(series(a.candles, h0, lohA), lohA);
-  const dB = deathOf(series(b.candles, h0, lohB), lohB);
-  const dBcut = deathOf(series(b.candles, h0, lohA), lohA);
+  // No complete hour observed yet (pool created in the hour of the read): deathOf is undefined there.
+  const NONE = { status: "no_complete_hour", T: null } as const;
+  const death = (c: Map<number, Candle>, loh: number) => (loh < 0 ? NONE : deathOf(series(c, h0, loh), loh));
+  const dA = death(a.candles, lohA), dB = death(b.candles, lohB), dBcut = death(b.candles, lohA);
   return { pool_address: p.pool_address, dex: p.dex, pool_created_at: p.pool_created_at,
     candles_A: a.candles.size, candles_B: b.candles.size, fetch_A: iso(a.fetch), fetch_B: iso(b.fetch),
     retroactive: retro, open_hour_at_A_new: openAtA, after_A: after, changed, disappeared: gone,
@@ -123,10 +128,10 @@ const sumBy = (xs: any[]) => {
 };
 const count = (xs: string[]) => xs.reduce((m: any, x) => ((m[x] = (m[x] ?? 0) + 1), m), {});
 
-const out = { generated_at: new Date().toISOString(), read_A: A.file, read_B: B.file, margin_h: 0,
+const out = { generated_at: new Date().toISOString(), read_A: A.file, read_B: B.file, pools_file: POOLS_FILE, margin_h: 0,
   groups: { "pump-fun": sumBy(rows.filter((r: any) => r.dex === "pump-fun")),
     rest: sumBy(rows.filter((r: any) => r.dex !== "pump-fun")), ALL: sumBy(rows) }, rows };
-const outFile = `${DIR}/stability-${A.label}-vs-${B.label}.json`;
+const outFile = `${path.dirname(POOLS_FILE)}/stability-${A.label}-vs-${B.label}.json`;
 fs.writeFileSync(outFile, JSON.stringify(out, null, 2));
 console.log(`saved ${outFile}`);
 for (const [g, s] of Object.entries(out.groups)) console.log(g, JSON.stringify(s));
