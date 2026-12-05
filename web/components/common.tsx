@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import type { Meta } from "@/lib/schemas";
+import { colorOf } from "@/lib/colors";
+import { num } from "@/lib/format";
 import { NO_DATA, FROZEN_BANNER, SYNTHETIC_BANNER } from "@/lib/strings";
 
 export const NoData = ({ what }: { what?: string }) => (
@@ -18,7 +20,7 @@ export const Attribution = () => (
 /** Provenance line of a findings file: query, timestamp, n and generator. */
 export const Provenance = ({ meta }: { meta: Meta }) => (
   <p className="provenance">
-    Fuente: {meta.query} · n = {meta.n} · generado {meta.generated_at} por <code>{meta.generator}</code>
+    Source: {meta.query} · n = {num(meta.n)} · generated {meta.generated_at} by <code>{meta.generator}</code>
   </p>
 );
 
@@ -31,6 +33,25 @@ export function Banners({ frozenAt, synthetic }: { frozenAt: string | null; synt
   );
 }
 
-export const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section><h2>{title}</h2>{children}</section>
+/** Launchpad name with its fixed color swatch (the same color in every view). */
+export const LaunchpadName = ({ name }: { name: string }) => (
+  <span className="lp-name" data-launchpad={name} data-color={colorOf(name)}>
+    <span className="swatch" style={{ background: colorOf(name) }} aria-hidden />{name}
+  </span>
 );
+
+export const Legend = ({ names }: { names: string[] }) => (
+  <ul className="legend" aria-label="Legend">{names.map((n) => <li key={n}><LaunchpadName name={n} /></li>)}</ul>
+);
+
+/** Big stat tile: value, label, and the n it is computed on. */
+export const Stat = ({ value, label, sub }: { value: string; label: ReactNode; sub?: ReactNode }) => (
+  <div className="stat">
+    <div className="stat-value">{value}</div>
+    <div className="stat-label">{label}</div>
+    {sub && <div className="stat-sub">{sub}</div>}
+  </div>
+);
+
+/** Tables never break cells: they scroll horizontally instead. */
+export const TableWrap = ({ children }: { children: ReactNode }) => <div className="table-wrap">{children}</div>;

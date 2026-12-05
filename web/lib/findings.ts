@@ -1,4 +1,4 @@
-// Server-only loader for data/findings/*.json. Missing or invalid file → "sin dato" in the UI (never a fallback value).
+// Server-only loader for data/findings/*.json. Missing or invalid file → "no data" in the UI (never a fallback value).
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";

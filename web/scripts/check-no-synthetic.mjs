@@ -6,7 +6,7 @@ import path from "node:path";
 
 const dir = path.resolve(process.cwd(), process.argv[2] ?? process.env.FINDINGS_DIR ?? "../data/findings");
 if (!fs.existsSync(dir)) {
-  console.log(`check-no-synthetic: ${dir} does not exist (the UI will show "sin dato")`);
+  console.log(`check-no-synthetic: ${dir} does not exist (the UI will show "no data")`);
   process.exit(0);
 }
 const bad = [];

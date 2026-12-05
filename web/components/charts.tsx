@@ -1,39 +1,55 @@
 "use client";
 // Client charts (Recharts). They only draw what they receive; every value comes from a validated findings file.
-// Single-series small multiples: series-1 for the line, the same hue at low opacity for the CI band.
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { hours, num, pct } from "@/lib/format";
+// Colors come from lib/colors (one fixed color per launchpad). Legends are HTML (components/common.tsx → Legend).
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { colorOf } from "@/lib/colors";
+import { horizon, num, pct } from "@/lib/format";
+import { atRiskKey, ciKey, LOG_T0, mergeKm, sKey, type KmSeries, type MergedRow } from "@/lib/km-merge";
 
-export type KmChartPoint = { t_h: number; S: number | null; ci_low: number | null; ci_high: number | null; n_at_risk: number };
+const axis = { fill: "var(--text-secondary)", fontSize: 13 } as const;
+const tLabel = (t_h: number) => horizon(t_h);
 
-const axis = { stroke: "var(--text-secondary)", fontSize: 11 } as const;
-
-function KmTip({ active, payload }: { active?: boolean; payload?: Array<{ payload: KmChartPoint }> }) {
-  const p = active && payload?.[0]?.payload;
-  if (!p) return null;
+function KmTip({ active, payload, names }: { active?: boolean; payload?: Array<{ payload: MergedRow }>; names: string[] }) {
+  const row = active && payload?.[0]?.payload;
+  if (!row) return null;
   return (
     <div className="chart-tooltip" role="status" aria-live="polite">
-      <div>t = {hours(p.t_h)}</div>
-      <div>S(t) = {pct(p.S)} (IC {pct(p.ci_low)} – {pct(p.ci_high)})</div>
-      <div>en riesgo: {num(p.n_at_risk)}</div>
+      <div><strong>t = {tLabel(row.t_h)}</strong></div>
+      {names.map((lp) => {
+        const s = row[sKey(lp)] as number | null, ci = row[ciKey(lp)] as [number, number] | null;
+        return (
+          <div key={lp} className="tip-row">
+            <span className="swatch" style={{ background: colorOf(lp) }} aria-hidden />{lp}: {pct(s)}
+            {ci ? ` (CI ${pct(ci[0])}–${pct(ci[1])})` : ""} · at risk {num(row[atRiskKey(lp)] as number | null)}
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-/** Kaplan-Meier step curve with its confidence band. Points without data (S = null) leave a gap. */
-export function KmChart({ title, points }: { title: string; points: KmChartPoint[] }) {
-  const data = points.map((p) => ({ ...p, ci: p.ci_low === null || p.ci_high === null ? null : [p.ci_low, p.ci_high] }));
+/** Kaplan-Meier curves, overlaid or single; log x axis in hours with ticks at the published horizons. */
+export function KmChart({ series, ticks, height = 440, label }: { series: KmSeries[]; ticks: number[]; height?: number; label: string }) {
+  const data = mergeKm(series);
+  const names = series.map((s) => s.launchpad);
+  const maxT = Math.max(LOG_T0 * 2, ...data.map((r) => r.t));
   return (
-    <figure style={{ margin: 0 }} aria-label={`Curva de supervivencia: ${title}`}>
-      <figcaption><strong>{title}</strong></figcaption>
-      <ResponsiveContainer width="100%" height={220}>
-        <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+    <figure className="chart" aria-label={label}>
+      <ResponsiveContainer width="100%" height={height}>
+        <ComposedChart data={data} margin={{ top: 12, right: 24, bottom: 8, left: 4 }}>
           <CartesianGrid stroke="var(--rule)" vertical={false} />
-          <XAxis dataKey="t_h" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(h: number) => hours(h)} tick={axis} />
-          <YAxis domain={[0, 1]} tickFormatter={(s: number) => pct(s, 0)} tick={axis} width={44} />
-          <Tooltip content={<KmTip />} />
-          <Area dataKey="ci" type="stepAfter" stroke="none" fill="var(--series-1)" fillOpacity={0.15} isAnimationActive={false} connectNulls={false} />
-          <Line dataKey="S" type="stepAfter" stroke="var(--series-1)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
+          <XAxis dataKey="t" type="number" scale="log" domain={[LOG_T0, maxT]} allowDataOverflow ticks={ticks.filter((t) => t <= maxT)}
+            tickFormatter={tLabel} tick={axis} label={{ value: "hours since creation (log scale)", position: "insideBottom", offset: -4, fill: "var(--text-secondary)", fontSize: 13 }} height={44} />
+          <YAxis domain={[0, 1]} tickFormatter={(s: number) => pct(s, 0)} tick={axis} width={52} />
+          <Tooltip content={<KmTip names={names} />} />
+          {names.map((lp) => (
+            <Area key={`ci-${lp}`} dataKey={ciKey(lp)} type="stepAfter" stroke="none" fill={colorOf(lp)} fillOpacity={0.12}
+              isAnimationActive={false} connectNulls={false} legendType="none" />
+          ))}
+          {names.map((lp) => (
+            <Line key={`s-${lp}`} dataKey={sKey(lp)} name={lp} type="stepAfter" stroke={colorOf(lp)} strokeWidth={2} dot={false}
+              isAnimationActive={false} connectNulls={false} />
+          ))}
         </ComposedChart>
       </ResponsiveContainer>
     </figure>
@@ -48,18 +64,20 @@ function CountTip({ active, payload }: { active?: boolean; payload?: Array<{ pay
   return <div className="chart-tooltip" role="status" aria-live="polite">{p.label}: {num(p.n)}</div>;
 }
 
-/** One bar per category, one series. */
-export function CountChart({ title, points }: { title: string; points: CountPoint[] }) {
+/** Counts on a LOG y axis, the figure above each bar. A count of 0 has no bar (log scale) but keeps its label. */
+export function CountChart({ points, color, label }: { points: CountPoint[]; color: string; label: string }) {
+  const data = points.map((p) => ({ ...p, plot: p.n > 0 ? p.n : null }));
   return (
-    <figure style={{ margin: 0 }} aria-label={title}>
-      <figcaption><strong>{title}</strong></figcaption>
-      <ResponsiveContainer width="100%" height={200}>
-        <BarChart data={points} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+    <figure className="chart" aria-label={label}>
+      <ResponsiveContainer width="100%" height={280}>
+        <BarChart data={data} margin={{ top: 28, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid stroke="var(--rule)" vertical={false} />
           <XAxis dataKey="label" tick={axis} />
-          <YAxis tickFormatter={(n: number) => num(n)} tick={axis} width={56} />
+          <YAxis scale="log" domain={[1, "dataMax"]} allowDataOverflow tickFormatter={(n: number) => num(n)} tick={axis} width={64} />
           <Tooltip content={<CountTip />} cursor={{ fill: "var(--rule)", fillOpacity: 0.4 }} />
-          <Bar dataKey="n" fill="var(--series-1)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+          <Bar dataKey="plot" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+            <LabelList dataKey="n" position="top" formatter={(v: unknown) => num(typeof v === "number" ? v : null)} fill="var(--text-primary)" fontSize={13} />
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </figure>

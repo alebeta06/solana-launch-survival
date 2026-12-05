@@ -4,11 +4,15 @@ import { ChainView, SignalsView } from "@/components/views";
 export default function Signals() {
   return (
     <>
-      <h1>Señales: cuáles predicen algo y cuáles no</h1>
-      <p>Precisión, recall, n y periodo de cada señal, nunca un promedio. Las descartadas se publican con su dato.</p>
+      <div>
+        <h1>Signals: which ones predict survival, and which do not</h1>
+        <p>Precision, recall, n and period for each signal — never an average. Discarded signals are published with their figures.</p>
+      </div>
       <SignalsView signals={dataOf(loadFinding("signals"))} />
-      <h2>Lo que se ve en la cadena (Token-2022)</h2>
-      <ChainView chain={dataOf(loadFinding("chain"))} />
+      <section>
+        <h2>What the chain shows (Token-2022)</h2>
+        <ChainView chain={dataOf(loadFinding("chain"))} />
+      </section>
     </>
   );
 }

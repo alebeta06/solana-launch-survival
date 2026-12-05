@@ -21,16 +21,16 @@ export function CheckForm() {
   }
 
   return (
-    <form onSubmit={submit}>
-      <label htmlFor="mint">Mint del token</label><br />
-      <input id="mint" value={mint} onChange={(e) => setMint(e.target.value)} size={48} spellCheck={false} autoComplete="off"
-        aria-invalid={mint.length > 0 && !valid} />
-      <button type="submit" disabled={!valid || busy}>Comprobar</button>
-      {mint.length > 0 && !valid && <p className="nodata">Un mint de Solana es base58, de 32 a 44 caracteres.</p>}
+    <form onSubmit={submit} className="stack">
+      <label htmlFor="mint"><strong>Token mint</strong></label>
+      <div>
+        <input id="mint" value={mint} onChange={(e) => setMint(e.target.value)} size={50} spellCheck={false} autoComplete="off"
+          aria-invalid={mint.length > 0 && !valid} />{" "}
+        <button type="submit" disabled={!valid || busy}>Check</button>
+      </div>
+      {mint.length > 0 && !valid && <p className="nodata">A Solana mint is base58, 32–44 characters.</p>}
       {result && (
-        <p role="status">
-          {result.status === 501 ? "Pendiente: la consulta en vivo todavía no está implementada." : `Respuesta ${result.status}`}
-        </p>
+        <p role="status">{result.status === 501 ? "Pending: the live lookup is not implemented yet." : `Response ${result.status}`}</p>
       )}
     </form>
   );

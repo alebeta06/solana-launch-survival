@@ -10,7 +10,7 @@ import { NO_DATA } from "@/lib/strings";
 
 afterEach(cleanup);
 
-describe("UI with no findings shows 'sin dato'", () => {
+describe("UI with no findings shows 'no data'", () => {
   const cases: Array<[string, () => React.ReactElement]> = [
     ["KmView", () => <KmView km={null} />],
     ["SignalsView", () => <SignalsView signals={null} />],
@@ -25,8 +25,8 @@ describe("UI with no findings shows 'sin dato'", () => {
       const { container } = render(el());
       expect(container.textContent).toContain(NO_DATA);
       // No figure may appear when there is no data (digits only come from findings).
-      // The only allowed digits are the listing's own question ("30 días"), which is not a result.
-      expect((container.textContent ?? "").replace('"supervivencia a 30 días"', "")).not.toMatch(/\d/);
+      // The only allowed digits are the listing's own question ("30-day survival"), which is not a result.
+      expect((container.textContent ?? "").replace('"30-day survival"', "")).not.toMatch(/\d/);
     });
 });
 

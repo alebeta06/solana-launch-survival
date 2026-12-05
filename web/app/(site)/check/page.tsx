@@ -4,8 +4,10 @@ import { Attribution } from "@/components/common";
 export default function Check() {
   return (
     <>
-      <h1>Comprobar un token</h1>
-      <p>Pega un mint y verás su launchpad, su edad, sus horas sostenidas y en qué punto de la curva de supervivencia de su launchpad está.</p>
+      <div>
+        <h1>Check a token</h1>
+        <p>Paste a mint to see its launchpad, its age, its sustained hours and where it stands on its launchpad&apos;s survival curve.</p>
+      </div>
       <CheckForm />
       <Attribution />
     </>

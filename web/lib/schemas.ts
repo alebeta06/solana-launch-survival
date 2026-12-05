@@ -1,5 +1,5 @@
 // Runtime schemas for data/findings/*.json. Every file carries its provenance (meta): the query, the parameters, the
-// timestamp and n. A file that does not validate is treated as missing ("sin dato"), never patched.
+// timestamp and n. A file that does not validate is treated as missing ("no data"), never patched.
 import { z } from "zod";
 
 const int = z.number().int().nonnegative();
@@ -32,7 +32,7 @@ export const KmPoint = z
     n_at_risk: int,
     events: int,
     censored: int,
-    /** true when fewer than the minimum at risk: S and its CI are not published ("sin dato"). */
+    /** true when fewer than the minimum at risk: S and its CI are not published ("no data"). */
     no_data: z.boolean(),
   })
   .refine((p) => (p.no_data ? p.S === null && p.ci_low === null && p.ci_high === null

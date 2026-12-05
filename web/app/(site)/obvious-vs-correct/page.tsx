@@ -1,21 +1,24 @@
 import { dataOf, loadFinding } from "@/lib/findings";
 import { ConfusionTables, MegafilterByAge } from "@/components/views";
 import { Attribution } from "@/components/common";
-import { hours } from "@/lib/format";
 
 export default function ObviousVsCorrect() {
   const naive = dataOf(loadFinding("naive"));
-  const quietH = naive?.meta.params.quiet_h;
   return (
     <>
-      <h1>La forma obvia frente a la forma correcta</h1>
-      <h2>Lo que lista megafilter según la edad</h2>
-      <MegafilterByAge naive={naive} />
-      <Attribution />
-      <h2>"Vivo" por reserva frente a "vivo" por actividad sostenida</h2>
-      <p>La regla y "activo ahora" (alguna hora sostenida en las últimas {hours(typeof quietH === "number" ? quietH : null)} observadas), con las
-        reviviscencias, siempre en la misma tabla.</p>
-      <ConfusionTables naive={naive} />
+      <div>
+        <h1>The obvious way vs the correct way</h1>
+        <p>Same tokens, two definitions of "alive": the pool still has reserve, or someone is still trading it.</p>
+      </div>
+      <section>
+        <h2>"Alive" by reserve vs "alive" by sustained activity</h2>
+        <ConfusionTables naive={naive} />
+      </section>
+      <section>
+        <h2>What megafilter lists, by age</h2>
+        <MegafilterByAge naive={naive} />
+        <Attribution />
+      </section>
     </>
   );
 }

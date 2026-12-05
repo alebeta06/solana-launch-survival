@@ -19,11 +19,11 @@ describe("mint validation", () => {
 describe("POST /api/check", () => {
   it("400 on invalid JSON", async () => expect((await POST(req("{"))).status).toBe(400));
   it("400 on an invalid mint", async () => expect((await POST(req({ mint: "not-a-mint" }))).status).toBe(400));
-  it("501 'pendiente' on a valid mint, without exposing any key", async () => {
+  it("501 'pending' on a valid mint, without exposing any key", async () => {
     const r = await POST(req({ mint: "2".repeat(43) }));
     expect(r.status).toBe(501);
     const j = await r.json();
-    expect(j.status).toBe("pendiente");
+    expect(j.status).toBe("pending");
     expect(JSON.stringify(j)).not.toMatch(/api[-_]?key|x-cg/i);
   });
 });

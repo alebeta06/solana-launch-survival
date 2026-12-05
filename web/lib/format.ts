@@ -1,17 +1,22 @@
+// en-US formatting. Every helper returns "no data" for a missing value: nothing is ever filled in.
 import { NO_DATA } from "./strings";
 
 type Num = number | null | undefined;
 const missing = (x: Num): x is null | undefined => x === null || x === undefined || !Number.isFinite(x);
 
-/** A number, or "sin dato" when it is missing. Never invents a value. */
+/** 1,234 / 0.05 — or "no data". */
 export const num = (x: Num, digits = 0): string =>
-  missing(x)
-    ? NO_DATA
-    : new Intl.NumberFormat("es-ES", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(x);
-/** A proportion in [0, 1] as a percentage, or "sin dato". */
-export const pct = (x: Num, digits = 1): string => (missing(x) ? NO_DATA : `${num(100 * x, digits)} %`);
-/** "k de n", or "sin dato" when either is missing or n = 0. */
-export const kOfN = (k: Num, n: Num): string => (missing(k) || missing(n) || n === 0 ? NO_DATA : `${num(k)} de ${num(n)}`);
+  missing(x) ? NO_DATA : new Intl.NumberFormat("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(x);
+/** A proportion in [0, 1] as "60.0%", or "no data". */
+export const pct = (x: Num, digits = 1): string => (missing(x) ? NO_DATA : `${num(100 * x, digits)}%`);
+/** "k of n", or "no data" when either is missing or n = 0. */
+export const kOfN = (k: Num, n: Num): string => (missing(k) || missing(n) || n === 0 ? NO_DATA : `${num(k)} of ${num(n)}`);
+/** k / n as a percentage, or "no data". */
+export const ratio = (k: Num, n: Num, digits = 1): string => (missing(k) || missing(n) || n === 0 ? NO_DATA : pct(k / n, digits));
 export const usd = (x: Num): string => (missing(x) ? NO_DATA : `$${num(x)}`);
-/** Hours as a label: whole days as "d", otherwise "h". */
-export const hours = (h: Num): string => (missing(h) ? NO_DATA : h >= 24 && h % 24 === 0 ? `${num(h / 24)} d` : `${num(h)} h`);
+/** A duration or parameter window, always in hours ("24 h", never "1 d"). */
+export const hours = (h: Num, digits = 0): string => (missing(h) ? NO_DATA : `${num(h, Number.isInteger(h) ? 0 : digits || 2)} h`);
+/** A survival horizon / axis tick: whole days from 48 h on ("7 d", "14 d"); below that, hours ("1 h", "24 h"). */
+export const horizon = (h: Num): string => (missing(h) ? NO_DATA : h >= 48 && h % 24 === 0 ? `${num(h / 24)} d` : hours(h));
+/** ISO date (YYYY-MM-DD) from an ISO timestamp. */
+export const isoDate = (t: string | null | undefined): string => (t ? t.slice(0, 10) : NO_DATA);

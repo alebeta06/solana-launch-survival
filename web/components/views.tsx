@@ -1,50 +1,90 @@
-// Presentational views. Each receives a validated findings file or null; null (or a missing field) renders "sin dato".
-// No figure is written here: every number is read from the data passed in.
+// Presentational views. Each receives a validated findings file or null; null (or a missing field) renders "no data".
+// No figure is written here: every number is read from the data passed in. Launchpad colors come from lib/colors.
+import Link from "next/link";
 import type { ChainFile, KmFile, NaiveFile, SignalsFile } from "@/lib/schemas";
-import { hours, kOfN, num, pct, usd } from "@/lib/format";
-import { Attribution, NoData, Provenance } from "./common";
+import { colorOf } from "@/lib/colors";
+import { horizon, hours, isoDate, kOfN, num, pct, ratio, usd } from "@/lib/format";
+import { Attribution, LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
 import { CountChart, KmChart } from "./charts";
 
 type Cells = NaiveFile["confusion_sets"][number]["rows"][number]["rule"];
+type Row = NaiveFile["confusion_sets"][number]["rows"][number];
+type Lp = KmFile["variants"][number]["launchpads"][number];
 const activityAlive = (c: Cells) => c.reserve_alive_activity_alive + c.reserve_dead_activity_alive;
 const reserveAlive = (c: Cells) => c.reserve_alive_activity_alive + c.reserve_alive_activity_dead;
 const mainVariant = (km: KmFile | null) => km?.variants.find((v) => v.main) ?? null;
+const numParam = (params: Record<string, unknown> | undefined, k: string): number | null =>
+  typeof params?.[k] === "number" ? (params[k] as number) : null;
+const ticksOf = (lps: Lp[]) => [...new Set(lps.flatMap((l) => l.horizons.map((h) => h.horizon_h)))].sort((a, b) => a - b);
+const thresholdLabel = (t: number) => (t === 0 ? `> ${usd(0)}` : `≥ ${usd(t)}`);
+const lowestRows = (rows: Row[]) => {
+  const lo = Math.min(...rows.map((r) => r.reserve_threshold_usd));
+  return rows.filter((r) => r.reserve_threshold_usd === lo);
+};
 
 // ---- Kaplan-Meier ------------------------------------------------------------------------------------------------
-function HorizonTable({ lp, ci }: { lp: KmFile["variants"][number]["launchpads"][number]; ci: number | null }) {
-  if (!lp.horizons.length) return <NoData what="horizontes" />;
+function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
+  const hs = ticksOf(lps);
+  if (!hs.length) return <NoData what="Horizons" />;
+  const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
   return (
-    <table>
-      <thead><tr><th>Horizonte</th><th>S(t)</th><th>IC {pct(ci, 0)}</th><th>En riesgo</th></tr></thead>
-      <tbody>{lp.horizons.map((h) => (
-        <tr key={h.horizon_h}><td>{hours(h.horizon_h)}</td><td>{pct(h.S)}</td>
-          <td>{h.no_data ? num(null) : `${pct(h.ci_low)} – ${pct(h.ci_high)}`}</td><td>{num(h.n_at_risk)}</td></tr>
-      ))}</tbody>
-    </table>
+    <>
+      <h3>Survival S(t) with its {pct(ci, 0)} CI</h3>
+      <TableWrap><table>
+        <thead><tr><th>Launchpad</th><th>Tokens</th><th>In KM</th><th>No info</th><th>Dead at T = 0</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
+        <tbody>{lps.map((lp) => (
+          <tr key={lp.launchpad}>
+            <td><LaunchpadName name={lp.launchpad} /></td><td className="num">{num(lp.n_tokens)}</td><td className="num">{num(lp.n_in_km)}</td>
+            <td className="num">{num(lp.n_no_info)}</td><td className="num">{num(lp.n_dead_T0)}</td>
+            {hs.map((h) => { const p = at(lp, h); return (
+              <td key={h} className="num">{pct(p?.S)}{p && !p.no_data && <span className="ci"> ({pct(p.ci_low)}–{pct(p.ci_high)})</span>}</td>
+            ); })}
+          </tr>
+        ))}</tbody>
+      </table></TableWrap>
+      <h3>At risk</h3>
+      <TableWrap><table>
+        <thead><tr><th>Launchpad</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
+        <tbody>{lps.map((lp) => (
+          <tr key={lp.launchpad}><td><LaunchpadName name={lp.launchpad} /></td>{hs.map((h) => <td key={h} className="num">{num(at(lp, h)?.n_at_risk)}</td>)}</tr>
+        ))}</tbody>
+      </table></TableWrap>
+    </>
   );
 }
 
-export function KmView({ km }: { km: KmFile | null }) {
+const series = (lps: Lp[]) => lps.map((l) => ({ launchpad: l.launchpad, points: l.curve }));
+
+export function KmView({ km, compact = false }: { km: KmFile | null; compact?: boolean }) {
   const v = mainVariant(km);
-  if (!km || !v) return <NoData what="Curvas de supervivencia" />;
+  if (!km || !v) return <NoData what="Survival curves" />;
   const sens = km.variants.filter((x) => !x.main);
-  const ciLevel = param(km, "ci_level");
+  const ci = numParam(km.meta.params, "ci_level");
+  const names = v.launchpads.map((l) => l.launchpad);
   return (
-    <div>
-      <p>Hora sostenida: umbral de volumen en {hours(param(km, "sustain_window_h"))} = {usd(v.sustain_usd)} (variante principal).</p>
-      <div className="grid">{v.launchpads.map((lp) => (
-        <div className="card" key={lp.launchpad}>
-          <KmChart title={lp.launchpad} points={lp.curve} />
-          <p className="provenance">
-            {lp.sampled ? `muestra (fracción ${pct(lp.sampling_fraction, 2)})` : "población completa"} · tokens {num(lp.n_tokens)} ·
-            en KM {num(lp.n_in_km)} · sin información (fuera de KM) {num(lp.n_no_info)} · muertos en T = 0 {num(lp.n_dead_T0)}
-          </p>
-          <HorizonTable lp={lp} ci={ciLevel} />
-        </div>
-      ))}</div>
-      {sens.map((s) => (
-        <details key={s.sustain_usd}><summary>Sensibilidad: umbral {usd(s.sustain_usd)}</summary>
-          {s.launchpads.map((lp) => <div key={lp.launchpad}><h4>{lp.launchpad}</h4><HorizonTable lp={lp} ci={ciLevel} /></div>)}
+    <div className="stack">
+      <p>Main variant: a sustained hour needs {usd(v.sustain_usd)} of volume in the {hours(numParam(km.meta.params, "sustain_window_h"))} ending at it.
+        {" "}{v.launchpads.filter((l) => l.sampled).map((l) => `${l.launchpad} is a sample (fraction ${pct(l.sampling_fraction, 2)}).`).join(" ")}</p>
+      <Legend names={names} />
+      <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
+      <HorizonTables lps={v.launchpads} ci={ci} />
+      {!compact && (
+        <details>
+          <summary>One chart per launchpad</summary>
+          <div className="grid">{v.launchpads.map((lp) => (
+            <div className="card" key={lp.launchpad}>
+              <LaunchpadName name={lp.launchpad} />
+              <KmChart series={series([lp])} ticks={ticksOf([lp])} height={240} label={`Kaplan-Meier survival: ${lp.launchpad}`} />
+            </div>
+          ))}</div>
+        </details>
+      )}
+      {!compact && sens.map((s) => (
+        <details key={s.sustain_usd}>
+          <summary>Sensitivity: sustained-hour threshold {usd(s.sustain_usd)}</summary>
+          <Legend names={s.launchpads.map((l) => l.launchpad)} />
+          <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
+          <HorizonTables lps={s.launchpads} ci={ci} />
         </details>
       ))}
       <Provenance meta={km.meta} />
@@ -57,32 +97,35 @@ export function KmView({ km }: { km: KmFile | null }) {
 function SignalTable({ rows }: { rows: SignalsFile["signals"] }) {
   if (!rows.length) return <NoData />;
   return (
-    <table>
-      <thead><tr><th>Señal</th><th>Estado</th><th>Precisión</th><th>Recall</th><th>n</th><th>n+</th><th>Log-rank p</th>
-        <th>Bonferroni</th><th>Horizonte</th><th>Periodo</th><th>Motivo</th></tr></thead>
+    <TableWrap><table>
+      <thead><tr><th>Signal</th><th>Status</th><th>Precision</th><th>Recall</th><th>n</th><th>n+</th><th>Log-rank p</th>
+        <th>Bonferroni</th><th>Horizon</th><th>Period</th><th>Why discarded</th></tr></thead>
       <tbody>{rows.map((s) => (
         <tr key={s.id}>
-          <td>{s.label}</td><td>{s.status === "kept" ? "se mantiene" : "descartada"}</td><td>{pct(s.precision)}</td><td>{pct(s.recall)}</td>
-          <td>{num(s.n)}</td><td>{num(s.n_positive)}</td><td>{num(s.logrank.p, 4)}</td>
-          <td>{s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "sí" : "no"}</td>
-          <td>{hours(s.horizon_h)}</td><td>{s.period.from.slice(0, 10)} – {s.period.to.slice(0, 10)}</td><td>{s.discard_reason ?? ""}</td>
+          <td>{s.label}</td><td>{s.status}</td><td className="num">{pct(s.precision)}</td><td className="num">{pct(s.recall)}</td>
+          <td className="num">{num(s.n)}</td><td className="num">{num(s.n_positive)}</td><td className="num">{num(s.logrank.p, 4)}</td>
+          <td>{s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail"}</td>
+          <td className="num">{horizon(s.horizon_h)}</td><td className="num">{isoDate(s.period.from)} – {isoDate(s.period.to)}</td>
+          <td className="wrap">{s.discard_reason ?? ""}</td>
         </tr>
       ))}</tbody>
-    </table>
+    </table></TableWrap>
   );
 }
 
 export function SignalsView({ signals }: { signals: SignalsFile | null }) {
-  if (!signals) return <NoData what="Señales" />;
+  if (!signals) return <NoData what="Signals" />;
   const m = signals.multiple_testing;
-  const lm = signals.meta.params.landmark_h;
-  const landmark = typeof lm === "number" ? lm : null;
+  const landmark = numParam(signals.meta.params, "landmark_h");
   return (
-    <div>
-      <p>Señales probadas: {num(m.signals_tested)} · α = {num(m.alpha, 2)} · umbral de Bonferroni = {num(m.bonferroni_threshold, 5)}</p>
-      <h3>P1 · sobrevivir a la primera hora (solo lo conocido al crear el token)</h3>
+    <div className="stack">
+      <div className="stats">
+        <Stat value={num(m.signals_tested)} label="signals tested" />
+        <Stat value={num(m.bonferroni_threshold, 5)} label="Bonferroni threshold" sub={`α = ${num(m.alpha, 2)}`} />
+      </div>
+      <h3>P1 · surviving the first hour (only what is known at creation)</h3>
       <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} />
-      <h3>P2 · entre los vivos en el landmark (+{hours(landmark)}), llegar a los horizontes largos (señales hasta el landmark)</h3>
+      <h3>P2 · among tokens alive at the landmark (+{hours(landmark)}), reaching the long horizons</h3>
       <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} />
       <Provenance meta={signals.meta} />
       <Attribution />
@@ -90,54 +133,76 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
   );
 }
 
-/** Width of the megafilter windows, read from the data ("sin dato" if they differ). */
-function windowH(rows: NaiveFile["megafilter_by_age"]): string {
-  const w = [...new Set(rows.map((r) => Math.round((Date.parse(r.window_to) - Date.parse(r.window_from)) / 36e5 * 100) / 100))];
-  return w.length === 1 ? hours(w[0]) : hours(null);
-}
-
 // ---- Obvious vs correct ------------------------------------------------------------------------------------------
 export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
-  if (!naive || !naive.megafilter_by_age.length) return <NoData what="Megafilter por edad" />;
+  if (!naive || !naive.megafilter_by_age.length) return <NoData what="Megafilter by age" />;
   const dexes = [...new Set(naive.megafilter_by_age.map((r) => r.dex))];
+  const widths = [...new Set(naive.megafilter_by_age.map((r) => Math.round(((Date.parse(r.window_to) - Date.parse(r.window_from)) / 36e5) * 100) / 100))];
   return (
-    <div className="grid">{dexes.map((d) => {
-      const rows = naive.megafilter_by_age.filter((r) => r.dex === d).sort((a, b) => a.age_d - b.age_d);
-      return (
-        <div className="card" key={d}>
-          <CountChart title={`${d}: pools listados de una ventana de ${windowH(rows)}, por edad`} points={rows.map((r) => ({ label: hours(r.age_d * 24), n: r.n }))} />
-          <table><thead><tr><th>Edad</th><th>Pools listados</th></tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.age_d}><td>{hours(r.age_d * 24)}</td><td>{num(r.n)}</td></tr>)}</tbody></table>
-        </div>
-      );
-    })}</div>
+    <div className="stack">
+      <p>Pools listed from one creation window of {widths.length === 1 ? hours(widths[0], 2) : num(null)}, by age. Log scale.</p>
+      <div className="grid two">{dexes.map((d) => {
+        const rows = naive.megafilter_by_age.filter((r) => r.dex === d).sort((a, b) => a.age_d - b.age_d);
+        return (
+          <div className="card" key={d}>
+            <LaunchpadName name={d} />
+            <CountChart color={colorOf(d)} label={`${d}: pools listed by megafilter, by age`} points={rows.map((r) => ({ label: `${num(r.age_d)} d`, n: r.n }))} />
+          </div>
+        );
+      })}</div>
+    </div>
   );
 }
 
-/** Rule and "active now" (with revivals) always in the SAME table: the schema makes both required per row. */
-export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
-  if (!naive || !naive.confusion_sets.length) return <NoData what="Reserva frente a actividad" />;
+/** Rule and "active now" (with revivals) always together: the schema makes both required per row. */
+function MatrixTable({ rows }: { rows: Row[] }) {
   return (
-    <div>{naive.confusion_sets.map((set) => (
-      <div key={set.label}>
-        <h3>{set.label} {set.population === "megafilter_tail" ? "(cola de megafilter, no la cohorte)" : "(cohorte)"}</h3>
-        {set.rows.length ? (
-          <table>
-            <thead><tr><th>Launchpad</th><th>Reserva ≥</th><th>n</th><th>Vivos por reserva</th><th>Vivos por la regla</th>
-              <th>Vivos por reserva y muertos por la regla</th><th>Activos ahora</th><th>Vivos por reserva e inactivos ahora</th><th>Con reviviscencias</th></tr></thead>
-            <tbody>{set.rows.map((r) => (
-              <tr key={`${r.launchpad}-${r.reserve_threshold_usd}`}>
-                <td>{r.launchpad}</td><td>{usd(r.reserve_threshold_usd)}</td><td>{num(r.n)}</td>
-                <td>{kOfN(reserveAlive(r.rule), r.n)}</td><td>{kOfN(activityAlive(r.rule), r.n)}</td>
-                <td>{kOfN(r.rule.reserve_alive_activity_dead, r.n)}</td>
-                <td>{kOfN(activityAlive(r.active_now), r.n)}</td><td>{kOfN(r.active_now.reserve_alive_activity_dead, r.n)}</td>
-                <td>{kOfN(r.revivals.k, r.revivals.n)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        ) : <NoData />}
-        {set.no_info.length > 0 && <p className="provenance">Sin información (fuera de la matriz): {set.no_info.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
+    <TableWrap><table>
+      <thead><tr><th>Launchpad</th><th>Reserve</th><th>n</th><th>Alive by reserve</th><th>Alive by rule</th><th>Reserve alive, rule dead</th>
+        <th>Active now</th><th>Reserve alive, inactive now</th><th>Revived</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr key={`${r.launchpad}-${r.reserve_threshold_usd}`}>
+          <td><LaunchpadName name={r.launchpad} /></td><td className="num">{thresholdLabel(r.reserve_threshold_usd)}</td><td className="num">{num(r.n)}</td>
+          <td className="num">{kOfN(reserveAlive(r.rule), r.n)}</td><td className="num">{kOfN(activityAlive(r.rule), r.n)}</td>
+          <td className="num">{kOfN(r.rule.reserve_alive_activity_dead, r.n)}</td><td className="num">{kOfN(activityAlive(r.active_now), r.n)}</td>
+          <td className="num">{kOfN(r.active_now.reserve_alive_activity_dead, r.n)}</td><td className="num">{kOfN(r.revivals.k, r.revivals.n)}</td>
+        </tr>
+      ))}</tbody>
+    </table></TableWrap>
+  );
+}
+
+function ContrastCard({ r, quietH }: { r: Row; quietH: number | null }) {
+  return (
+    <div className="card" data-launchpad-card={r.launchpad}>
+      <LaunchpadName name={r.launchpad} />
+      <div className="stats pair">
+        <Stat value={ratio(reserveAlive(r.rule), r.n)} label={`Looks alive (reserve ${thresholdLabel(r.reserve_threshold_usd)})`} sub={kOfN(reserveAlive(r.rule), r.n)} />
+        <Stat value={ratio(activityAlive(r.active_now), r.n)} label={`Actually active (last ${hours(quietH)})`} sub={kOfN(activityAlive(r.active_now), r.n)} />
       </div>
+      <div className="stats pair small">
+        <Stat value={ratio(r.n - activityAlive(r.rule), r.n)} label="Dead by our rule" sub={kOfN(r.n - activityAlive(r.rule), r.n)} />
+        <Stat value={ratio(r.revivals.k, r.revivals.n)} label="Revived" sub={kOfN(r.revivals.k, r.revivals.n)} />
+      </div>
+    </div>
+  );
+}
+
+export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
+  if (!naive || !naive.confusion_sets.length) return <NoData what="Reserve vs activity" />;
+  const quietH = numParam(naive.meta.params, "quiet_h");
+  return (
+    <div className="stack">{naive.confusion_sets.map((set) => (
+      <section key={set.label} className="stack">
+        <h3>{set.label} · {set.population === "megafilter_tail" ? "megafilter tail, not the cohort" : "cohort"}</h3>
+        {set.rows.length ? (
+          <>
+            <div className="grid">{lowestRows(set.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div>
+            <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} /></details>
+          </>
+        ) : <NoData />}
+        {set.no_info.length > 0 && <p className="provenance">No info (outside the matrix): {set.no_info.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
+      </section>
     ))}
     <Provenance meta={naive.meta} />
     <Attribution />
@@ -147,95 +212,99 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
 
 // ---- On-chain census (F1) ----------------------------------------------------------------------------------------
 export function ChainView({ chain }: { chain: ChainFile | null }) {
-  if (!chain) return <NoData what="Censo on-chain" />;
+  if (!chain) return <NoData what="On-chain census" />;
   return (
-    <div>
-      <table>
-        <thead><tr><th>Launchpad</th><th>Mints</th><th>Token-2022</th><th>Mint/freeze activas</th><th>Comisión de transferencia &gt; 0</th>
-          <th>Transfer hook</th><th>Permanent delegate</th><th>Mint close authority</th><th>Default account state</th></tr></thead>
+    <div className="stack">
+      <TableWrap><table>
+        <thead><tr><th>Launchpad</th><th>Mints</th><th>Token-2022</th><th>Mint/freeze active</th><th>Transfer fee &gt; 0</th>
+          <th>Transfer hook</th><th>Perm. delegate</th><th>Close auth.</th><th>Default state</th></tr></thead>
         <tbody>{chain.per_launchpad.map((l) => (
-          <tr key={l.launchpad}><td>{l.launchpad}</td><td>{num(l.n_mints)}</td><td>{kOfN(l.token2022, l.n_mints)}</td>
-            <td>{kOfN(l.mint_or_freeze_active, l.n_mints)}</td><td>{kOfN(l.transfer_fee_gt0, l.n_mints)}</td>
-            <td>{kOfN(l.transfer_hook, l.n_mints)}</td><td>{kOfN(l.permanent_delegate, l.n_mints)}</td>
-            <td>{kOfN(l.mint_close_authority, l.n_mints)}</td><td>{kOfN(l.default_account_state, l.n_mints)}</td></tr>
+          <tr key={l.launchpad}><td><LaunchpadName name={l.launchpad} /></td><td className="num">{num(l.n_mints)}</td>
+            <td className="num">{ratio(l.token2022, l.n_mints)}</td><td className="num">{num(l.mint_or_freeze_active)}</td>
+            <td className="num">{ratio(l.transfer_fee_gt0, l.n_mints)}</td><td className="num">{num(l.transfer_hook)}</td>
+            <td className="num">{num(l.permanent_delegate)}</td><td className="num">{num(l.mint_close_authority)}</td><td className="num">{num(l.default_account_state)}</td></tr>
         ))}</tbody>
-      </table>
-      <p>Contraste con CoinGecko: {kOfN(chain.contrast_b.revoked_onchain, chain.contrast_b.n)} con mint y freeze revocadas on-chain;
-        CoinGecko da null en {kOfN(chain.contrast_b.coingecko_null, chain.contrast_b.n)}.</p>
-      <p className="provenance">On-chain: RPC de Solana (Helius), slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
+      </table></TableWrap>
+      <p>CoinGecko vs chain: {kOfN(chain.contrast_b.revoked_onchain, chain.contrast_b.n)} have mint and freeze revoked on-chain;
+        CoinGecko reports null for {kOfN(chain.contrast_b.coingecko_null, chain.contrast_b.n)}.</p>
+      <p className="provenance">On-chain: Solana RPC (Helius), slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
       <Provenance meta={chain.meta} />
       <Attribution />
     </div>
   );
 }
 
-// ---- Overview: the 3 main conclusions ----------------------------------------------------------------------------
+// ---- Overview ----------------------------------------------------------------------------------------------------
 export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive: NaiveFile | null; signals: SignalsFile | null }) {
   const v = mainVariant(km);
+  const h1 = v ? ticksOf(v.launchpads)[0] ?? null : null;
   const cohort = naive?.confusion_sets.find((s) => s.population === "cohort") ?? null;
-  const lowest = cohort ? Math.min(...cohort.rows.map((r) => r.reserve_threshold_usd)) : null;
+  const quietH = numParam(naive?.meta.params, "quiet_h");
   const kept = signals?.signals.filter((s) => s.status === "kept").length ?? null;
   return (
-    <div className="grid">
-      <div className="card">
-        <h3>Cuántos sobreviven, por launchpad</h3>
-        {v ? (
-          <table><thead><tr><th>Launchpad</th>{v.launchpads[0]?.horizons.map((h) => <th key={h.horizon_h}>{hours(h.horizon_h)}</th>)}</tr></thead>
-            <tbody>{v.launchpads.map((lp) => (
-              <tr key={lp.launchpad}><td>{lp.launchpad}</td>{lp.horizons.map((h) => <td key={h.horizon_h}>{pct(h.S)}</td>)}</tr>
-            ))}</tbody></table>
+    <div className="stack wide">
+      <section className="stack">
+        <h2>Dead within the first {horizon(h1)}</h2>
+        {v && h1 !== null ? (
+          <div className="stats">{v.launchpads.map((lp) => {
+            const p = lp.horizons.find((x) => x.horizon_h === h1);
+            const dead = p && !p.no_data && p.S !== null ? 1 - p.S : null;
+            return <Stat key={lp.launchpad} value={pct(dead)} label={<LaunchpadName name={lp.launchpad} />} sub={`n = ${num(lp.n_in_km)}${lp.sampled ? " (sample)" : ""}`} />;
+          })}</div>
         ) : <NoData />}
-      </div>
-      <div className="card">
-        <h3>La forma obvia frente a la correcta</h3>
+      </section>
+      <section className="stack">
+        <h2>Looks alive vs actually active</h2>
         {cohort && cohort.rows.length ? (
-          <ul>{cohort.rows.filter((r) => r.reserve_threshold_usd === lowest).map((r) => (
-            <li key={r.launchpad}>{r.launchpad}: vivos por reserva {kOfN(reserveAlive(r.rule), r.n)} · por la regla {kOfN(activityAlive(r.rule), r.n)} ·
-              activos ahora {kOfN(activityAlive(r.active_now), r.n)} · con reviviscencias {kOfN(r.revivals.k, r.revivals.n)}</li>
-          ))}</ul>
+          <div className="grid">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div>
         ) : <NoData />}
-      </div>
-      <div className="card">
-        <h3>Qué señales predicen algo</h3>
-        {signals ? <p>Se mantienen {kOfN(kept, signals.multiple_testing.signals_tested)} señales probadas; el resto se publica como descartado, con su dato.</p> : <NoData />}
-      </div>
+      </section>
+      <section className="stack">
+        <h2>Signals that predict anything</h2>
+        {signals ? (
+          <div className="stats"><Stat value={kOfN(kept, signals.multiple_testing.signals_tested)} label="signals kept" sub="the rest are published as discarded, with their figures" /></div>
+        ) : <NoData />}
+      </section>
+      <nav className="sections" aria-label="Sections">
+        <Link href="/launchpads">Survival curves by launchpad →</Link>
+        <Link href="/obvious-vs-correct">The obvious way vs the correct way →</Link>
+        <Link href="/signals">Which signals predict survival →</Link>
+        <Link href="/check">Check a token →</Link>
+        <Link href="/methodology">Methodology and limits →</Link>
+      </nav>
     </div>
   );
 }
 
 // ---- Methodology (values from the files' params; never typed here) -----------------------------------------------
-function param(km: KmFile | null, k: string): number | null {
-  const x = km?.meta.params[k];
-  return typeof x === "number" ? x : null;
-}
-
 export function MethodologyView({ km, naive }: { km: KmFile | null; naive: NaiveFile | null }) {
   const v = mainVariant(km);
+  const p = (k: string) => numParam(km?.meta.params, k);
+  const hs = v ? ticksOf(v.launchpads) : [];
   return (
-    <div>
-      <h2>Definición de "vivo"</h2>
+    <div className="stack prose">
+      <h2>What "alive" means</h2>
       <ul>
-        <li>Hora activa: volumen ≥ {usd(param(km, "active_hour_usd"))}.</li>
-        <li>Hora sostenida: hora activa y volumen de las {hours(param(km, "sustain_window_h"))} que acaban en ella ≥ {usd(v?.sustain_usd)}.</li>
-        <li>Muerte: la primera hora sostenida que no va seguida de otra en las {hours(param(km, "quiet_h"))} siguientes. Las reviviscencias
-          no cambian la hora de muerte: se publican aparte, junto a "activo ahora".</li>
-        <li>Censura: un token sin esa ventana completa observada se censura en su última hora sostenida (margen de estabilidad:
-          {" "}{hours(param(km, "margin_h"))}). Sin datos suficientes ("sin información") queda fuera de la curva y se cuenta aparte.</li>
-        <li>Horizontes publicados: {v?.launchpads[0]?.horizons.map((h) => hours(h.horizon_h)).join(" · ") || num(null)}.
-          Con menos de {num(param(km, "min_at_risk"))} tokens en riesgo, el punto se publica como "sin dato".</li>
+        <li>Active hour: volume ≥ {usd(p("active_hour_usd"))}.</li>
+        <li>Sustained hour: an active hour whose trailing {hours(p("sustain_window_h"))} volume is ≥ {usd(v?.sustain_usd)}.</li>
+        <li>Death: the first sustained hour not followed by another within the next {hours(p("quiet_h"))}. Revivals do not move the time
+          of death: they are published separately, next to "active now".</li>
+        <li>Censoring: a token whose quiet window is not fully observed is censored at its last sustained hour (stability margin:
+          {" "}{hours(p("margin_h"))}). Tokens without enough data ("no info") stay out of the curves and are counted apart.</li>
+        <li>Published horizons: {hs.length ? hs.map(horizon).join(" · ") : num(null)}. With fewer than {num(p("min_at_risk"))} tokens at risk,
+          a point is published as "no data".</li>
       </ul>
-      <h2>Por qué no hay "supervivencia a 30 días"</h2>
-      <p>Megafilter deja de listar la mayoría de los pools al cabo de unos días: lo que queda a edades grandes no es la cohorte,
-        sino lo que la API conserva. Pools listados de una misma ventana de creación, según la edad:</p>
+      <h2>Why there is no "30-day survival"</h2>
+      <p>Megafilter stops listing most pools after a few days: what it still lists at large ages is not the cohort, it is what the API keeps.</p>
       <MegafilterByAge naive={naive} />
-      <h2>Lo que este estudio no puede decir</h2>
+      <h2>What this study cannot tell you</h2>
       <ul>
-        <li>Por qué muere un token: medimos cuándo deja de operarse, no la causa.</li>
-        <li>Nada sobre tokens anteriores a las cohortes seguidas: no se pueden reconstruir hacia atrás.</li>
-        <li>La concentración de holders en el lanzamiento: CoinGecko no la da hacia atrás.</li>
-        <li>Si el volumen es orgánico: el volumen de bots cuenta como actividad.</li>
-        <li>pump-fun se estudia por muestra; los demás launchpads, enteros. Las cifras no se suman como si todo fuera muestra.</li>
-        <li>Censurar en la última actividad acerca la censura al evento (posible censura informativa).</li>
+        <li>Why a token dies: we measure when trading stops, not the cause.</li>
+        <li>Anything about tokens launched before the cohorts we follow: they cannot be reconstructed backwards.</li>
+        <li>Holder concentration at launch: CoinGecko does not provide it backwards.</li>
+        <li>Whether volume is organic: bot volume counts as activity.</li>
+        <li>pump-fun is studied through a sample; the other launchpads in full. Their figures are never pooled as if all were samples.</li>
+        <li>Censoring at the last activity brings censoring close to the event (possible informative censoring).</li>
       </ul>
     </div>
   );
