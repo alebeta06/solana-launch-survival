@@ -1,6 +1,6 @@
 // Concurrent, resumable executor for one pipeline stage.
 // - K workers (default 3) pull pending tasks; every API call goes through ONE CgClient, so the client's global
-//   throttle (cg.ts, 300 RPM) and its budget reservation apply to all workers together.
+//   throttle (cg.ts, RPM) and its budget reservation apply to all workers together.
 // - A task's checkpoint line is written only after the task resolved, i.e. after the client wrote ledger + raw.
 // - Stop conditions (no new task starts; in-flight tasks finish and write their lines; progress.json is written):
 //     BudgetExceededError → exit 2 · RateLimitStopError (cg.ts: consecutive 429s) → exit 3 · anything else → exit 1.

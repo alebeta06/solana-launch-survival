@@ -166,3 +166,8 @@ test("run.ts fixes a lote's selection: same rows → ok, other rows → refused"
   assert.equal(lockSelection(runDir(), w.rows), "same");
   assert.throws(() => lockSelection(runDir(), w.rows.slice(1)), /another selection/);
 });
+
+test("run.ts defaults: 4 in flight", async () => {
+  const { parseArgs } = await import("../scripts/pipeline/run.js");
+  assert.equal(parseArgs(["--lote", "x"]).concurrency, 4);
+});

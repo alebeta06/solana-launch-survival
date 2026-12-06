@@ -16,7 +16,7 @@ import { planLote, runLote, tokeninfoSample, type Plan, type Stage2 } from "./li
 export interface Args { lote: string; dryRun: boolean; limit?: number; seed: number; cohorts: string[]; stage2: Stage2; tokeninfo: number; concurrency: number; sink: "derived" }
 
 export function parseArgs(argv: string[]): Args {
-  const a: Args = { lote: "", dryRun: false, seed: 20261206, cohorts: [], stage2: "tm", tokeninfo: 0, concurrency: 3, sink: "derived" };
+  const a: Args = { lote: "", dryRun: false, seed: 20261206, cohorts: [], stage2: "tm", tokeninfo: 0, concurrency: 4, sink: "derived" };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!, v = argv[i + 1];
     const need = () => { if (v === undefined) throw new Error(`${k} needs a value`); i++; return v; };

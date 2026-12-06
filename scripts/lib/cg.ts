@@ -53,7 +53,8 @@ export type SpikeQuestion = keyof typeof SUB_BUDGETS;
 export type PipelineQuestion = keyof typeof PIPELINE_SUB_BUDGETS;
 export type Question = SpikeQuestion | PipelineQuestion;
 
-export const RPM = 300;
+/** Client-side limit. Real plan limit: 500 RPM (/key, 2026-12-06); the margin is for "check a token" and retries. */
+export const RPM = 450;
 export const MAX_RETRIES = 3;
 export const MAX_CONSECUTIVE_429 = 3;
 
@@ -127,7 +128,7 @@ export class CgClient {
     this.now = opts.now ?? Date.now;
     this.logFn = opts.log ?? ((l) => process.stderr.write(l + "\n"));
     this.timeoutMs = opts.timeoutMs ?? 30_000;
-    this.throttle = new Throttle(60_000 / (opts.rpm ?? RPM), this.now, this.sleep);
+    this.throttle = new Throttle(Math.ceil(60_000 / (opts.rpm ?? RPM)), this.now, this.sleep); // whole ms, rounded up: never above the limit
     this.store = new BudgetStore({ scope: opts.scope ?? SPIKE_SCOPE, dataDir: opts.dataDir, secret: this.apiKey, now: this.now });
     this.scope = this.store.scope;
     this.dataDir = this.store.dataDir;

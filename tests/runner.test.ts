@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { CgClient, LockError, type ClientOptions } from "../scripts/lib/cg.js";
+import { CgClient, LockError, RPM, type ClientOptions } from "../scripts/lib/cg.js";
 import type { BudgetScope } from "../scripts/lib/budget.js";
 import { Checkpoint, CheckpointCorruptError } from "../scripts/pipeline/lib/checkpoint.js";
 import { EXIT, runStage, type Task } from "../scripts/pipeline/lib/runner.js";
@@ -160,21 +160,23 @@ test("budget cap → exit 2, no new task starts, in-flight lines written, no hal
   assert.equal(cpLines().length, 25);
 });
 
-test("3 in flight, global limiter: never more than 300 sends in any 60 s window (virtual clock)", async () => {
+test(`4 in flight, global limiter: never more than ${RPM} sends in any 60 s window (virtual clock)`, async () => {
   const clock = new VClock();
-  const f = fakeFetch(clock, 200, 550); // latency > send interval, so calls overlap
-  const c = client(clock, f.impl, undefined, { rpm: 300 });
-  const r = await run(clock, c, tasks(c, 900), 3);
+  // latency 500 ms: > 3 send intervals (3 × 134), so 4 calls overlap; < 4 intervals, so the limiter (not latency) sets the pace
+  const f = fakeFetch(clock, 200, 500);
+  const c = client(clock, f.impl); // the client's default limiter (RPM)
+  const r = await run(clock, c, tasks(c, 1350), 4);
   assert.equal(r.exitCode, EXIT.done);
-  assert.equal(f.stats.maxInFlight, 3, "the workers really run in parallel");
+  assert.equal(RPM, 450);
+  assert.equal(f.stats.maxInFlight, 4, "the workers really run in parallel");
   const s = f.stats.sends;
   let worst = 0;
   for (let i = 0, j = 0; i < s.length; i++) {
     while (j < s.length && s[j]! < s[i]! + 60_000) j++;
     worst = Math.max(worst, j - i);
   }
-  assert.ok(worst <= 300, `worst 60 s window: ${worst} sends`);
-  assert.ok(worst >= 290, `and close to the limit (${worst}): the parallelism is used`);
+  assert.ok(worst <= RPM, `worst 60 s window: ${worst} sends`);
+  assert.ok(worst >= RPM - 10, `and close to the limit (${worst}): the parallelism is used`);
 });
 
 test("consecutive 429 → exit 3 (rate_limit), nothing written as done", async () => {

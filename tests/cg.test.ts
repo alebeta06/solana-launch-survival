@@ -13,6 +13,7 @@ import {
   LockError,
   HttpError,
   TOTAL_CAP,
+  RPM,
   SUB_BUDGETS,
   SPIKE_SCOPE,
   PIPELINE_SCOPE,
@@ -239,7 +240,7 @@ function walk(d: string): string[] {
   );
 }
 
-test("rate limiter spaces calls at 300 RPM (200 ms)", async () => {
+test(`rate limiter spaces calls at ${RPM} RPM (${Math.ceil(60_000 / RPM)} ms)`, async () => {
   let t = 0;
   const slept: number[] = [];
   const c = client(fakeFetch([200]), {
@@ -250,7 +251,8 @@ test("rate limiter spaces calls at 300 RPM (200 ms)", async () => {
     },
   });
   for (let i = 0; i < 3; i++) await c.get("/ping", {}, "a");
-  assert.deepEqual(slept, [200, 200]);
+  assert.equal(RPM, 450);
+  assert.deepEqual(slept, [134, 134]);
 });
 
 test("concurrency: 20 simultaneous calls with sub-budget 10 send exactly 10", async () => {
@@ -269,7 +271,7 @@ test("concurrency: 20 simultaneous calls with sub-budget 10 send exactly 10", as
   assert.equal(ledger().length, 10);
 });
 
-test("concurrency: 10 simultaneous calls are spaced 200 ms apart (simulated clock)", async () => {
+test("concurrency: 10 simultaneous calls are spaced 134 ms apart at 450 RPM (simulated clock)", async () => {
   // Deterministic: a virtual clock and a timer queue replace Date.now/setTimeout. The 10 calls still run
   // concurrently (Promise.all) and claim their send slots on their own; the driver only fires timers in order.
   // (With real timers this test was flaky under CPU load: a late wake-up shrinks the NEXT gap to 200 − delay.)
@@ -298,7 +300,7 @@ test("concurrency: 10 simultaneous calls are spaced 200 ms apart (simulated cloc
   await all;
   assert.equal(sentAt.length, 10);
   const gaps = sentAt.slice(1).map((x, i) => x - sentAt[i]!);
-  assert.deepEqual(gaps, Array(9).fill(200), `gaps ${gaps.join(",")} (burst if < 200)`);
+  assert.deepEqual(gaps, Array(9).fill(134), `gaps ${gaps.join(",")} (burst if < 134)`);
 });
 
 test("non-retryable 4xx throws HttpError with status and redacted body, no retry", async () => {
