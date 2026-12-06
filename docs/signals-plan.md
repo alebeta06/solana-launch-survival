@@ -17,6 +17,20 @@ Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por 
 5. **Q1:** la mediana de la hora 0 se calcula sobre los **vivos en el landmark** de cada launchpad (no sobre todos).
 6. Los mints sin censo quedan como **"sin dato"** (señal nula, fuera de ese par), nunca como "no".
 
+### Decisiones del 6-dic (2.ª revisión), tras la prueba run/test — prevalecen sobre lo anterior
+
+7. **Bootstrap de pump-fun:** la decisión (IC que excluye 0) usa la **S de KM de cada grupo sin el mínimo de 30 en riesgo**. El par
+   ya exige ≥ 30 tokens por grupo; con el mínimo, un grupo en el que mueren casi todos saldría "sin dato" y una señal fuerte nunca
+   podría mantenerse. La S publicada (`km.with` / `km.without`) sigue con la regla de "sin dato".
+8. **Pesos de pump-fun:** filas sin peso (en `km.json` y en las señales) **mientras las fracciones de muestreo de todas las capturas
+   del lote difieran ≤ 10 % relativo** ((máx − mín) / mín). Si alguna difiere más, `derive.ts` y `derive-signals.ts` **fallan** con
+   un mensaje claro; entonces se pondera en los dos (nunca en silencio).
+9. **Pares no testables** (< 30 por grupo): **sin p ni χ²** (`logrank` con `chi2` y `p` a null), `passes_bonferroni` null y el motivo.
+10. **Q2 `graduated_1h` fuera, ANTES de ver los datos reales**: redundante con Q1 (graduarse en la primera hora exige volumen). Va a
+    `excluded_before_testing` con el solapamiento medido en run/test como dato. **m = 12, umbral = 0,05 / 12 ≈ 0,00417.**
+11. **`chain.json` incluye los mints del piloto.** Su población es el censo on-chain (no la de KM): la web lo dice y muestra su n
+    aparte del n de KM.
+
 ## 1. Las dos preguntas
 
 - **P1 — ¿sobrevive a la primera hora?** Desenlace: T > 1 (con la convención de final de hora, muerto en T ≤ 1 = ninguna hora sostenida
