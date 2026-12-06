@@ -97,14 +97,19 @@ function SignalTable({ rows }: { rows: SignalsFile["signals"] }) {
   if (!rows.length) return <NoData />;
   return (
     <TableWrap><table>
-      <thead><tr><th>Signal</th><th>Status</th><th className="num">Precision</th><th className="num">Recall</th><th className="num">n</th><th className="num">n+</th><th className="num">Log-rank p</th>
-        <th>Bonferroni</th><th className="num">Horizon</th><th className="num">Period</th><th>Why discarded</th></tr></thead>
+      <thead><tr><th>Signal</th><th>Launchpad</th><th>Status</th><th className="num">Precision</th><th className="num">Recall</th><th className="num">n</th><th className="num">n+</th>
+        <th className="num">Log-rank p</th><th>Bonferroni</th><th className="num">Page bootstrap CI (ΔS)</th><th className="num">Horizon</th>
+        <th className="num">Precision at the 2nd horizon (descriptive)</th><th className="num">Period</th><th>Why discarded</th></tr></thead>
       <tbody>{rows.map((s) => (
         <tr key={s.id}>
-          <td>{s.label}</td><td>{s.status}</td><td className="num">{pct(s.precision)}</td><td className="num">{pct(s.recall)}</td>
-          <td className="num">{num(s.n)}</td><td className="num">{num(s.n_positive)}</td><td className="num">{num(s.logrank.p, 4)}</td>
+          <td>{s.label}</td><td>{s.launchpad ?? ""}</td><td>{s.status}</td><td className="num">{pct(s.precision)}</td><td className="num">{pct(s.recall)}</td>
+          <td className="num">{num(s.n)}</td><td className="num">{num(s.n_positive)}</td>
+          <td className="num">{num(s.logrank.p, 4)}{s.logrank_assumes_independence ? " (assumes independent tokens)" : ""}</td>
           <td>{s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail"}</td>
-          <td className="num">{horizon(s.horizon_h)}</td><td className="num">{isoDate(s.period.from)} – {isoDate(s.period.to)}</td>
+          <td className="num">{s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : ""}</td>
+          <td className="num">{horizon(s.horizon_h)}</td>
+          <td className="num">{s.secondary_horizon ? `${pct(s.secondary_horizon.precision)} at ${horizon(s.secondary_horizon.horizon_h)}` : ""}</td>
+          <td className="num">{isoDate(s.period.from)} – {isoDate(s.period.to)}</td>
           <td className="wrap">{s.discard_reason ?? ""}</td>
         </tr>
       ))}</tbody>
@@ -279,7 +284,7 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
 }
 
 // ---- Methodology (values from the files' params; never typed here) -----------------------------------------------
-export function MethodologyView({ km, naive }: { km: KmFile | null; naive: NaiveFile | null }) {
+export function MethodologyView({ km, naive, signals }: { km: KmFile | null; naive: NaiveFile | null; signals?: SignalsFile | null }) {
   const v = mainVariant(km);
   const p = (k: string) => numParam(km?.meta.params, k);
   const hs = v ? ticksOf(v.launchpads) : [];
@@ -299,6 +304,16 @@ export function MethodologyView({ km, naive }: { km: KmFile | null; naive: Naive
       <h2>Why there is no "30-day survival"</h2>
       <p>Megafilter stops listing most pools after a few days: what it still lists at large ages is not the cohort, it is what the API keeps.</p>
       <MegafilterByAge naive={naive} />
+      <h2>Signals dropped before any test</h2>
+      <p>They do not count in the number of tests (the Bonferroni denominator): each one is out for the reason given, with its datum.</p>
+      {signals?.excluded_before_testing?.length ? (
+        <TableWrap><table>
+          <thead><tr><th>Candidate</th><th>Why it is out</th><th>Datum</th></tr></thead>
+          <tbody>{signals.excluded_before_testing.map((x) => (
+            <tr key={x.id}><td>{x.label}</td><td className="wrap">{x.reason}</td><td className="wrap">{x.datum || num(null)}</td></tr>
+          ))}</tbody>
+        </table></TableWrap>
+      ) : <NoData />}
       <h2>What this study cannot tell you</h2>
       <ul>
         <li>Why a token dies: we measure when trading stops, not the cause.</li>
@@ -312,7 +327,6 @@ export function MethodologyView({ km, naive }: { km: KmFile | null; naive: Naive
           one on the tokens still at risk.</li>
         <li>A few pump-fun pages of the first capture were dropped for low density; the sampling fraction counts only the pages kept.
           This may bias that capture slightly.</li>
-        <li>Metadata signals are evaluated on a stratified sample of tokens per launchpad, not on every token.</li>
         <li>Censoring at the last activity brings censoring close to the event (possible informative censoring).</li>
       </ul>
     </div>

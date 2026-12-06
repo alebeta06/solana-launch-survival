@@ -41,3 +41,12 @@ describe("loader with an empty findings directory", () => {
     expect(loadFinding("km", dir).status).toBe("invalid");
   });
 });
+
+describe("methodology lists the signals dropped before testing, from signals.json", () => {
+  it("label, reason and datum come from the file", () => {
+    const sig = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/signals.json"), "utf8"));
+    sig.excluded_before_testing = [{ id: "x", label: "Synthetic candidate", reason: "synthetic reason", datum: "synthetic datum 7 of 9" }];
+    const { container } = render(<MethodologyView km={null} naive={null} signals={sig} />);
+    for (const t of ["Synthetic candidate", "synthetic reason", "synthetic datum 7 of 9"]) expect(container.textContent).toContain(t);
+  });
+});

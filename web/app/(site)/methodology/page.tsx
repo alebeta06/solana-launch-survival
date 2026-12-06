@@ -5,7 +5,7 @@ export default function Methodology() {
   return (
     <>
       <h1>Methodology and limits</h1>
-      <MethodologyView km={dataOf(loadFinding("km"))} naive={dataOf(loadFinding("naive"))} />
+      <MethodologyView km={dataOf(loadFinding("km"))} naive={dataOf(loadFinding("naive"))} signals={dataOf(loadFinding("signals"))} />
     </>
   );
 }
