@@ -15,7 +15,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Supervivencia** (`src/survival/`, funciones puras): `km.ts` (Kaplan-Meier, empates muerte antes que censura, IC Greenwood log-log,
   "sin dato" con < 30 en riesgo, pesos de frecuencia y de muestreo), `logrank.ts` (k grupos), `landmark.ts` (P2, L = 1 h) y
   `signals.ts` (precisión, recall, n, KM por grupo, log-rank y nº de señales probadas; nunca un promedio).
-- **`npm test`: 159 de 159** y **web 76 de 76** (6-dic), sin red. Mutaciones de hoy: 24 de 24 en señales/chain/derive, 3 de 3 en la web.
+- **`npm test`: 159 de 159** y **web 115 de 115** (6-dic), sin red. Mutaciones de hoy: 24 de 24 en señales/chain/derive, 3 de 3 en la web, 24 de 24 en `/api/check`.
 - (Día 4: `npm test` 76 de 76, `deathOf` 21, `cg` 29, `helius` 12, supervivencia 14.) Mutaciones detectadas: 11 de 11 en `deathOf`,
   8 de 8 en supervivencia, 7 de 7 en scopes, 5 de 5 en Helius y 2 de 2 en el test de concurrencia.
 - **Cohortes**: captura 1 `data/raw/snapshots/cohorts-2026-12-02.jsonl` (29.241 pools; 28.770 en el análisis) y **captura 2**
@@ -47,6 +47,10 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   En run/test los 12 pares salen "no testable" (< 30 por grupo), como se esperaba. `chain.json` cuadra con el resumen del censo en las
   6 launchpads. `census.ts` ahora solo pide los mints que no están en ningún `census-*.jsonl` (`plan` hoy: 0 que pedir).
 - `data/derived/` fuera del repo (`.gitignore`).
+- **"Check a token"** (`/check` + `/api/check`, `docs/check-plan.md`), con 0 llamadas reales:
+  - Reutiliza las funciones del pipeline. Repitiendo las respuestas guardadas de run/test, da el mismo estado, T, h\* y "activo ahora" en los 300 tokens.
+  - Límites en Upstash Redis por REST, sin dependencias nuevas y fail-closed. Apagado por defecto (`CHECK_ENABLED`).
+  - **Se despliega en Vercel después del lote 2 (12–13 dic).**
 
 ## Hecho el día 4 (5-dic; 160 llamadas de CoinGecko, 0 de Helius)
 
@@ -138,6 +142,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 | 7–8 | pipeline completo y reanudable, topes definitivos en `budget.ts` tras la prueba, **captura 3 + lectura 2 (8-dic)** y "comprobar un token" |
 | 9–10 | web completa; **noche del 10: descarga final, lote 1 (cohorte 12-02)** |
 | 11–12 | **captura 4 + lectura 3 (11-dic)**, después **descarga final, lote 2 (12-04 + capturas 3 y 4)** y análisis |
+| 12–13 | **despliegue en Vercel después del lote 2** (variables: ver `docs/check-plan.md` § Decisiones) |
 | 13–14 | README, vídeo y entrega |
 
 **Descarga final en dos lotes** (`docs/pipeline-plan.md` § g). Lote 1, la noche del 10: cohorte 12-02. Lote 2, la noche del 11:

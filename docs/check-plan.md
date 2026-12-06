@@ -5,6 +5,22 @@ Punto de partida (ya en el repo): `web/app/api/check/route.ts` valida el mint (`
 solo en `web/lib/server/coingecko.ts` (`server-only`); `web/tests/bundle.test.ts` ya comprueba que una clave centinela no llega al
 bundle del cliente. Next tiene `turbopack.root` en la raíz del repo, así que la web puede importar `src/` y `scripts/pipeline/lib/`.
 
+## Decisiones (Alejandro, 6-dic) — prevalecen sobre el resto del documento
+
+1. **(b) Upstash Redis.** Implementado contra una interfaz pequeña (`incr` con TTL, `get`, `set` con TTL; `web/lib/server/store.ts`).
+   La implementación de producción usa la **API REST de Upstash con `fetch`, sin dependencias nuevas**: `/multi-exec`,
+   `SET … EX NX` + `INCR` para las ventanas. El fake en memoria está solo en `web/tests/memory-store.ts`. Sin las variables de
+   Upstash, `/api/check` responde **503 "disabled"** (fail-closed) y nunca cae a memoria.
+2. **Tope global de 30 llamadas/min** a CoinGecko desde la web, **presupuesto `demo` de 4.000** (contador global en Redis, sin caducidad)
+   y **`CHECK_ENABLED`**: solo vale `1`; por defecto, apagado → 503.
+   **La web se despliega en Vercel DESPUÉS del lote 2 (12–13 dic).**
+3. **Límite por IP: 10 consultas / 10 min** (primera entrada de `x-forwarded-for`, que pone Vercel). Cuentan también las consultas
+   que salen de la caché.
+4. **Más de 1.000 h: sin estado**, solo "activo ahora". También queda sin estado si alguna página de OHLCV viene llena (1.000 velas),
+   porque entonces puede haber historia anterior sin leer.
+5. **Pools sin leer → sin estado, con el motivo**: más de 6 pools con OHLCV (no se pide ninguno), o la página de pools llena (20).
+6. **404 y lista vacía** se tratan igual: "no pools for this mint".
+
 ## 1. Flujo por consulta
 
 | Paso | Qué | Llamada | Lógica reutilizada (sin copiar) |
