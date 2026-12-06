@@ -1,19 +1,26 @@
-// POST /api/check { mint } → the token's launchpad, age, sustained hours and position on its launchpad's KM curve.
-// Today: input validation + a 501 stub. No call to CoinGecko yet.
-import { isMint } from "@/lib/mint";
-import { apiKey } from "@/lib/server/coingecko";
+// POST /api/check { mint } → the token by the study's rule (web/lib/server/check.ts, docs/check-plan.md).
+// Off unless CHECK_ENABLED=1; without the key or without Upstash it answers 503 (fail-closed, never in-memory limits).
+import { dataOf, loadFinding } from "@/lib/findings";
+import { handleCheck } from "@/lib/server/check";
+import { apiKey, cgFetcher } from "@/lib/server/coingecko";
+import { upstashFromEnv } from "@/lib/server/store";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<Response> {
-  let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: "invalid JSON" }, { status: 400 }); }
-  const mint = (body as { mint?: unknown } | null)?.mint;
-  if (!isMint(mint)) return Response.json({ error: "invalid mint: base58, 32 to 44 characters" }, { status: 400 });
-
-  // TODO(cache): cache per mint for 5 min (key = mint), so repeated checks do not spend the `demo` budget.
-  // TODO(rate-limit): limit per IP (e.g. sliding window keyed by x-forwarded-for) before any upstream call.
-  // TODO(upstream): with apiKey() → GET {CG_BASE}/onchain/networks/solana/tokens/{mint}/pools (header x-cg-pro-api-key),
-  //   pools/multi for launchpad_details, OHLCV hour → deathOf; attribution in the response; budget scope `demo`.
-  // TODO(no-key): without a key, answer from the frozen snapshot only if the mint is in it; otherwise say so.
-  const configured = apiKey() !== null;
-  return Response.json({ status: "pending", mint, configured }, { status: 501 });
+  let body: unknown = null;
+  try { body = await request.json(); } catch { /* handled as an invalid mint */ }
+  const key = apiKey();
+  // On Vercel, x-forwarded-for is set by the platform: its first entry is the client.
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const out = await handleCheck(body, ip, {
+    enabled: process.env.CHECK_ENABLED === "1",
+    key,
+    store: upstashFromEnv(),
+    cg: key ? cgFetcher(key) : async () => ({ ok: false, status: 0 }),
+    km: dataOf(loadFinding("km")),
+    now: Date.now,
+    log: (l) => console.log(l),
+  });
+  return Response.json(out.body, { status: out.http, headers: { ...out.headers, "cache-control": "no-store" } });
 }

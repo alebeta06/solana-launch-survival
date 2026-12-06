@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/check/route";
 import { isMint } from "@/lib/mint";
 
@@ -16,14 +16,37 @@ describe("mint validation", () => {
   });
 });
 
-describe("POST /api/check", () => {
-  it("400 on invalid JSON", async () => expect((await POST(req("{"))).status).toBe(400));
-  it("400 on an invalid mint", async () => expect((await POST(req({ mint: "not-a-mint" }))).status).toBe(400));
-  it("501 'pending' on a valid mint, without exposing any key", async () => {
-    const r = await POST(req({ mint: "2".repeat(43) }));
-    expect(r.status).toBe(501);
+describe("POST /api/check (the route, wired to process.env)", () => {
+  const MINT = "2".repeat(43);
+  afterEach(() => vi.unstubAllEnvs());
+  const env = (e: Record<string, string>) => {
+    for (const k of ["CHECK_ENABLED", "COINGECKO_API_KEY", "UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_API_URL", "KV_REST_API_TOKEN"])
+      vi.stubEnv(k, e[k] ?? "");
+  };
+  it("off by default: CHECK_ENABLED unset → 503 disabled, even with a valid mint and a key", async () => {
+    env({ COINGECKO_API_KEY: "FAKE-route-key-1" });
+    const r = await POST(req({ mint: MINT }));
+    expect([r.status, (await r.json()).error]).toEqual([503, "disabled"]);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+  it("enabled: 400 on invalid JSON and on an invalid mint", async () => {
+    env({ CHECK_ENABLED: "1" });
+    expect((await POST(req("{"))).status).toBe(400);
+    expect((await POST(req({ mint: "not-a-mint" }))).status).toBe(400);
+  });
+  it("enabled without the key → 503 not_configured", async () => {
+    env({ CHECK_ENABLED: "1" });
+    expect((await (await POST(req({ mint: MINT }))).json()).error).toBe("not_configured");
+  });
+  it("enabled with the key but without Upstash → 503 disabled (fail-closed), never in-memory, key not exposed", async () => {
+    env({ CHECK_ENABLED: "1", COINGECKO_API_KEY: "FAKE-route-key-1" });
+    const r = await POST(req({ mint: MINT }));
     const j = await r.json();
-    expect(j.status).toBe("pending");
-    expect(JSON.stringify(j)).not.toMatch(/api[-_]?key|x-cg/i);
+    expect([r.status, j.error]).toEqual([503, "disabled"]);
+    expect(JSON.stringify(j)).not.toContain("FAKE-route-key-1");
+  });
+  it("CHECK_ENABLED must be exactly 1", async () => {
+    env({ CHECK_ENABLED: "true", COINGECKO_API_KEY: "FAKE-route-key-1" });
+    expect((await (await POST(req({ mint: MINT }))).json()).error).toBe("disabled");
   });
 });
