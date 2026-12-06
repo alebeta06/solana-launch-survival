@@ -77,6 +77,19 @@ export const Signal = z.object({
   period: z.object({ from: ts, to: ts }),
   logrank: z.object({ chi2: z.number().nonnegative().nullable(), df: int, p: prob.nullable() }),
   passes_bonferroni: z.boolean().nullable(),
+  /** Launchpad the test runs in (launchpads are never pooled). */
+  launchpad: z.string().min(1).optional(),
+  /** S(horizon) with and without the signal (KM; null = "no data"). */
+  km: z.object({ with: prob.nullable(), without: prob.nullable() }).optional(),
+  /** Descriptive second horizon (P2: 14 d). Not a test: it does not count in signals_tested. */
+  secondary_horizon: z.object({ horizon_h: z.number().positive(), n: int, precision: prob.nullable(), recall: prob.nullable(),
+    km: z.object({ with: prob.nullable(), without: prob.nullable() }) }).optional(),
+  /** true when the log-rank p assumes independent tokens but the sample is clustered (pump-fun pages). */
+  logrank_assumes_independence: z.boolean().optional(),
+  /** Page (cluster) bootstrap CI of S_with − S_without at the horizon, at the Bonferroni-adjusted level. */
+  cluster_bootstrap: z.object({ level: z.number().gt(0).lt(1), B: int, seed: z.number().int(), diff_S: z.number().min(-1).max(1).nullable(),
+    ci_low: z.number().min(-1).max(1).nullable(), ci_high: z.number().min(-1).max(1).nullable(), excludes_zero: z.boolean().nullable(), invalid_resamples: int })
+    .refine((b) => b.ci_low === null || b.ci_high === null || b.ci_low <= b.ci_high, { message: "ci_low ≤ ci_high" }).optional(),
 }).refine((s) => s.status === "kept" || (s.discard_reason ?? "").length > 0, { message: "a discarded signal needs its reason" })
   .refine((s) => s.n_positive <= s.n, { message: "n_positive ≤ n" });
 
@@ -85,6 +98,8 @@ export const SignalsFile = z.object({
   kind: z.literal("signals"),
   multiple_testing: z.object({ signals_tested: int, alpha: z.number().gt(0).lt(1), bonferroni_threshold: z.number().gt(0).lt(1) }),
   signals: z.array(Signal),
+  /** Candidates dropped BEFORE any test (no variance, no data, leakage, too rare): methodology, not counted in signals_tested. */
+  excluded_before_testing: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), reason: z.string().min(1), datum: z.string() })).optional(),
 }).refine((f) => f.multiple_testing.signals_tested === f.signals.length,
   { message: "signals_tested must equal the number of published signals (discarded included)" })
   .refine((f) => f.signals.length === 0 ||
