@@ -29,10 +29,11 @@ export interface DeathResult {
 }
 
 /**
+ * Real sustained hours (the virtual creation hour NOT included), in 0..lastObservedHour.
  * @param volumes hourly USD volume indexed from the creation hour; indices beyond its length count as 0.
  * @param lastObservedHour last fully observed hour index (inclusive), already net of the stability margin.
  */
-export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): DeathResult {
+export function sustainedHours(volumes: ArrayLike<number>, lastObservedHour: number): number[] {
   if (!Number.isInteger(lastObservedHour) || lastObservedHour < 0)
     throw new RangeError(`lastObservedHour must be an integer ≥ 0, got ${lastObservedHour}`);
   const n = lastObservedHour + 1;
@@ -42,16 +43,29 @@ export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): D
     if (!Number.isFinite(x) || x < 0) throw new RangeError(`volume at hour ${h} must be finite and ≥ 0, got ${x}`);
     v[h] = x;
   }
-
-  // Sustained hours. The 24 h sum (h−23..h) is summed directly, not kept as a running total,
+  // The 24 h sum (h−23..h) is summed directly, not kept as a running total,
   // so floating-point drift cannot move a value across the $10 boundary.
-  const sustained: number[] = [-1]; // virtual sustained hour: the creation
+  const out: number[] = [];
   for (let h = 0; h < n; h++) {
     if (v[h]! < ACTIVE_HOUR_USD) continue;
     let sum = 0;
     for (let k = Math.max(0, h - SUSTAIN_WINDOW_H + 1); k <= h; k++) sum += v[k]!;
-    if (sum >= SUSTAIN_USD) sustained.push(h);
+    if (sum >= SUSTAIN_USD) out.push(h);
   }
+  return out;
+}
+
+/** "Active now": some sustained hour (deathOf's definition) in the last QUIET_H observed hours. Never changes T. */
+export function activeNow(sustained: readonly number[], lastObservedHour: number): boolean {
+  return sustained.some((h) => h > lastObservedHour - QUIET_H && h <= lastObservedHour);
+}
+
+/**
+ * @param volumes hourly USD volume indexed from the creation hour; indices beyond its length count as 0.
+ * @param lastObservedHour last fully observed hour index (inclusive), already net of the stability margin.
+ */
+export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): DeathResult {
+  const sustained: number[] = [-1, ...sustainedHours(volumes, lastObservedHour)]; // −1: virtual sustained hour, the creation
 
   // h*: first sustained hour whose next sustained hour (if any) is more than 48 h later.
   for (let i = 0; i < sustained.length; i++) {
