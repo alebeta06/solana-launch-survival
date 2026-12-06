@@ -1,0 +1,247 @@
+// signals.json and chain.json builders (scripts/pipeline/lib/signals-out.ts), docs/signals-plan.md. No network.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { clusterBootstrapDiffS, rng } from "../src/survival/bootstrap.js";
+import { ALPHA } from "../scripts/pipeline/lib/findings-out.js";
+import { buildChain, buildSignals, graduated1hOf, M_TESTS, signalInputs, signalValues, token2022Of, transferFeeOf,
+  type CensusRow, type SignalInputs } from "../scripts/pipeline/lib/signals-out.js";
+import { loadCensus } from "../scripts/pipeline/derive-signals.js";
+import type { TokenRow } from "../scripts/pipeline/lib/tokens.js";
+import { SCHEMAS } from "../web/lib/schemas.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const meta = { schema_version: 1 as const, generated_at: "2026-12-06T12:00:00.000Z", generator: "test", query: "test", params: {} };
+let k = 0;
+function tok(p: Partial<TokenRow> & Pick<TokenRow, "launchpad">): TokenRow {
+  return { mint: `m${k++}`, cohort: "2026-12-02", cluster: null, weight: 1, pool_created_at: "2026-12-01T00:00:00Z", curve: "c", destination: null,
+    completed_at: null, extra_pools: [], complete: true, missing_ohlcv: [], lastObservedHour: 400, status: "dead", T: 0, h_star: -1, revivals: 0,
+    last_sustained_hour: null, active_now: false, reserve: { curve_usd: null, destination_usd: null, t_pm_curve: null, t_pm_destination: null },
+    t_ohlcv_first: null, t_ohlcv_last: null, pm_ohlcv_gap_h: 0, pm_gap_flag: false,
+    excluded_usd: { curve_after_completion: 0, destination_before_completion: 0, before_h0: 0, after_last_observed: 0 },
+    sensitivity: { status: "dead", T: 0, h_star: -1, revivals: 0, last_sustained_hour: null, active_now: false }, ...p } as TokenRow;
+}
+const cen = (program: string | null, ext: CensusRow["extensions"] = []): CensusRow => ({ mint: "x", exists: true, parsed_type: "mint", program, extensions: ext });
+const byId = (f: ReturnType<typeof buildSignals>, id: string) => f.signals.find((s) => s.id === id)!;
+const thr = ALPHA / M_TESTS;
+
+test("m = 14 pairs fixed in advance; Bonferroni threshold 0.05 / 14", () => {
+  assert.equal(M_TESTS, 14);
+  assert.throws(() => buildSignals([], new Map(), [], meta), /no token in KM/);
+  const f = SCHEMAS.signals.parse(buildSignals([tok({ launchpad: "bags-fm" })], new Map(), [], meta));
+  assert.equal(f.signals.length, 14);
+  assert.equal(f.multiple_testing.signals_tested, 14);
+  assert.ok(Math.abs(f.multiple_testing.bonferroni_threshold - 0.05 / 14) < 1e-15);
+});
+
+test("census → signal: missing or non-mint is null ('no data'), never 0", () => {
+  assert.equal(token2022Of(null), null);
+  assert.equal(token2022Of({ ...cen("spl-token-2022"), exists: false }), null);
+  assert.equal(token2022Of({ ...cen("spl-token-2022"), parsed_type: "account" }), null);
+  assert.equal(token2022Of(cen("spl-token-2022")), 1);
+  assert.equal(token2022Of(cen("spl-token")), 0);
+  assert.equal(token2022Of(cen("some-other-program")), null);
+  assert.equal(transferFeeOf(null), null);
+  assert.equal(transferFeeOf(cen("spl-token-2022")), 0);
+  assert.equal(transferFeeOf(cen("spl-token-2022", [{ extension: "transferFeeConfig", olderBps: 0, newerBps: 0 }])), 0);
+  assert.equal(transferFeeOf(cen("spl-token-2022", [{ extension: "transferFeeConfig", olderBps: 100, newerBps: 0 }])), 1);
+  assert.equal(transferFeeOf(cen("spl-token-2022", [{ extension: "transferFeeConfig", olderBps: 0, newerBps: 25 }])), 1);
+});
+
+test("graduated_1h: completed_at strictly before the end of hour 0", () => {
+  const h0 = 1_800_000_000;
+  assert.equal(graduated1hOf(new Date((h0 + 3599) * 1000).toISOString(), h0), 1);
+  assert.equal(graduated1hOf(new Date((h0 + 3600) * 1000).toISOString(), h0), 0);
+  assert.equal(graduated1hOf(null, h0), 0);
+  assert.equal(graduated1hOf(new Date(h0 * 1000).toISOString(), null), null);
+});
+
+test("a mint without census is 'no data' in its pair: out of n, counted, and not a 0", () => {
+  const ts = Array.from({ length: 10 }, () => tok({ launchpad: "meteora-dbc", T: 0 }));
+  const inputs = new Map<string, SignalInputs>(ts.map((t, i) => [t.mint, { census: i < 6 ? cen("spl-token-2022") : null, h0: 0, vol0: 1 }]));
+  const e = byId(buildSignals(ts, inputs, [], meta), "token2022@meteora-dbc");
+  assert.equal(e.n, 6);
+  assert.equal(e.n_positive, 6);
+  assert.match(e.discard_reason!, /4 without data/);
+});
+
+test("leakage: signalInputs passes only hour 0; changing hours ≥ 1 changes no input and no P2 value", () => {
+  const ts = Array.from({ length: 6 }, (_, i) => tok({ launchpad: "stonkfun", T: 50 + i, completed_at: null }));
+  const series = new Map(ts.map((t, i) => [t.mint, { h0: 1_800_000_000, volumes: [i * 10, 5, 5, 5] }]));
+  const a = signalInputs(ts, series, new Map());
+  const later = new Map([...series].map(([m, s]) => [m, { ...s, volumes: [s.volumes[0]!, 9e9, 9e9, 0, 7e7] }]));
+  const b = signalInputs(ts, later, new Map());
+  assert.deepEqual(b, a);
+  for (const id of ["vol_h0_high", "graduated_1h"]) assert.deepEqual(signalValues(id, ts, b), signalValues(id, ts, a));
+});
+
+test("Q1: the median is taken on the tokens alive at +1 h, and the outcome after +1 h does not move it", () => {
+  const alive = Array.from({ length: 4 }, (_, i) => tok({ launchpad: "bags-fm", T: 10 + i }));
+  const deadEarly = Array.from({ length: 5 }, () => tok({ launchpad: "bags-fm", T: 0 }));
+  const inputs = new Map<string, SignalInputs>([...alive.map((t, i) => [t.mint, { census: null, h0: 0, vol0: [1, 2, 3, 4][i]! }] as const),
+    ...deadEarly.map((t) => [t.mint, { census: null, h0: 0, vol0: 1e6 }] as const)]);
+  const f = buildSignals([...alive, ...deadEarly], inputs, [], meta);
+  const e = byId(f, "vol_h0_high@bags-fm");
+  assert.equal(e.n, 4); // landmark set only
+  assert.equal(e.n_positive, 2); // > median 2.5 among the alive at +1 h (the 1e6 of the early dead do not count)
+  const longer = alive.map((t) => ({ ...t, T: t.T! + 300, status: "censored" as const }));
+  assert.deepEqual(signalValues("vol_h0_high", longer, inputs), signalValues("vol_h0_high", alive, inputs));
+});
+
+test("Q1: strictly above the median (ties at the median are 0)", () => {
+  const ts = [1, 2, 2, 3].map((_, i) => tok({ launchpad: "bags-fm", T: 10 + i }));
+  const inputs = new Map<string, SignalInputs>(ts.map((t, i) => [t.mint, { census: null, h0: 0, vol0: [1, 2, 2, 3][i]! }]));
+  assert.deepEqual([...signalValues("vol_h0_high", ts, inputs).values()], [0, 0, 0, 1]);
+});
+
+test("one group ≥ 30 and the other < 30 is not testable", () => {
+  const big = pairWith("meteora-dbc", true, 40);
+  const ts = [...big.ts.slice(0, 40), ...big.ts.slice(40, 45)];
+  const e = byId(buildSignals(ts, big.inputs, [], meta), "token2022@meteora-dbc");
+  assert.equal(e.status, "discarded");
+  assert.equal(e.passes_bonferroni, null);
+  assert.match(e.discard_reason!, /not testable: 40 with the signal and 5 without/);
+});
+
+test("P2 horizon: 7 d since creation = 167 h after the landmark (dead at T = 168 did not reach 7 d; T = 169 did)", () => {
+  const ts = [tok({ launchpad: "meteora-dbc", T: 168 }), tok({ launchpad: "meteora-dbc", T: 169 })];
+  const inputs = new Map<string, SignalInputs>(ts.map((t) => [t.mint, { census: null, h0: 0, vol0: 1 }]));
+  const e = byId(buildSignals(ts, inputs, [], meta), "graduated_1h@meteora-dbc");
+  assert.equal(e.horizon_h, 168);
+  assert.equal(e.n, 2);
+  // neither graduated: precision undefined, recall 0 of 1 survivor
+  assert.equal(e.precision, null);
+  assert.equal(e.recall, 0);
+  assert.equal(e.secondary_horizon!.horizon_h, 336);
+});
+
+function pairWith(lp: string, effect: boolean, n = 40, cluster = false) {
+  const ts: TokenRow[] = [];
+  const inputs = new Map<string, SignalInputs>();
+  for (let i = 0; i < 2 * n; i++) {
+    const s = i < n;
+    const T = effect ? (s ? 20 + (i % 7) : 0) : i % 2 ? 0 : 20 + (i % 7);
+    const t = tok({ launchpad: lp, T, cluster: cluster ? `p${i % 20}` : null, weight: cluster ? 26.9 : 1 });
+    ts.push(t);
+    inputs.set(t.mint, { census: cen(s ? "spl-token-2022" : "spl-token"), h0: 0, vol0: 1 });
+  }
+  return { ts, inputs };
+}
+
+test("a testable pair with a strong effect is kept (log-rank p < 0.05/14); with no effect it is discarded with its p", () => {
+  const strong = pairWith("meteora-dbc", true);
+  const e = byId(SCHEMAS.signals.parse(buildSignals(strong.ts, strong.inputs, [], meta)), "token2022@meteora-dbc");
+  assert.equal(e.status, "kept");
+  assert.equal(e.passes_bonferroni, true);
+  assert.ok(e.logrank.p! < thr);
+  assert.equal(e.precision, 1);
+  assert.equal(e.logrank_assumes_independence, undefined);
+  const none = pairWith("meteora-dbc", false);
+  const d = byId(buildSignals(none.ts, none.inputs, [], meta), "token2022@meteora-dbc");
+  assert.equal(d.status, "discarded");
+  assert.equal(d.passes_bonferroni, false);
+  assert.match(d.discard_reason!, /log-rank p = .* ≥ Bonferroni threshold/);
+});
+
+test("a pair under 30 per group is 'not testable': discarded, passes_bonferroni null, even with a tiny p", () => {
+  const small = pairWith("meteora-dbc", true, 20);
+  const e = byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc");
+  assert.ok(e.logrank.p! < thr);
+  assert.equal(e.passes_bonferroni, null);
+  assert.equal(e.status, "discarded");
+  assert.match(e.discard_reason!, /not testable: 20 with the signal and 20 without/);
+});
+
+test("pump-fun: log-rank flagged; kept only if the page-bootstrap CI at 1 − 0.05/14 excludes 0; sampling weights do not shrink p", () => {
+  const strong = pairWith("pump-fun", true, 40, true);
+  const e = byId(SCHEMAS.signals.parse(buildSignals(strong.ts, strong.inputs, [], meta)), "token2022@pump-fun");
+  assert.equal(e.logrank_assumes_independence, true);
+  const b = e.cluster_bootstrap!;
+  assert.equal(b.B, 4000);
+  assert.ok(Math.abs(b.level - (1 - thr)) < 1e-15);
+  assert.equal(b.excludes_zero, true);
+  assert.equal(e.status, "kept");
+  const none = pairWith("pump-fun", false, 40, true);
+  const d = byId(buildSignals(none.ts, none.inputs, [], meta), "token2022@pump-fun");
+  assert.equal(d.cluster_bootstrap!.excludes_zero, false);
+  assert.equal(d.status, "discarded");
+  assert.match(d.discard_reason!, /page-bootstrap CI .* includes 0/);
+  // the CI is at the Bonferroni-adjusted level, recomputed here from the same rows
+  const g = none.ts.map((t) => ({ T: t.T!, event: 1 as const, cluster: t.cluster!, group: (none.inputs.get(t.mint)!.census!.program === "spl-token-2022" ? 1 : 0) as 0 | 1 }));
+  const ref = clusterBootstrapDiffS(g, 1, { B: 4000, seed: d.cluster_bootstrap!.seed, alpha: thr });
+  assert.deepEqual([d.cluster_bootstrap!.ci_low, d.cluster_bootstrap!.ci_high], [ref.lower, ref.upper]);
+  // the same rows with weight 1 give the same p (weights are not frequency counts)
+  const w1 = buildSignals(none.ts.map((t) => ({ ...t, weight: 1 })), none.inputs, [], meta);
+  assert.equal(byId(w1, "token2022@pump-fun").logrank.p, d.logrank.p);
+});
+
+test("clusterBootstrapDiffS: seeded, and a resample with an empty group is counted as invalid", () => {
+  const obs = [{ T: 5, event: 1 as const, cluster: "a", group: 1 as const }, { T: 0, event: 1 as const, cluster: "b", group: 0 as const }];
+  const r1 = clusterBootstrapDiffS(obs, 1, { B: 400, seed: 7 }), r2 = clusterBootstrapDiffS(obs, 1, { B: 400, seed: 7 });
+  assert.deepEqual(r1, r2);
+  assert.ok(r1.invalid > 0 && r1.invalid < 400);
+  assert.equal(r1.valid + r1.invalid, 400);
+  assert.equal(r1.lower, 1);
+});
+
+test("chain: counts per launchpad; contrast (b) from the f sample", () => {
+  const rows: CensusRow[] = [
+    { mint: "a", dex: "x", slot: 10, exists: true, parsed_type: "mint", program: "spl-token-2022", mintAuthority: null, freezeAuthority: "F",
+      extensions: [{ extension: "transferFeeConfig", olderBps: 0, newerBps: 50 }, { extension: "transferHook" }] },
+    { mint: "b", dex: "x", slot: 12, exists: true, parsed_type: "mint", program: "spl-token", mintAuthority: null, freezeAuthority: null, extensions: [] },
+    { mint: "c", dex: "y", slot: 11, exists: false },
+  ];
+  const c = SCHEMAS.chain.parse(buildChain(rows, [
+    { chain_found: true, chain_mint_authority: null, chain_freeze_authority: null, cg_mint_authority: null, cg_freeze_authority: null },
+    { chain_found: true, chain_mint_authority: "M", chain_freeze_authority: null, cg_mint_authority: "no", cg_freeze_authority: "no" },
+  ], meta));
+  assert.deepEqual(c.slot_range, { from: 10, to: 12 });
+  assert.deepEqual(c.per_launchpad.map((l) => [l.launchpad, l.n_mints, l.token2022, l.mint_or_freeze_active, l.transfer_fee_gt0, l.transfer_hook]),
+    [["x", 2, 1, 1, 1, 1], ["y", 1, 0, 0, 0, 0]]);
+  assert.deepEqual(c.contrast_b, { n: 2, revoked_onchain: 1, coingecko_null: 1 });
+});
+
+const SUMMARY = path.join(ROOT, "data/raw/rpc/census-2026-12-04.summary.json");
+test("chain on the real census matches census-analyze.ts summary, launchpad by launchpad", { skip: !fs.existsSync(SUMMARY) }, () => {
+  const S = JSON.parse(fs.readFileSync(SUMMARY, "utf8"));
+  const c = buildChain(loadCensus(ROOT).rows, S.contrast_f.rows, meta);
+  for (const l of c.per_launchpad) {
+    const v = S.per_launchpad[l.launchpad], d = v.dangerous;
+    assert.deepEqual([l.n_mints, l.token2022, l.mint_or_freeze_active, l.transfer_fee_gt0, l.transfer_hook, l.permanent_delegate, l.mint_close_authority, l.default_account_state],
+      [v.n, v.program["spl-token-2022"] ?? 0, v.mint_authority_active, v.transferFee?.bps_gt_0 ?? 0, d.transferHook, d.permanentDelegate, d.mintCloseAuthority, d.defaultAccountState], l.launchpad);
+  }
+  assert.equal(c.contrast_b.n, S.contrast_f.n);
+  assert.equal(c.contrast_b.coingecko_null, S.contrast_f.cg_null_both.n);
+});
+
+test("pump-fun: a log-rank that passes is NOT enough when the effect lives in a few pages (page bootstrap includes 0)", () => {
+  // 4 pages of 20: p0 (signal, all survive), p1 (signal, all die), p2 and p3 (no signal, all die)
+  const ts: TokenRow[] = [];
+  const inputs = new Map<string, SignalInputs>();
+  for (let pg = 0; pg < 4; pg++) for (let i = 0; i < 20; i++) {
+    const t = tok({ launchpad: "pump-fun", cluster: `p${pg}`, T: pg === 0 ? 30 : 0 });
+    ts.push(t);
+    inputs.set(t.mint, { census: cen(pg < 2 ? "spl-token-2022" : "spl-token"), h0: 0, vol0: 1 });
+  }
+  const e = byId(SCHEMAS.signals.parse(buildSignals(ts, inputs, [], meta)), "token2022@pump-fun");
+  assert.equal(e.passes_bonferroni, true);
+  assert.equal(e.cluster_bootstrap!.excludes_zero, false);
+  assert.equal(e.status, "discarded");
+});
+
+test("pump-fun: the page-bootstrap CI is taken at 1 − 0.05/14, not at 95 %", () => {
+  const r = rng(3), ts: TokenRow[] = [], inputs = new Map<string, SignalInputs>();
+  for (let i = 0; i < 120; i++) {
+    const sig = r() < 0.5;
+    const t = tok({ launchpad: "pump-fun", cluster: `p${i % 30}`, T: r() < (sig ? 0.6 : 0.4) ? 50 : 0 });
+    ts.push(t);
+    inputs.set(t.mint, { census: cen(sig ? "spl-token-2022" : "spl-token"), h0: 0, vol0: 1 });
+  }
+  const b = byId(buildSignals(ts, inputs, [], meta), "token2022@pump-fun").cluster_bootstrap!;
+  const g = ts.map((t) => ({ T: t.T!, event: 1 as const, cluster: t.cluster!, group: (inputs.get(t.mint)!.census!.program === "spl-token-2022" ? 1 : 0) as 0 | 1 }));
+  const at = (alpha: number) => clusterBootstrapDiffS(g, 1, { B: 4000, seed: b.seed, alpha });
+  assert.notDeepEqual([at(thr).lower, at(thr).upper], [at(ALPHA).lower, at(ALPHA).upper]); // the case discriminates
+  assert.deepEqual([b.ci_low, b.ci_high], [at(thr).lower, at(thr).upper]);
+});
