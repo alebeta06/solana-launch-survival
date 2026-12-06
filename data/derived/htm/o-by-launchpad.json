@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T18:49:42.770Z",
+  "generated_at": "2026-12-06T18:54:47.712Z",
   "generator": "scripts/pipeline/o-measure.ts",
   "calls": 0,
   "inputs": {
@@ -395,6 +395,122 @@
       "with_extra": 23,
       "with_extra_not_graduated": 0
     }
+  },
+  "tokens_multi_top_pool": {
+    "n": 402,
+    "note": "same answers as data/derived/htm/htm-report.json (tokens/multi and tokens/{mint}/pools asked seconds to minutes apart: reserves can move in between)",
+    "single_top_pool": 402,
+    "by_role": {
+      "destination": 103,
+      "curve": 289,
+      "other, token as base": 10
+    },
+    "top_is_max_reserve_in_tp": {
+      "yes": 358,
+      "no": 44
+    },
+    "neither_curve_nor_destination": [
+      {
+        "mint": "VfcZKHTLuJ9kuyDUbGVyC86hQqWbEWPJc8q1yvbmUfZ",
+        "launchpad": "meteora-dbc",
+        "set": "e2e",
+        "top_pool": "22ogRNNLATexP2Wmt6SQpFzit8xFWTBMLEQD8rMhnpYL",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "95WZxY8gueZHFVYsaUzzZnPMez34yW5xVSpz9CKb9hJW",
+        "launchpad": "meteora-dbc",
+        "set": "e2e",
+        "top_pool": "AVAzcJZXE2tChh2dmuh5im4RKqCqpF8k3KkZz43JQVVV",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "H5AJL4JhJXL4VPY3wNFWJG5FP1kvqy5dQ3ygaxwsAaYT",
+        "launchpad": "meteora-dbc",
+        "set": "e2e",
+        "top_pool": "AZsPNH6cvRnfCK83fTU3DXTg1yA437TzWPcwpqfRSn9k",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": false
+      },
+      {
+        "mint": "Gy3dgsmhcM3sRYngqggczQ6WsjeUFJ11oHzDsKP8E6yh",
+        "launchpad": "meteora-dbc",
+        "set": "e2e",
+        "top_pool": "DWaSWsBQFypiFw8RswYRj9n5ST3A1npAHKZJsWFZxN8z",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "BjcuNML6Ymu4Umn8niDrx1zfVJd2yqFnUUpEtiAn1SSi",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "AtHf2cxN66vuL5NaGkHYG8h1GFktXW9aAAVy5AcjM6QM",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "Fi2mEFbQdcYoSLQgv6XB9AitdZvNe71HPwmoQG1o7RoL",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "94gZMrC5dZFUoJakquNNfkrkvatBAJyw7dZPmLjGrpJx",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "JiAxUkiE15oqMYeckiTqrVH3DqpF5Zot5nHcYyFcpso",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "5Aj1Zs7joFyGKEEhyPutQ6sGEskoHAawbpzrqmF3bzt4",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": false
+      },
+      {
+        "mint": "AHWEvniovSTynSDbPv4vhkiSK5Tpfb4sj2nXwezhbtfm",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "ALyAPyU4KdYZCEAidvEgjvhxJr9mJJrzUMvtpAcDbcj1",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      },
+      {
+        "mint": "6jyuJ2J1pJeq5Ehz6FS8ky3md34ZhkWUoKrMwTxTHgp9",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "6rhJhMVcGcdUv1Ta1M1p7KQmaov8d8q6KjLuRnPDSFFW",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": false
+      },
+      {
+        "mint": "jn5mspprB1goHmumyVEqj7tPW26qa8whyj42ikUJhXv",
+        "launchpad": "meteora-dbc",
+        "set": "sample",
+        "top_pool": "8Xexd1j9v32VAMkmVdXTb33SLrCDfZwHhpg4evdfwHDf",
+        "top_pools_n": 1,
+        "role": "other, token as base",
+        "dex": "pumpswap",
+        "top_is_max_reserve_in_tp": true
+      }
+    ]
   },
   "weighted": {
     "lote1": {

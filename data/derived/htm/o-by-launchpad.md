@@ -1,6 +1,6 @@
 # `o` por launchpad (pools extra por token, `tokens/{mint}/pools`)
 
-Generado por `scripts/pipeline/o-measure.ts` el 2026-12-06T18:49:42.770Z, sin llamadas. Datos: `data/derived/htm/o-by-launchpad.json`.
+Generado por `scripts/pipeline/o-measure.ts` el 2026-12-06T18:54:47.712Z, sin llamadas. Datos: `data/derived/htm/o-by-launchpad.json`.
 
 | launchpad | n | con pool extra (k) | % [IC 95 % CP] | pools extra | `o` | `o` alto [inf] | con volumen | graduados | k sin graduar | páginas 2+ de tp |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -23,5 +23,7 @@ Muestra forzada de H-TM (no es una tasa): tokens con pools extra y sin graduar, 
 | bags-fm | 24 | 0 | 0 |
 
 No graduados de punta a punta con algún pool extra: 0 de 222 (IC 95 % CP 0.0 % – 1.7 %).
+
+tokens/multi: 1 solo top_pool en 402 de 402; papel de ese pool: destination 103 · curve 289 · other, token as base 10; coincide con el de mayor reserve_in_usd de tokens/{mint}/pools en 358 de 402.
 
 `o` ponderado: lote 1 0.1586 (alto 0.2810) sobre 28470 tokens · lote 2 0.1487 (alto 0.2966) sobre 48203 [inf].

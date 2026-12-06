@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { REPO_ROOT } from "../lib/budget.js";
 import { Checkpoint, writeJsonAtomic } from "./lib/checkpoint.js";
-import { extraPools, LAUNCHPADS, type PoolRec } from "./lib/cg-parse.js";
+import { extraPools, LAUNCHPADS, type PoolRec, type TokenMultiRec } from "./lib/cg-parse.js";
 import { clopperPearson } from "./lib/htm.js";
 import type { PopulationRow } from "./lib/population.js";
 import { loteView } from "./lib/run-lote.js";
@@ -82,6 +82,31 @@ const sampleByLp: Record<string, SampleLp> = Object.fromEntries([...LAUNCHPADS, 
     tokens_with_extra_not_graduated: w.filter((t) => !t.graduated).map((t) => ({ mint: t.mint, group: t.group, extras: t.extras, graduation_source: t.graduation_source })) }];
 }).filter(([, v]) => (v as { n: number }).n > 0));
 
+// ---- tokens/multi?include=top_pools: which pool is its (single) top pool? (H-TM tokens: e2e + sample) --------------
+const tmOfSample = new Map<string, TokenMultiRec>();
+for (const l of htmCp.withPrefix("tm:")) if (l.status === "ok") for (const [m, v] of Object.entries(l.tokens as Record<string, TokenMultiRec>)) tmOfSample.set(m, v);
+const htmTokens = [
+  ...view.map((t) => ({ mint: t.mint, launchpad: t.launchpad, set: "e2e", curve: t.curve, destination: t.destination, tm: t.tm ?? null, tp: t.tp! })),
+  ...sampleDoc.tokens.filter((s) => !inE2e.has(s.mint) && htmCp.get(`tp:${s.mint}`)?.status === "ok")
+    .map((s) => ({ mint: s.mint, launchpad: s.launchpad ?? "?", set: "sample", curve: s.curve, destination: s.destination, tm: tmOfSample.get(s.mint) ?? null, tp: htmCp.get(`tp:${s.mint}`)!.pools as PoolRec[] })),
+].filter((t) => t.tm !== null);
+const topRole = htmTokens.map((t) => {
+  const id = t.tm!.top_pool_ids[0] ?? null;
+  const rec = t.tp.find((p) => p.address === id);
+  const base = t.tm!.pools.find((p) => p.address === id)?.base ?? rec?.base ?? null;
+  const role = id === null ? "none" : id === t.curve ? "curve" : id === t.destination ? "destination" : base === t.mint ? "other, token as base" : base === null ? "other, base unknown" : "other, token as quote";
+  const withR = t.tp.filter((p) => p.reserve_usd !== null);
+  const maxR = withR.length ? withR.reduce((a, b) => (b.reserve_usd! > a.reserve_usd! ? b : a)).address : null;
+  return { mint: t.mint, launchpad: t.launchpad, set: t.set, top_pool: id, top_pools_n: t.tm!.top_pool_ids.length, role, dex: rec?.dex ?? null, top_is_max_reserve_in_tp: maxR === null ? null : maxR === id };
+});
+const tmTop = {
+  n: topRole.length, note: "same answers as data/derived/htm/htm-report.json (tokens/multi and tokens/{mint}/pools asked seconds to minutes apart: reserves can move in between)",
+  single_top_pool: topRole.filter((t) => t.top_pools_n === 1).length,
+  by_role: Object.fromEntries([...new Set(topRole.map((t) => t.role))].map((r) => [r, topRole.filter((t) => t.role === r).length])),
+  top_is_max_reserve_in_tp: { yes: topRole.filter((t) => t.top_is_max_reserve_in_tp === true).length, no: topRole.filter((t) => t.top_is_max_reserve_in_tp === false).length },
+  neither_curve_nor_destination: topRole.filter((t) => t.role.startsWith("other")),
+};
+
 // ---- o weighted by each lote's population ------------------------------------------------------------------------
 const pop = (JSON.parse(fs.readFileSync(POP_ALL, "utf8")) as { written_per_cohort_launchpad: Record<string, Record<string, number>> }).written_per_cohort_launchpad;
 const c1 = pop["2026-12-02"]!, c2 = pop["2026-12-04"]!;
@@ -111,6 +136,7 @@ const report = {
   sample_forced: { n: sample.length, note: "forced towards extra pools (htm-sample.ts groups A–D): not a rate", by_launchpad: sampleByLp,
     graduation_source: Object.fromEntries([...new Set(sample.map((t) => t.graduation_source))].map((k) => [k, sample.filter((t) => t.graduation_source === k).length])),
     total: { with_extra: sample.filter((t) => t.extras.length).length, with_extra_not_graduated: sample.filter((t) => t.extras.length && !t.graduated).length } },
+  tokens_multi_top_pool: tmTop,
   weighted: {
     lote1: { cohorts: ["2026-12-02"], source: "[medido] population 12-02", ...weighted((lp) => c1[lp]!) },
     lote2: { cohorts: ["2026-12-04", "cap3", "cap4"], source: "[medido] 12-04 + [inferido] cap3 21.564 and cap4 16.172 split by the 12-04 launchpad mix", ...weighted((lp) => c2[lp]! + inferred(lp)),
@@ -131,6 +157,7 @@ const md = [
   "| launchpad | n | con pool extra | sin graduar |", "|---|---|---|---|",
   ...Object.entries(sampleByLp).map(([lp, x]) => `| ${lp} | ${x.n} | ${x.with_extra} | ${x.with_extra_not_graduated} |`),
   "", `No graduados de punta a punta con algún pool extra: ${report.e2e.total.not_graduated.k_with_extra} de ${report.e2e.total.not_graduated.n} (IC 95 % CP ${pc(report.e2e.total.not_graduated.share_ci95[0]!)} – ${pc(report.e2e.total.not_graduated.share_ci95[1]!)}).`,
+  "", `tokens/multi: 1 solo top_pool en ${tmTop.single_top_pool} de ${tmTop.n}; papel de ese pool: ${Object.entries(tmTop.by_role).map(([k, v]) => `${k} ${v}`).join(" · ")}; coincide con el de mayor reserve_in_usd de tokens/{mint}/pools en ${tmTop.top_is_max_reserve_in_tp.yes} de ${tmTop.n}.`,
   "", `\`o\` ponderado: lote 1 ${report.weighted.lote1.o.toFixed(4)} (alto ${report.weighted.lote1.o_high.toFixed(4)}) sobre ${report.weighted.lote1.tokens} tokens · lote 2 ${report.weighted.lote2.o.toFixed(4)} (alto ${report.weighted.lote2.o_high.toFixed(4)}) sobre ${report.weighted.lote2.tokens} [inf].`,
 ];
 fs.writeFileSync(`${OUT}.md`, md.join("\n") + "\n");
