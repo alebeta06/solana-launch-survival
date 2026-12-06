@@ -1,0 +1,158 @@
+// Stages 5–6: tokens.jsonl, km.json and naive.json (scripts/pipeline/derive.ts), with no network.
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CgClient } from "../scripts/lib/cg.js";
+import { main, outDir } from "../scripts/pipeline/derive.js";
+import { ALPHA, buildKm, buildNaive, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
+import { runLote } from "../scripts/pipeline/lib/run-lote.js";
+import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
+import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
+import { kaplanMeier, survivalAt } from "../src/survival/km.js";
+import { SCHEMAS } from "../web/lib/schemas.js";
+import { world } from "./fake-cg.js";
+import { VClock } from "./helpers.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+let dir: string;
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "derive-test-")); });
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const meta = { schema_version: 1 as const, generated_at: "2026-12-06T12:00:00.000Z", generator: "test", query: "test", params: {} };
+function tok(p: Partial<TokenRow> & Pick<TokenRow, "launchpad" | "status">): TokenRow {
+  return { mint: `m${Math.random()}`, cohort: "2026-12-02", cluster: null, weight: 1, pool_created_at: "2026-12-01T00:00:00Z", curve: "c", destination: null,
+    completed_at: null, extra_pools: [], complete: true, missing_ohlcv: [], lastObservedHour: 200, T: 0, h_star: -1, revivals: 0, last_sustained_hour: null,
+    active_now: false, reserve: { curve_usd: 50, destination_usd: null, t_pm_curve: null, t_pm_destination: null }, t_ohlcv_first: null, t_ohlcv_last: null,
+    pm_ohlcv_gap_h: 0, pm_gap_flag: false, excluded_usd: { curve_after_completion: 0, destination_before_completion: 0, before_h0: 0, after_last_observed: 0 }, ...p };
+}
+
+async function fakeLote(root: string, n: number) {
+  const w = world(n);
+  const clock = new VClock(Date.parse("2026-12-06T10:00:00Z"));
+  const runDir = path.join(root, "data/raw/pipeline/run/test");
+  const c = new CgClient({ apiKey: "FAKE-derive-key-0", scope: { name: "t", ledgerPath: path.join(root, "ledger.jsonl"), totalCap: 1e6, subBudgets: { graduation: 1e6, tokenpools: 1e6, ohlcv: 1e6, tokeninfo: 1e6 } },
+    dataDir: path.join(root, "raw"), fetchImpl: w.fetchImpl, now: clock.now, sleep: clock.sleep, log: () => {} });
+  try { assert.equal((await clock.drive(runLote(c, { dir: runDir, rows: w.rows, stage2: "tp", tokeninfo: new Set(), now: clock.now, log: () => {} }))).exitCode, 0); }
+  finally { c.close(); }
+  fs.writeFileSync(path.join(runDir, "run-rows.jsonl"), w.rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  return { runDir, rows: w.rows as PopulationRow[] };
+}
+
+test("end to end (simulated lote): writes only data/derived/test, km.json and naive.json pass the web's SCHEMAS, meta says TEST SAMPLE", async () => {
+  await fakeLote(dir, 60);
+  const r = main(["--lote", "test"], dir, () => new Date("2026-12-06T12:00:00Z"));
+  assert.equal(r.tokens, 60);
+  const out = path.join(dir, "data/derived/test");
+  assert.deepEqual(fs.readdirSync(out).sort(), ["km-raw.json", "km.json", "naive.json", "series.jsonl", "tokens.jsonl"]);
+  assert.equal(fs.existsSync(path.join(dir, "data/findings")), false, "never data/findings");
+  const km = SCHEMAS.km.parse(JSON.parse(fs.readFileSync(path.join(out, "km.json"), "utf8")));
+  assert.match(km.meta.query, /TEST SAMPLE, NOT THE STUDY/);
+  assert.equal(km.meta.params.test_sample, true);
+  assert.equal(km.meta.synthetic, undefined);
+  SCHEMAS.naive.parse(JSON.parse(fs.readFileSync(path.join(out, "naive.json"), "utf8")));
+  assert.equal(fs.readdirSync(out).some((f) => f.includes(".tmp-")), false, "no temporary left");
+});
+
+test("outDir: only under data/derived", () => {
+  assert.equal(outDir("/r", "test"), path.resolve("/r/data/derived/test"));
+  assert.throws(() => outDir("/r", "../findings"), /--lote/);
+});
+
+test("tokens: a missing OHLCV leaves the token out (unobserved), never half-counted", async () => {
+  const { runDir, rows } = await fakeLote(dir, 12);
+  const f = path.join(runDir, "ohlcv.jsonl");
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").split("\n").filter((l) => !l.includes('"key":"oh:D3"')).join("\n"));
+  const t = deriveLote(runDir, rows).tokens.find((x) => x.mint === "M3")!;
+  assert.equal(t.complete, false);
+  assert.deepEqual(t.missing_ohlcv, ["D3"]);
+  assert.equal(t.status, "unobserved");
+  assert.equal(t.destination, "D3");
+  assert.equal(t.reserve.destination_usd, 10);
+  assert.equal(t.pm_gap_flag, false);
+});
+
+test("km: Greenwood off pump-fun, horizons with < 30 at risk are no data, events/censored up to the horizon", () => {
+  const rows = [...Array.from({ length: 10 }, () => tok({ launchpad: "meteora-dbc", status: "dead", T: 0 })),
+    ...Array.from({ length: 30 }, () => tok({ launchpad: "meteora-dbc", status: "censored", T: 100, h_star: 100 })),
+    tok({ launchpad: "meteora-dbc", status: "no_info", T: null })];
+  const km = SCHEMAS.km.parse(buildKm(rows, meta));
+  const lp = km.variants[0]!.launchpads[0]!;
+  assert.deepEqual([lp.n_tokens, lp.n_in_km, lp.n_no_info, lp.n_dead_T0], [41, 40, 1, 10]);
+  const h1 = lp.horizons.find((h) => h.horizon_h === 1)!;
+  assert.equal(h1.no_data, false);
+  assert.equal(h1.S, 0.75);
+  const obs = rows.filter((r) => r.status !== "no_info").map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
+  const g = survivalAt(kaplanMeier(obs), obs, 1) as { lower: number; upper: number };
+  assert.deepEqual([h1.ci_low, h1.ci_high], [g.lower, g.upper]);
+  const h168 = lp.horizons.find((h) => h.horizon_h === 168)!;
+  assert.equal(h168.no_data, true);
+  assert.deepEqual([h168.events, h168.censored, h168.n_at_risk], [10, 30, 0]);
+});
+
+test("km: curve points with < 30 still at risk after them are no data; a censored token at T = 0 is not a death at T = 0", () => {
+  const rows = [...Array.from({ length: 35 }, (_, i) => tok({ launchpad: "letsbonk-fun", status: "dead", T: i < 5 ? 0 : 3 })),
+    tok({ launchpad: "letsbonk-fun", status: "censored", T: 0, h_star: 0 })];
+  const lp = SCHEMAS.km.parse(buildKm(rows, meta)).variants[0]!.launchpads[0]!;
+  assert.equal(lp.n_dead_T0, 5);
+  const p0 = lp.curve.find((p) => p.t_h === 0)!, p3 = lp.curve.find((p) => p.t_h === 3)!;
+  assert.equal(p0.no_data, false, "30 still at risk after t = 0");
+  assert.deepEqual([p0.events, p0.censored, p0.n_at_risk], [5, 1, 36]);
+  assert.deepEqual([p3.no_data, p3.S, p3.ci_low], [true, null, null]);
+});
+
+test("km: pump-fun uses the page bootstrap (not Greenwood) and reports its sampling fraction", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => tok({ launchpad: "pump-fun", cluster: `p${i % 6}`, weight: 1 / 0.0372,
+    status: i % 6 < 2 ? "dead" : "censored", T: i % 6 < 2 ? 0 : 50, h_star: 50 }));
+  const lp = SCHEMAS.km.parse(buildKm(rows, meta)).variants[0]!.launchpads[0]!;
+  assert.equal(lp.sampled, true);
+  assert.ok(Math.abs(lp.sampling_fraction! - 0.0372) < 1e-12);
+  const h1 = lp.horizons.find((h) => h.horizon_h === 1)!;
+  const obs = rows.map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
+  const g = survivalAt(kaplanMeier(obs), obs, 1) as { lower: number; upper: number };
+  assert.ok(h1.ci_high! - h1.ci_low! > 1.5 * (g.upper - g.lower), "whole pages die together: wider than Greenwood");
+});
+
+test("km: where Greenwood is undefined (S = 1) the CI is exact binomial on the rows at risk", () => {
+  const [lo, hi] = exactEdgeCi(1, 40);
+  assert.equal(hi, 1);
+  assert.equal(lo, Math.pow(ALPHA / 2, 1 / 40));
+  const km = SCHEMAS.km.parse(buildKm(Array.from({ length: 40 }, () => tok({ launchpad: "bags-fm", status: "censored", T: 100, h_star: 100 })), meta));
+  const h1 = km.variants[0]!.launchpads[0]!.horizons[0]!;
+  assert.deepEqual([h1.S, h1.ci_low, h1.ci_high], [1, lo, 1]);
+  assert.ok((km.meta.params.ci_exact_edges as number) > 0);
+});
+
+test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, flagged and no_info rows apart", () => {
+  const rows = [
+    tok({ launchpad: "stonkfun", status: "censored", T: 10, active_now: true, reserve: { curve_usd: 100, destination_usd: null, t_pm_curve: null, t_pm_destination: null } }),
+    tok({ launchpad: "stonkfun", status: "dead", T: 1, revivals: 2, active_now: true, reserve: { curve_usd: 99, destination_usd: null, t_pm_curve: null, t_pm_destination: null } }),
+    tok({ launchpad: "stonkfun", status: "dead", T: 0, reserve: { curve_usd: 0, destination_usd: 500, t_pm_curve: null, t_pm_destination: null }, destination: "d" }),
+    tok({ launchpad: "stonkfun", status: "dead", T: 0, pm_gap_flag: true }),
+    tok({ launchpad: "stonkfun", status: "no_info", T: null }),
+  ];
+  const n = SCHEMAS.naive.parse(buildNaive(rows, [], meta, "t"));
+  const [curve, both] = n.confusion_sets;
+  const r0 = curve!.rows.find((r) => r.reserve_threshold_usd === 0)!, r100 = curve!.rows.find((r) => r.reserve_threshold_usd === 100)!;
+  assert.equal(r0.n, 3);
+  assert.deepEqual(r0.rule, { reserve_alive_activity_alive: 1, reserve_alive_activity_dead: 1, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: 1 });
+  assert.deepEqual(r0.active_now, { reserve_alive_activity_alive: 2, reserve_alive_activity_dead: 0, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: 1 });
+  assert.deepEqual(r100.rule, { reserve_alive_activity_alive: 1, reserve_alive_activity_dead: 0, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: 2 });
+  assert.deepEqual(r0.revivals, { k: 1, n: 3 });
+  assert.equal(both!.rows.find((r) => r.reserve_threshold_usd === 0)!.rule.reserve_alive_activity_dead, 2, "curve + destination: the graduated one is alive by reserve");
+  assert.deepEqual(curve!.no_info, [{ launchpad: "stonkfun", n: 1 }]);
+  assert.equal((n.meta.params.excluded as { pm_gap_over_1h: number }).pm_gap_over_1h, 1);
+});
+
+const haveTest = fs.existsSync(path.join(ROOT, "data/raw/pipeline/run/test/run-rows.jsonl"));
+test("real run/test (6-dic): 300 tokens, km.json the web accepts", { skip: !haveTest && "data/raw/pipeline/run/test not present" }, () => {
+  const runDir = path.join(ROOT, "data/raw/pipeline/run/test");
+  const rows = fs.readFileSync(path.join(runDir, "run-rows.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as PopulationRow);
+  const { tokens } = deriveLote(runDir, rows);
+  assert.equal(tokens.length, 300);
+  assert.equal(tokens.filter((t) => !t.complete).length, 0);
+  const km = SCHEMAS.km.parse(buildKm(tokens, meta));
+  assert.deepEqual(km.variants[0]!.launchpads.map((l) => l.n_tokens), [50, 50, 50, 50, 50, 50]);
+});
