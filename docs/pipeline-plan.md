@@ -12,6 +12,9 @@ Decisiones de Alejandro del 2026-12-05 al final (§ Decisiones). Lo pendiente de
   deterministas y se pueden repetir desde los raw.
 - **Cada token se censura en su propia descarga:** `lastObservedHour` = hora de su OHLCV − margen de estabilidad (provisionalmente 0;
   se revisa con la lectura 2, el 8-dic).
+  - **Hora de descarga = la PRIMERA `t_request`** de los OHLCV del token (curva, destino y pools extra): la última hora completa antes de
+    ella es la última observada. Es conservador: la `t_request` es anterior a la respuesta (decisión de Alejandro, 6-dic). El piloto usaba
+    la hora del fichero raw (la de la respuesta); la regresión con el piloto usa la suya para comparar igual con igual.
 - **Presupuesto con el cliente de siempre** (`scripts/lib/cg.ts`, scope `pipeline`): ledger, tope, subpresupuestos y lock.
 
 ## a) Etapas: entrada y salida en disco
@@ -63,6 +66,9 @@ línea por unidad terminada.
   - Funciones de `src/survival/`.
   - **IC de pump-fun: bootstrap por página** (conglomerados de 20 pools consecutivos) en vez de Greenwood. Se anota en la metodología
     de la web.
+  - **IC donde Greenwood no está definido** (S = 1 sin ninguna muerte todavía, o S = 0): **IC binomial exacto** sobre las filas en
+    riesgo en ese punto, n: S = 1 → [(α/2)^(1/n), 1]; S = 0 → [0, 1 − (α/2)^(1/n)] (decisión de Alejandro, 6-dic). Implementado en
+    `exactEdgeCi` (`scripts/pipeline/lib/findings-out.ts`); `km.json` cuenta en `meta.params.ci_exact_edges` cuántos puntos lo usan.
   - `chain.json` sale del censo de Helius ya hecho: 0 llamadas.
   - `naive.json` lleva `confusion_sets` + `megafilter_by_age` (el formato de la web).
   - Cada fichero lleva `meta` y se escribe en un temporal que luego se renombra.
