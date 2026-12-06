@@ -33,9 +33,10 @@ export interface DeathResult {
  * @param volumes hourly USD volume indexed from the creation hour; indices beyond its length count as 0.
  * @param lastObservedHour last fully observed hour index (inclusive), already net of the stability margin.
  */
-export function sustainedHours(volumes: ArrayLike<number>, lastObservedHour: number): number[] {
+export function sustainedHours(volumes: ArrayLike<number>, lastObservedHour: number, sustainUsd = SUSTAIN_USD): number[] {
   if (!Number.isInteger(lastObservedHour) || lastObservedHour < 0)
     throw new RangeError(`lastObservedHour must be an integer ≥ 0, got ${lastObservedHour}`);
+  if (!(Number.isFinite(sustainUsd) && sustainUsd > 0)) throw new RangeError(`sustainUsd must be > 0, got ${sustainUsd}`);
   const n = lastObservedHour + 1;
   const v = new Float64Array(n);
   for (let h = 0; h < n && h < volumes.length; h++) {
@@ -50,7 +51,7 @@ export function sustainedHours(volumes: ArrayLike<number>, lastObservedHour: num
     if (v[h]! < ACTIVE_HOUR_USD) continue;
     let sum = 0;
     for (let k = Math.max(0, h - SUSTAIN_WINDOW_H + 1); k <= h; k++) sum += v[k]!;
-    if (sum >= SUSTAIN_USD) out.push(h);
+    if (sum >= sustainUsd) out.push(h);
   }
   return out;
 }
@@ -63,9 +64,10 @@ export function activeNow(sustained: readonly number[], lastObservedHour: number
 /**
  * @param volumes hourly USD volume indexed from the creation hour; indices beyond its length count as 0.
  * @param lastObservedHour last fully observed hour index (inclusive), already net of the stability margin.
+ * @param sustainUsd 24 h volume a sustained hour needs (X; default $10, the main rule; $100 is the sensitivity variant).
  */
-export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number): DeathResult {
-  const sustained: number[] = [-1, ...sustainedHours(volumes, lastObservedHour)]; // −1: virtual sustained hour, the creation
+export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number, sustainUsd = SUSTAIN_USD): DeathResult {
+  const sustained: number[] = [-1, ...sustainedHours(volumes, lastObservedHour, sustainUsd)]; // −1: virtual sustained hour, the creation
 
   // h*: first sustained hour whose next sustained hour (if any) is more than 48 h later.
   for (let i = 0; i < sustained.length; i++) {

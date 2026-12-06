@@ -122,3 +122,14 @@ test("input validation: bad lastObservedHour or volumes throw", () => {
   assert.throws(() => deathOf([-1], 0), RangeError);
   assert.throws(() => deathOf([Number.NaN], 0), RangeError);
 });
+
+test("sustain threshold X is a parameter: default $10, sensitivity $100", () => {
+  const v = new Array(100).fill(0);
+  v[0] = 50; // $50 in hour 0: sustained at X = $10, not at X = $100
+  assert.deepEqual(deathOf(v, 99), deathOf(v, 99, 10));
+  assert.deepEqual(deathOf(v, 99), { status: "dead", T: 1, h_star: 0, revivals: 0 });
+  assert.deepEqual(deathOf(v, 99, 100), { status: "dead", T: 0, h_star: -1, revivals: 0 });
+  v[1] = 60; // 24 h sum 110 at hour 1
+  assert.deepEqual(deathOf(v, 99, 100), { status: "dead", T: 2, h_star: 1, revivals: 0 });
+  assert.throws(() => deathOf(v, 99, 0), /sustainUsd/);
+});
