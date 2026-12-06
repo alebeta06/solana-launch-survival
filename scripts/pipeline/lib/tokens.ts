@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { REPO_ROOT } from "../../lib/budget.js";
-import { activeNow, deathOf, sustainedHours, type DeathResult } from "../../../src/survival/death.js";
+import { activeNow, deathOf, SUSTAIN_USD, sustainedHours, type DeathResult } from "../../../src/survival/death.js";
 import { extraPools } from "./cg-parse.js";
 import type { CheckpointLine } from "./checkpoint.js";
 import type { PopulationRow } from "./population.js";
@@ -13,6 +13,10 @@ import { buildSeries, type Candle, type Series } from "./series.js";
 
 export const MARGIN_H = 0; // stability margin, provisional (CLAUDE.md § Decisiones; revisited with reading 2, 8-dic)
 export const PM_GAP_MAX_H = 1;
+/** Sensitivity variant of the sustain threshold X (CLAUDE.md: everything is also published with X = 100 USD). */
+export const SENSITIVITY_USD = 100;
+
+export interface DeathFields { status: DeathResult["status"] | "unobserved"; T: number | null; h_star: number | null; revivals: number; last_sustained_hour: number | null; active_now: boolean }
 
 export interface TokenRow {
   mint: string;
@@ -42,6 +46,15 @@ export interface TokenRow {
   pm_ohlcv_gap_h: number | null;
   pm_gap_flag: boolean;
   excluded_usd: Series["excluded_usd"];
+  /** the same token with X = 100 USD (SENSITIVITY_USD); the top-level fields are the main rule, X = 10 USD */
+  sensitivity: DeathFields;
+}
+
+/** The token as seen by the rule with threshold X (main fields replaced by the variant's when X is the sensitivity one). */
+export function atSustain(t: TokenRow, usd: number): TokenRow {
+  if (usd === SUSTAIN_USD) return t;
+  if (usd === SENSITIVITY_USD) return { ...t, ...t.sensitivity };
+  throw new Error(`no variant for X = ${usd} USD`);
 }
 
 interface OhLine extends CheckpointLine { mint: string; role: string; t_request: string; pm_t_request: string | null; raw_files: string[] }
@@ -80,7 +93,8 @@ export function deriveLote(dir: string, rows: readonly PopulationRow[]): { serie
         pm_ohlcv_gap_h: gaps.length ? Math.max(...gaps) : null,
         pm_gap_flag: gaps.some((g) => g > PM_GAP_MAX_H),
       };
-      const unobserved = { lastObservedHour: -1, status: "unobserved" as const, T: null, h_star: null, revivals: 0, last_sustained_hour: null, active_now: false,
+      const none: DeathFields = { status: "unobserved", T: null, h_star: null, revivals: 0, last_sustained_hour: null, active_now: false };
+      const unobserved = { lastObservedHour: -1, ...none, sensitivity: none,
         excluded_usd: { curve_after_completion: 0, destination_before_completion: 0, before_h0: 0, after_last_observed: 0 } };
       if (!complete) { tokens.push({ ...base, ...unobserved }); continue; }
       const byPool = new Map(pools.map((p, i) => [p, lines[i]!]));
@@ -93,10 +107,11 @@ export function deriveLote(dir: string, rows: readonly PopulationRow[]): { serie
       });
       series.push({ mint: r.mint, ...s });
       if (s.lastObservedHour < 0) { tokens.push({ ...base, ...unobserved, excluded_usd: s.excluded_usd }); continue; }
-      const d = deathOf(s.volumes, s.lastObservedHour);
-      const sus = sustainedHours(s.volumes, s.lastObservedHour);
-      tokens.push({ ...base, lastObservedHour: s.lastObservedHour, status: d.status, T: d.T, h_star: d.h_star, revivals: d.revivals,
-        last_sustained_hour: sus.length ? sus.at(-1)! : null, active_now: activeNow(sus, s.lastObservedHour), excluded_usd: s.excluded_usd });
+      const fields = (usd: number): DeathFields => {
+        const d = deathOf(s.volumes, s.lastObservedHour, usd), sus = sustainedHours(s.volumes, s.lastObservedHour, usd);
+        return { status: d.status, T: d.T, h_star: d.h_star, revivals: d.revivals, last_sustained_hour: sus.length ? sus.at(-1)! : null, active_now: activeNow(sus, s.lastObservedHour) };
+      };
+      tokens.push({ ...base, lastObservedHour: s.lastObservedHour, ...fields(SUSTAIN_USD), sensitivity: fields(SENSITIVITY_USD), excluded_usd: s.excluded_usd });
     }
   }
   return { series, tokens };

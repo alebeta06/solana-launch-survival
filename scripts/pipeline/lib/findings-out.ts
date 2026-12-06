@@ -5,7 +5,7 @@ import { ACTIVE_HOUR_USD, QUIET_H, SUSTAIN_USD, SUSTAIN_WINDOW_H } from "../../.
 import { kaplanMeier, MIN_AT_RISK, survivalAt, type SurvObs } from "../../../src/survival/km.js";
 import type { KmFile, NaiveFile } from "../../../web/lib/schemas.js";
 import { LAUNCHPADS } from "./cg-parse.js";
-import type { TokenRow } from "./tokens.js";
+import { atSustain, SENSITIVITY_USD, type TokenRow } from "./tokens.js";
 
 export const HORIZONS_H = [1, 6, 24, 168, 336] as const;
 export const RESERVE_THRESHOLDS_USD = [0, 100, 1000] as const;
@@ -81,14 +81,16 @@ export const ruleParams = { active_hour_usd: ACTIVE_HOUR_USD, sustain_window_h: 
 
 export function buildKm(tokens: readonly TokenRow[], meta: Omit<Meta, "n">): KmFile {
   const stats: KmStats = { ci_exact_edges: 0, ci_widened_to_include_S: 0 };
-  const launchpads = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp)).map((lp) => kmLaunchpad(lp, tokens, stats));
+  const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
+  const variant = (usd: number) => { const ts = tokens.map((t) => atSustain(t, usd)); return lps.map((lp) => kmLaunchpad(lp, ts, stats)); };
+  const variants = [{ sustain_usd: SUSTAIN_USD, main: true, launchpads: variant(SUSTAIN_USD) }, { sustain_usd: SENSITIVITY_USD, main: false, launchpads: variant(SENSITIVITY_USD) }]; // before meta: it fills stats
   return {
     meta: { ...meta, n: tokens.length, params: { ...meta.params, ...ruleParams, horizons_h: [...HORIZONS_H],
       ci: "Greenwood log-log; pump-fun: percentile bootstrap by megafilter page; where Greenwood is undefined (S = 0 or 1): exact binomial on the rows at risk",
       bootstrap: { ...BOOTSTRAP, launchpads: [...PAGE_SAMPLED] }, ...stats,
       not_in_km: tokens.filter((t) => t.status === "unobserved").length } },
     kind: "km",
-    variants: [{ sustain_usd: SUSTAIN_USD, main: true, launchpads }],
+    variants,
   };
 }
 

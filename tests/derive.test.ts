@@ -12,6 +12,7 @@ import { runLote } from "../scripts/pipeline/lib/run-lote.js";
 import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
 import { kaplanMeier, survivalAt } from "../src/survival/km.js";
+import { deathOf } from "../src/survival/death.js";
 import { SCHEMAS } from "../web/lib/schemas.js";
 import { world } from "./fake-cg.js";
 import { VClock } from "./helpers.js";
@@ -23,10 +24,12 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const meta = { schema_version: 1 as const, generated_at: "2026-12-06T12:00:00.000Z", generator: "test", query: "test", params: {} };
 function tok(p: Partial<TokenRow> & Pick<TokenRow, "launchpad" | "status">): TokenRow {
-  return { mint: `m${Math.random()}`, cohort: "2026-12-02", cluster: null, weight: 1, pool_created_at: "2026-12-01T00:00:00Z", curve: "c", destination: null,
+  const t = { mint: `m${Math.random()}`, cohort: "2026-12-02", cluster: null, weight: 1, pool_created_at: "2026-12-01T00:00:00Z", curve: "c", destination: null,
     completed_at: null, extra_pools: [], complete: true, missing_ohlcv: [], lastObservedHour: 200, T: 0, h_star: -1, revivals: 0, last_sustained_hour: null,
     active_now: false, reserve: { curve_usd: 50, destination_usd: null, t_pm_curve: null, t_pm_destination: null }, t_ohlcv_first: null, t_ohlcv_last: null,
     pm_ohlcv_gap_h: 0, pm_gap_flag: false, excluded_usd: { curve_after_completion: 0, destination_before_completion: 0, before_h0: 0, after_last_observed: 0 }, ...p };
+  // by default the $100 variant equals the main one
+  return { ...t, sensitivity: p.sensitivity ?? { status: t.status, T: t.T, h_star: t.h_star, revivals: t.revivals, last_sustained_hour: t.last_sustained_hour, active_now: t.active_now } };
 }
 
 async function fakeLote(root: string, n: number) {
@@ -150,9 +153,28 @@ const haveTest = fs.existsSync(path.join(ROOT, "data/raw/pipeline/run/test/run-r
 test("real run/test (6-dic): 300 tokens, km.json the web accepts", { skip: !haveTest && "data/raw/pipeline/run/test not present" }, () => {
   const runDir = path.join(ROOT, "data/raw/pipeline/run/test");
   const rows = fs.readFileSync(path.join(runDir, "run-rows.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as PopulationRow);
-  const { tokens } = deriveLote(runDir, rows);
+  const { tokens, series } = deriveLote(runDir, rows);
   assert.equal(tokens.length, 300);
+  // the $100 variant is deathOf with X = 100 on the same series, token by token (and it does differ somewhere)
+  const byMint = new Map(series.map((s) => [s.mint, s]));
+  let differs = 0;
+  for (const t of tokens) {
+    const s = byMint.get(t.mint)!;
+    const d = deathOf(s.volumes, s.lastObservedHour, 100);
+    assert.deepEqual([t.sensitivity.status, t.sensitivity.T, t.sensitivity.h_star], [d.status, d.T, d.h_star], t.mint);
+    if (t.sensitivity.status !== t.status || t.sensitivity.T !== t.T) differs++;
+  }
+  assert.ok(differs > 0, "X = 100 changes at least one token");
   assert.equal(tokens.filter((t) => !t.complete).length, 0);
   const km = SCHEMAS.km.parse(buildKm(tokens, meta));
   assert.deepEqual(km.variants[0]!.launchpads.map((l) => l.n_tokens), [50, 50, 50, 50, 50, 50]);
+});
+
+test("km: two variants, main X = 10 and sensitivity X = 100, each from its own deathOf", () => {
+  const rows = Array.from({ length: 40 }, (_, i) => tok({ launchpad: "stonkfun", status: "censored", T: 100, h_star: 100,
+    sensitivity: { status: "dead", T: i < 20 ? 0 : 5, h_star: i < 20 ? -1 : 4, revivals: 0, last_sustained_hour: null, active_now: false } }));
+  const km = SCHEMAS.km.parse(buildKm(rows, meta));
+  assert.deepEqual(km.variants.map((v) => [v.sustain_usd, v.main]), [[10, true], [100, false]]);
+  assert.equal(km.variants[0]!.launchpads[0]!.n_dead_T0, 0);
+  assert.equal(km.variants[1]!.launchpads[0]!.n_dead_T0, 20);
 });
