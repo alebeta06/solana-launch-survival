@@ -4,6 +4,19 @@ Plan sin código ni llamadas (6-dic). Etiquetas: [medido] (sale de un fichero) /
 Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por grupo, log-rank, umbral de Bonferroni), `landmark.ts`,
 `logrank.ts`. Salida: `data/findings/signals.json` con el esquema `SignalsFile` de `web/lib/schemas.ts`.
 
+## Decisiones (Alejandro, 6-dic) — prevalecen sobre el resto del documento
+
+1. **P2:** la entrada de `signals.json` es a **7 d**; 14 d va como dato descriptivo en un campo opcional del esquema (`secondary_horizon`).
+2. **Las descartadas de antemano** (mint/freeze, honeypot, holders, `gt_score`/holders/holding del desarrollador por fuga, `transferHook`
+   por n, y S3) van en la metodología con su motivo y su dato, y **NO cuentan en m**. Se guardan en `signals.json` → `excluded_before_testing`,
+   para que la web las lea de un fichero generado.
+3. **S3 (`socials`) fuera por fuga:** un token que sobrevive tiende a AÑADIR redes después (causalidad inversa). **m = 14, umbral =
+   0,05 / 14 ≈ 0,00357.**
+4. **pump-fun:** se publica el log-rank, marcado "supone independencia", y además un **IC bootstrap por página de la diferencia de S
+   (con − sin señal) en el horizonte**, al nivel ajustado 1 − 0,05/14. **Se mantiene si ese IC excluye 0.** B = 4.000 (≥ 4.000) y semilla fija.
+5. **Q1:** la mediana de la hora 0 se calcula sobre los **vivos en el landmark** de cada launchpad (no sobre todos).
+6. Los mints sin censo quedan como **"sin dato"** (señal nula, fuera de ese par), nunca como "no".
+
 ## 1. Las dos preguntas
 
 - **P1 — ¿sobrevive a la primera hora?** Desenlace: T > 1 (con la convención de final de hora, muerto en T ≤ 1 = ninguna hora sostenida
