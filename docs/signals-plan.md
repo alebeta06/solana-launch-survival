@@ -1,0 +1,121 @@
+# Plan de señales (P1 y P2) — para revisar
+
+Plan sin código ni llamadas (6-dic). Etiquetas: [medido] (sale de un fichero) / [inferido] (estimación) / **decisión** (la toma Alejandro).
+Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por grupo, log-rank, umbral de Bonferroni), `landmark.ts`,
+`logrank.ts`. Salida: `data/findings/signals.json` con el esquema `SignalsFile` de `web/lib/schemas.ts`.
+
+## 1. Las dos preguntas
+
+- **P1 — ¿sobrevive a la primera hora?** Desenlace: T > 1 (con la convención de final de hora, muerto en T ≤ 1 = ninguna hora sostenida
+  después de la hora 0). Población: todos los tokens en KM del lote (`dead` o `censored`), por launchpad. **Solo se puede usar lo que
+  se sabe al crear el token.**
+- **P2 — entre los vivos a +1 h, ¿llega a 7 d y a 14 d?** Landmark L = 1 h (`landmark(rows, 1)`): entran los tokens con T > 1 y el
+  tiempo se cuenta desde L (7 d → 167 h y 14 d → 335 h después del landmark). **Solo se pueden usar datos hasta +1 h**, es decir, la
+  hora 0 de la serie (la vela de creación).
+- Regla de vida: la principal (X = $10). La variante X = $100 se publica como sensibilidad descriptiva, sin test (no cuenta en m).
+
+## 2. Señales candidatas
+
+Fuentes en disco: el censo on-chain de las capturas 1 y 2 (`data/raw/rpc/census-2026-12-04.jsonl`, 39.708 mints), el launchpad y la
+serie horaria (`series.jsonl`), y el `pools/multi` del bloque (`completed_at`).
+
+### P1 (en la creación)
+
+| id | Definición exacta | Fuente | Llamadas | Población | Por launchpad (testable si ≥ 30 en cada grupo) |
+|---|---|---|---|---|---|
+| **S1 `token2022`** | El mint pertenece al programa Token-2022 (no a SPL Token clásico). | Censo (`getMultipleAccounts`, owner del mint). Capturas 1 y 2 en disco; capturas 3 y 4: hay que pedirlas. | 0 para las capturas 1 y 2 · ~380 `getMultipleAccounts` (100 mints por llamada) para los ~37.700 mints de las capturas 3 y 4 [inferido], scope `rpc`/`contrast` (3.000; gastadas 398) | Toda la población | [medido, censo] Token-2022: pump-fun 99,2 % · stonkfun 100 % · meteora-dbc 87,9 % · raydium-launchlab 35,3 % · letsbonk-fun 0,45 % · bags-fm 0 %. **Testable en meteora-dbc, raydium-launchlab y pump-fun** (0,8 % de ~12.000 ≈ 100 [inferido]); constante o casi en los otros 3. |
+| **S2 `transfer_fee`** | El mint tiene la extensión `transferFeeConfig` con comisión > 0 bps. | Censo, el mismo que S1 | Las mismas que S1 (es la misma llamada) | Toda la población | [medido] stonkfun 81,5 % · raydium-launchlab 6,8 % · meteora-dbc 1,6 % · 0 en los demás. **Testable en stonkfun, raydium-launchlab y meteora-dbc.** |
+| **S3 `socials`** | El token info lista al menos uno de `websites`, `twitter_handle` o `telegram_handle`. | `tokens/{mint}/info` (muestra de token info) | ≤ 5.500 en total, 1 por token, scope `pipeline`/`tokeninfo` (6.000; gastadas 30). Ya está en el presupuesto. | **Solo la muestra** estratificada (~900 por launchpad [inferido]) | Las 6 launchpads. [medido, 30 tokens de la prueba] twitter 22 de 30, websites 12. |
+
+### P2 (landmark +1 h)
+
+| id | Definición exacta | Fuente | Llamadas | Población |
+|---|---|---|---|---|
+| **Q1 `vol_h0_high`** | Volumen de la hora 0 (curva + destino + pools extra, el mismo de `series.ts`) **>** la mediana de la hora 0 de ese launchpad. La mediana se calcula sobre el conjunto landmark del launchpad y sin mirar el desenlace. | `series.jsonl`, `volumes[0]` | 0 | Toda la población del landmark, las 6 launchpads |
+| **Q2 `graduated_1h`** | `completed_at` < h0 + 1 h (graduado antes del final de la hora 0). | `pools/multi` del bloque (`launchpad_details.completed_at`) | 0 | Toda la población del landmark. **Testable donde haya ≥ 30 graduados en 1 h**: se fija ya **meteora-dbc y bags-fm** [inferido: tasas de graduación de 88,5 % y 55 %]; en el resto (≤ 2,5 %) no llega a 30. |
+
+### Lo que NO entra, y por qué (se publica en la metodología, sin test)
+
+| Candidata | Por qué fuera |
+|---|---|
+| mint / freeze authority | [medido] 0 activas en 39.708 mints: no varía (descartada con su dato, `docs/chain.md`). |
+| `is_honeypot` | [medido] siempre `"unknown"` (spike.md § f). |
+| Concentración de holders en la creación | CoinGecko no la da hacia atrás (spike.md § d). |
+| `gt_score`, `holders`, `developer_holding_percentage` | **Fuga**: el token info se pide en la descarga, días después de crear el token, y estos campos dependen de lo que ha pasado desde entonces (transacciones y holders). |
+| `transferHook` | [medido] 56 mints, todos en meteora-dbc (0,36 %): no llega a 30 por grupo en una cohorte. |
+| `description` / `categories` | Redundantes con S3; añadirían comparaciones sin otra pregunta. |
+| Hora o día de creación | Sin hipótesis previa: el corte sería arbitrario (riesgo de buscar el corte que salga). |
+| Pool extra en la primera hora | [medido] `o` = 0–0,36 pools por token, y casi ninguno en la hora 0: no llega a 30. |
+| Señales de P1 repetidas en P2 | Doblarían m sin una pregunta nueva. |
+
+## 3. Comparaciones y Bonferroni
+
+- **Unidad de test = (señal, launchpad):** un log-rank por par. Los launchpads no se agregan nunca (`CLAUDE.md`), y el esquema de la
+  web no tiene un campo de launchpad, así que cada par es una entrada de `signals.json` (id `S2@stonkfun`, por ejemplo).
+- **P2:** el log-rank compara la curva entera del landmark, así que es **un solo test para 7 d y 14 d**. La precisión y el recall se
+  dan en los dos horizontes. **Decisión:** el esquema actual tiene un `horizon_h` por entrada y cuenta `signals_tested` = número de
+  entradas. Si P2 lleva una entrada por horizonte, m sube de 20 a 28 sin ningún test nuevo. Propongo publicar P2 con el horizonte de
+  **7 d** en la entrada y el de 14 d como dato descriptivo. Eso exige ampliar el esquema (un campo opcional `secondary_horizon`).
+  [inferido] 14 d saldrá casi siempre "no data": solo lo alcanzan los tokens de la captura 1 creados antes del ~11-26, y en el landmark
+  quedan el 14–34 %.
+
+| Señal | Pares (señal, launchpad) |
+|---|---|
+| S1 `token2022` | 3 (meteora-dbc, raydium-launchlab, pump-fun) |
+| S2 `transfer_fee` | 3 (stonkfun, raydium-launchlab, meteora-dbc) |
+| S3 `socials` | 6 |
+| Q1 `vol_h0_high` | 6 |
+| Q2 `graduated_1h` | 2 (meteora-dbc, bags-fm) |
+| **Total m** | **20** |
+
+- **Umbral de Bonferroni: α / m = 0,05 / 20 = 0,0025.**
+- La lista de pares se fija **antes** de calcular nada. Un par que al final no llegue a 30 por grupo se publica como "no testable" con
+  su n y **sigue contando en m** (es conservador).
+- **Decisión:** el esquema obliga a que `signals_tested` sea igual al número de entradas publicadas, descartadas incluidas. Si las 3
+  descartadas sin test (mint/freeze, honeypot y holders) van en `signals.json`, m = 23 y el umbral queda en 0,00217. Propongo dejarlas
+  en la metodología: no son tests, no tienen varianza ni dato.
+- El contraste entre launchpads (log-rank de k grupos, en `km.json`) es la pregunta principal y no entra en esta familia.
+- **Máximo propuesto: 20 comparaciones.** Si hay que recortar más, primero quitaría **S3** (−6 → m = 14, umbral 0,0036): tiene riesgo
+  de fuga (§ 4) y solo cubre una muestra. Después quitaría S1 en pump-fun (−1): son ~100 tokens frente a ~12.000.
+
+## 4. Cómo se evita la fuga
+
+- **P1, nada posterior a la creación:**
+  - S1 y S2 vienen de extensiones de Token-2022 que se fijan al inicializar el mint, y no se pueden añadir después.
+  - Las bps de la comisión sí pueden cambiar. [medido] En el censo, la comisión vigente no difiere de la anterior en ningún mint (`older_ne_newer` = 0), así que la foto del 4-dic coincide con la creación. Se vuelve a comprobar en las capturas 3 y 4.
+  - **S3 tiene riesgo de fuga:** es una foto del token info en la descarga, y alguien puede añadir redes sociales después. No hay fecha
+    por campo, así que no se puede comprobar. Si se mantiene, se publica como "redes sociales listadas en la descarga" y no como "en
+    la creación". **Decisión: mantener S3 con esa etiqueta, o quitarla.**
+- **P2, nada posterior a +1 h:**
+  - las funciones de P2 reciben solo `volumes[0]` y `completed_at`;
+  - el umbral de Q1 (la mediana) no usa el desenlace;
+  - los datos de `pools/multi` posteriores a la creación (reserva, volumen 24 h) no se usan como señal.
+- **Tests:**
+  - cambiar cualquier dato posterior a la hora 0 (velas desde h = 1, reserva, token info para P2) no cambia ninguna señal de P2;
+  - cambiar el desenlace no cambia el umbral de Q1.
+- **Definiciones congeladas:** este documento, una vez aprobado, es el registro previo. Cualquier cambio posterior se anota con su fecha
+  y su motivo, y se publica.
+
+## 5. Cómo se reporta
+
+Para cada par (señal, launchpad), una entrada de `signals.json` (`SignalsFile`):
+
+- `precision` = P(sobrevive | señal) y `recall` = P(señal | sobrevive), sobre los desenlaces conocidos. Los censurados antes del
+  horizonte se excluyen de precisión y recall y se cuentan (`excluded_censored`); KM y log-rank sí los usan.
+- `n`, `n_positive` (con la señal), la tasa base y el **periodo** (`pool_created_at` mínimo y máximo de los tokens).
+- KM con y sin la señal en el horizonte ("no data" con < 30 en riesgo).
+- **Log-rank**: χ², gl y p; `passes_bonferroni` = p < α/m.
+- `status`: `kept` si pasa Bonferroni; si no, **`discarded`**, con su motivo y todos sus datos ("p = 0,04 > 0,0025", "no testable:
+  12 con la señal"). Las descartadas se publican igual que las que se mantienen.
+- pump-fun: la precisión y el recall se ponderan con `weight`.
+- **Decisión: el log-rank supone tokens independientes, y en pump-fun están agrupados por página.** Propongo dar la p de pump-fun con
+  un bootstrap por página del estadístico (como el IC de KM). La alternativa es marcar que su p es aproximada. Afecta a 3 pares: S1,
+  S3 y Q1 en pump-fun.
+
+## 6. Coste total
+
+| Qué | Llamadas | Scope |
+|---|---|---|
+| Censo de las capturas 3 y 4 (S1 y S2) | ~380 `getMultipleAccounts` [inferido: ~37.700 mints / 100] | `rpc` / `contrast` |
+| Token info de la muestra (S3) | ≤ 5.500 | `pipeline` / `tokeninfo` (ya presupuestado) |
+| Q1 y Q2 | 0 | — |
