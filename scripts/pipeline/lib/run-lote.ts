@@ -58,11 +58,11 @@ export function tokeninfoSample(rows: readonly PopulationRow[], perLaunchpad: nu
 }
 
 // ---- reading the checkpoints -------------------------------------------------------------------------------------
-interface PmLine extends CheckpointLine { t_request: string; pools: PoolRec[]; requested: string[]; gen: number }
+export interface PmLine extends CheckpointLine { t_request: string; pools: PoolRec[]; requested: string[]; gen: number }
 const gens = (cp: Checkpoint, prefix: string) => cp.withPrefix(`${prefix}#`).filter((l) => l.status === "ok") as PmLine[];
 const latest = (ls: PmLine[]) => ls.reduce<PmLine | null>((a, l) => (!a || l.gen > a.gen ? l : a), null);
 
-interface BlockState {
+export interface BlockState {
   pmc: PmLine | null;
   pmd: PmLine | null; // destinations of the same generation as pmc
   destinations: string[]; // known once pmc is known
@@ -72,7 +72,7 @@ interface BlockState {
   tp: Map<string, PoolRec[]>;
 }
 
-function blockState(f: LoteFiles, b: Block): BlockState {
+export function blockState(f: LoteFiles, b: Block): BlockState {
   const pmc = latest(gens(f.pm, `pmc:${b.id}`));
   const pmd = pmc ? (f.pm.get(`pmd:${b.id}#${pmc.gen}`) as PmLine | undefined) ?? null : null;
   const curveOf = new Map<string, PoolRec | undefined>();
