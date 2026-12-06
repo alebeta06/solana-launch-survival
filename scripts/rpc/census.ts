@@ -3,8 +3,11 @@
 // null = the account does not exist (recorded as exists: false). A response whose length differs from the batch aborts.
 //   tsx scripts/rpc/census.ts plan <day> <cohorts.jsonl,...>   -> unique mints and expected calls, no network
 //   tsx scripts/rpc/census.ts run  <day> <cohorts.jsonl,...>   -> census (aborts if expected > 1000); resumable:
-//                                                                 mints already in the output are skipped
-// Output: data/raw/rpc/census-<day>.jsonl, one line per mint.
+//                                                                 mints already in ANY data/raw/rpc/census-*.jsonl are
+//                                                                 skipped, so only the missing mints are fetched
+// Output: data/raw/rpc/census-<day>.jsonl, one line per mint. For captures 3 and 4 (after they exist):
+//   tsx scripts/rpc/census.ts plan <day> data/raw/snapshots/cohorts-<d1>.jsonl,data/raw/snapshots/cohorts-<d2>.jsonl,...
+//   then the same with run (scope rpc, question contrast, cap 3,000).
 import fs from "node:fs";
 import { createHeliusClient } from "../lib/helius.js";
 
@@ -26,11 +29,12 @@ for (const f of cohortsArg.split(",")) for (const l of fs.readFileSync(f, "utf8"
   if (prev && prev !== r.dex) throw new Error(`mint ${r.base_token_mint} in two launchpads: ${prev}, ${r.dex}`);
   dexOf.set(r.base_token_mint, r.dex);
 }
-const done = new Set<string>(fs.existsSync(out)
-  ? fs.readFileSync(out, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).mint) : []);
+const censusFiles = fs.readdirSync("data/raw/rpc").filter((f) => /^census-\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).map((f) => `data/raw/rpc/${f}`);
+const done = new Set<string>(censusFiles.flatMap((f) =>
+  fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).mint as string)));
 const todo = [...dexOf.keys()].sort().filter((m) => !done.has(m));
 const expected = Math.ceil(todo.length / BATCH);
-console.log(`unique mints ${dexOf.size}; already in ${out}: ${done.size}; to fetch ${todo.length} → expected calls ${expected} (limit ${MAX_EXPECTED})`);
+console.log(`unique mints ${dexOf.size}; already in ${censusFiles.join(", ") || "no census"}: ${done.size}; to fetch ${todo.length} → expected calls ${expected} (limit ${MAX_EXPECTED})`);
 if (expected > MAX_EXPECTED) throw new Error(`STOP: expected ${expected} > ${MAX_EXPECTED}`);
 if (cmd === "plan") process.exit(0);
 
