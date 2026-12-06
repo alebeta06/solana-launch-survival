@@ -114,6 +114,9 @@ Costes unitarios:
 
 ### Topes (R2). En `budget.ts` **no se cambian hasta después de la prueba del 6-dic**
 
+**Aplicados el 6-dic** (tras la prueba; sustituyen a la columna "Tope R2"): total **215.000** · tokenpools **80.000** · graduation **3.000** ·
+ohlcv **125.000** · tokeninfo 6.000 · el resto igual. Encaje con el `o` medido: § H-TM → Resultado.
+
 | Subpresupuesto | Tope actual | Tope R2 | Necesario | ¿Cabe? |
 |---|---|---|---|---|
 | total | 150.000 | **165.000** | H-TM ~137.000 · R1 ~156.000 (con lo de abajo) | sí |
@@ -176,6 +179,56 @@ Costes unitarios:
 - **Ojo** [medido en la doc, sin llamada]: en la respuesta de ejemplo de `tokens/multi`, un token graduado trae **1 solo pool** en `top_pools`
   (el destino, sin la curva). Es el caso que la prueba tiene que detectar.
 
+#### Resultado (6-dic)
+
+Fuentes: `data/derived/htm/htm-report.{json,md}` (`htm-compare.ts`) y `data/derived/htm/o-by-launchpad.{json,md}`
+(`scripts/pipeline/o-measure.ts`, 0 llamadas, desde los checkpoints de `run/test` y `run/htm`).
+
+- [medido] **H-TM RECHAZADA** (regla estricta): 43 tokens con volumen fuera de la curva y el destino; `tokens/multi` pierde un pool con volumen
+  en 33 de ellos. Coincide el conjunto de pools extra en 369 de 402 (91,79 %). `top_pools` trae **1 solo pool** en los 402 tokens.
+- **Decisión (Alejandro, 6-dic): `tokens/{mint}/pools` para TODOS los tokens, sin R1.** No se quiere dar por muerto un token que se negocia en otro pool.
+  `run.ts --stage2 tp` es ahora el modo por defecto; `tm` queda solo para `htm-compare.ts`.
+- [medido] **`o` por launchpad** (prueba de punta a punta: 50 tokens aleatorios por launchpad, cohorte 12-02, sin pilotos; pools en los que
+  el token es la base, ni la curva ni el destino):
+
+| launchpad | n | con algún pool extra | % [IC 95 % Clopper-Pearson] | pools extra | `o` | `o` alto [inf] | graduados |
+|---|---|---|---|---|---|---|---|
+| pump-fun | 50 | 1 | 2,0 % [0,1 – 10,7] | 1 | 0,020 | 0,106 | 1 |
+| meteora-dbc | 50 | 18 | 36,0 % [22,9 – 50,8] | 18 | 0,360 | 0,508 | 44 |
+| raydium-launchlab | 50 | 0 | 0,0 % [0,0 – 7,1] | 0 | 0 | 0,071 | 1 |
+| letsbonk-fun | 50 | 0 | 0,0 % [0,0 – 7,1] | 0 | 0 | 0,071 | 1 |
+| stonkfun | 50 | 1 | 2,0 % [0,1 – 10,7] | 3 | 0,060 | 0,319 | 2 |
+| bags-fm | 50 | 0 | 0,0 % [0,0 – 7,1] | 0 | 0 | 0,071 | 29 |
+
+  - `o` alto [inferido] = extremo superior del IC × pools extra por token entre los que tienen alguno (mínimo 1). Se usa para el peor caso del presupuesto.
+  - Los 20 tokens con pools extra tienen volumen en ellos (OHLCV `hour` > 0). Ningún token pidió página 2 de `tokens/{mint}/pools`.
+- [medido] **Tokens con pools extra SIN graduar: 0.**
+  - De punta a punta: 0 de los 20 con pools extra; **0 de 222 no graduados** tienen algún pool extra (IC 95 % CP 0 – 1,7 %).
+  - Muestra forzada de H-TM (102 tokens, no es una tasa): 0 de los 23 con pools extra. Su graduación sale de `htm-sample.json` (spike.md § e),
+    porque `tokens/{mint}/pools` no trae `launchpad_details` de la curva (0 de 102).
+  - Por launchpad, todo 0: pump-fun 0 · meteora-dbc 0 · raydium-launchlab 0 · letsbonk-fun 0 · stonkfun 0 · bags-fm 0.
+  - **Esta cifra no justifica por sí sola no usar R1:** con estos datos, R1 no habría perdido ningún token. La decisión de pedirlo para todos
+    compra cobertura (cota superior ~1,7 % de los no graduados) a cambio de ~46.700 llamadas más que R1 en los dos lotes [inferido:
+    tokenpools 76.673 frente a 29.993 de R1, § c].
+- [medido] **`o` ponderado por la población del lote:** lote 1 (12-02, 28.470 tokens) **0,159** (alto 0,281) · lote 2 (12-04 + capturas 3 y 4,
+  48.203 tokens [inf]: las capturas 3 y 4 se reparten con la mezcla de launchpads de 12-04) **0,149** (alto 0,297).
+
+#### Dry-run con `o` medido (6-dic, 0 llamadas; `run.ts --stage2 tp`, sin token info)
+
+| Lote | Tokens | graduation | tokenpools | ohlcv (`o` medido · alto) | Total (`o` medido · alto) | a 420 RPM |
+|---|---|---|---|---|---|---|
+| 1 (`--lote 1 --cohort 12-02`) | 28.470 | 981 | 28.470 | 43.934 · 47.418 | **73.385 · 76.869** | **2,91 h · 3,05 h** |
+| 2 (`--lote 2 --cohort 12-04 --inferred-tokens 37736`) | 48.203 (37.736 [inf]) | 1.660 | 48.203 | 71.961 · 79.091 | **121.824 · 128.954** | **4,83 h · 5,12 h** |
+
+- 420 RPM [inferido]: limitador a 450 RPM con 4 en vuelo. [medido] En la prueba, la latencia más la espera de turno fue de 0,571 s de media
+  (n = 730, `t_request` → raw), así que el techo con 4 en vuelo es ≈ 4 × 60 / 0,571 ≈ 420 RPM.
+- **Presupuesto de los dos lotes juntos** (más lo gastado: 1.600 en total, 12 graduation · 411 tokenpools · 431 ohlcv):
+  - con `o` medido, cabe: graduation 2.653 / 3.000 · tokenpools 77.084 / 80.000 · ohlcv 116.326 / 125.000 · total 196.809 / 215.000
+    (más token info ≤ 5.500 y capturas 3 y 4 ~1.950 → ~204.300);
+  - **con `o` alto, ohlcv NO cabe: 126.940 / 125.000 (−1.940)**, y el total queda en ~215.000 con token info y capturas;
+  - tokenpools solo deja 2.916 de margen, y las páginas 2 de `tokens/{mint}/pools` no se cuentan (0 de 300 en la prueba).
+  - Los destinos se estiman con las tasas de graduación de spike.md § e hasta que se conoce `pools/multi`.
+
 ### Plan B (reserva, no se aplica ahora)
 
 Si el tiempo o el presupuesto aprietan (por ejemplo, `o` > 0,14 con H-TM, o un lote que no acaba en una noche):
@@ -189,6 +242,7 @@ La captura 4 solo aporta horizontes cortos (≤ 4 d de seguimiento), así que es
 
 - **Paralelo:**
   - 3 llamadas en vuelo a la vez, con el **limitador global de `cg.ts` a 300 RPM**: turnos reservados, el mismo para los 3;
+    **desde el 6-dic: 4 en vuelo y 450 RPM** (límite real 500 según `/key`; el margen es para "comprobar un token" y los reintentos);
   - backoff ante 429 y 5xx (ya en `cg.ts`: 3 reintentos, `retry-after`);
   - parada limpia en la **4.ª respuesta 429 seguida**: `cg.ts` tolera 3 (`MAX_CONSECUTIVE_429 = 3`) y lanza `RateLimitStopError`
     en la siguiente (test propio en `tests/cg.test.ts`).
