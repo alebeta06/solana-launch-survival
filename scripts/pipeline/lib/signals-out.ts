@@ -124,7 +124,8 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
       id: `${def.id}@${lp}`, label: def.label, question: def.question, status: "discarded", discard_reason: null,
       horizon_h: p2 ? P2_HORIZON_H : P1_HORIZON_H, n: main.n, n_positive: nWith, precision: main.precision, recall: main.recall,
       period: period(known.length ? known.map((r) => r.t) : lpRows.length ? lpRows : inKm),
-      logrank: lr ? { chi2: lr.chi2, df: lr.df, p: lr.p } : { chi2: null, df: 0, p: null },
+      // Not testable (< MIN_GROUP in a group): no χ² and no p are published (decision 9), only the reason.
+      logrank: testable && lr ? { chi2: lr.chi2, df: lr.df, p: lr.p } : { chi2: null, df: 0, p: null },
       passes_bonferroni: passes, launchpad: lp, km,
     };
     if (p2) {

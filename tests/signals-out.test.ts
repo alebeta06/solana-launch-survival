@@ -146,10 +146,10 @@ test("a testable pair with a strong effect is kept (log-rank p < 0.05/14); with 
   assert.match(d.discard_reason!, /log-rank p = .* ≥ Bonferroni threshold/);
 });
 
-test("a pair under 30 per group is 'not testable': discarded, passes_bonferroni null, even with a tiny p", () => {
+test("a pair under 30 per group is 'not testable': discarded, no χ² and no p, passes_bonferroni null, with its reason", () => {
   const small = pairWith("meteora-dbc", true, 20);
   const e = byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc");
-  assert.ok(e.logrank.p! < thr);
+  assert.deepEqual(e.logrank, { chi2: null, df: 0, p: null }); // the log-rank itself would give a tiny p here
   assert.equal(e.passes_bonferroni, null);
   assert.equal(e.status, "discarded");
   assert.match(e.discard_reason!, /not testable: 20 with the signal and 20 without/);
