@@ -10,7 +10,7 @@ import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
 import { blocksOf, planLote, runLote, tokeninfoSample, type Stage2 } from "../scripts/pipeline/lib/run-lote.js";
 import { main } from "../scripts/pipeline/run.js";
 import { VClock } from "./helpers.js";
-import { world } from "./fake-cg.js";
+import { T_FAKE, world } from "./fake-cg.js";
 
 const KEY = "FAKE-lote-key-not-real-3";
 let dir: string;
@@ -67,7 +67,7 @@ test("pagination: tokens/{mint}/pools asks page 2 on a full page; OHLCV asks bef
   const c11 = lines("ohlcv.jsonl").find((l) => l.key === "oh:C11");
   assert.equal(c11.n_candles, 1003);
   assert.equal(c11.raw_files.length, 2);
-  assert.ok(w.urls.some((u) => u.url === `/pools/C11/ohlcv/hour?limit=1000&before_timestamp=${1_790_000_000 + 3 * 3600}`));
+  assert.ok(w.urls.some((u) => u.url === `/pools/C11/ohlcv/hour?limit=1000&before_timestamp=${T_FAKE + 3 * 3600}`));
 });
 
 test("failure mid-OHLCV → exit 1 → relaunch → done, and no successful call is ever repeated", async () => {

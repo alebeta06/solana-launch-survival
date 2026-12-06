@@ -2,6 +2,8 @@
 import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
 import { reply } from "./helpers.js";
 
+/** Start of an hour (OHLCV hour candles are aligned to the hour). */
+export const T_FAKE = 1_789_999_200;
 export const LPS = ["pump-fun", "meteora-dbc", "raydium-launchlab", "letsbonk-fun", "stonkfun", "bags-fm"];
 // ---------------------------------------------------------------------------------------
 // token i: mint Mi, curve Ci; graduated if i % 3 == 0 (destination Di); extra base pool Xi if i % 5 == 0;
@@ -58,13 +60,13 @@ export function world(n: number, opts: { tmTruncated?: boolean; ghost?: number }
     }
     if ((m = p.match(/^\/pools\/([^/]+)\/ohlcv\/hour$/))) {
       const before = u.searchParams.get("before_timestamp");
-      if (m[1] === "C11" && !before) return reply(200, { data: { attributes: { ohlcv_list: Array.from({ length: 1000 }, (_, k) => [1_790_000_000 + (k + 3) * 3600, 1, 1, 1, 1, 2]) } } });
-      if (m[1] === "C11") return reply(200, { data: { attributes: { ohlcv_list: [0, 1, 2].map((k) => [1_790_000_000 + k * 3600, 1, 1, 1, 1, 2]) } } });
-      return reply(200, { data: { attributes: { ohlcv_list: [[1_790_000_000, 1, 1, 1, 1, 5], [1_790_003_600, 1, 1, 1, 1, 7]] } } });
+      if (m[1] === "C11" && !before) return reply(200, { data: { attributes: { ohlcv_list: Array.from({ length: 1000 }, (_, k) => [T_FAKE + (k + 3) * 3600, 1, 1, 1, 1, 2]) } } });
+      if (m[1] === "C11") return reply(200, { data: { attributes: { ohlcv_list: [0, 1, 2].map((k) => [T_FAKE + k * 3600, 1, 1, 1, 1, 2]) } } });
+      return reply(200, { data: { attributes: { ohlcv_list: [[T_FAKE, 1, 1, 1, 1, 5], [T_FAKE + 3600, 1, 1, 1, 1, 7]] } } });
     }
     if ((m = p.match(/^\/pools\/([^/]+)\/ohlcv\/day$/))) {
       const i = Number(m[1]!.replace(/^[A-Z]+/, "").split("_")[0]);
-      return reply(200, { data: { attributes: { ohlcv_list: [[1_790_000_000, 1, 1, 1, 1, m[1]!.startsWith("X") && i % 10 === 0 ? 9 : 0]] } } });
+      return reply(200, { data: { attributes: { ohlcv_list: [[T_FAKE, 1, 1, 1, 1, m[1]!.startsWith("X") && i % 10 === 0 ? 9 : 0]] } } });
     }
     if ((m = p.match(/^\/tokens\/([^/]+)\/info$/))) return reply(200, { data: { attributes: { address: m[1] } } });
     throw new Error(`unexpected URL ${p}`);
