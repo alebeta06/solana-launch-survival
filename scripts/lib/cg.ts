@@ -37,12 +37,12 @@ export const SUB_BUDGETS = { // spike scope
   meta: 10,
   snap: 1600,
 } as const;
-export const PIPELINE_TOTAL_CAP = 150_000;
+export const PIPELINE_TOTAL_CAP = 215_000;
 export const PIPELINE_SUB_BUDGETS = {
   capture: 6000,
-  tokenpools: 40_000,
-  graduation: 2000,
-  ohlcv: 90_000,
+  tokenpools: 80_000,
+  graduation: 3000,
+  ohlcv: 125_000,
   tokeninfo: 6000,
   naive: 1000,
   demo: 4000,
