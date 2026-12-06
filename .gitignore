@@ -14,3 +14,6 @@ data/raw/
 # web (Next.js)
 .next/
 *.tsbuildinfo
+
+# derived outputs stay local; only data/findings/ goes to the repo (at the end)
+data/derived/
