@@ -174,3 +174,35 @@ test("run.ts defaults: 4 in flight, stage 2 tp; tm refused", async () => {
   assert.equal(parseArgs(["--lote", "x", "--stage2", "both"]).stage2, "both");
   assert.throws(() => parseArgs(["--lote", "x", "--stage2", "tm"]), /tp or both/);
 });
+
+test("dry run: o by launchpad (measured file) and inferred tokens split by the launchpad mix", async () => {
+  const { inferredRows, loadO } = await import("../scripts/pipeline/run.js");
+  const w = world(120);
+  const lps = [...new Set(w.rows.map((r) => r.launchpad))];
+  // per-launchpad o: only one launchpad has extra pools → the estimate counts only its tokens
+  const oOne = Object.fromEntries(lps.map((lp, i) => [lp, i === 0 ? 1 : 0]));
+  const nFirst = w.rows.filter((r) => r.launchpad === lps[0]).length;
+  const base = planLote(runDir(), w.rows, "tp", new Set(), 0).calls.ohlcv.estimated;
+  assert.ok(Math.abs(planLote(runDir(), w.rows, "tp", new Set(), oOne).calls.ohlcv.estimated - base - nFirst) < 1e-9);
+  assert.throws(() => planLote(runDir(), w.rows, "tp", new Set(), { [lps[0]!]: 1 }), /no o for launchpad/);
+  // inferred rows keep the mix and the total
+  const inf = inferredRows(w.rows, 1000);
+  assert.equal(inf.length, 1000);
+  for (const lp of lps) assert.ok(Math.abs(inf.filter((r) => r.launchpad === lp).length - (1000 * w.rows.filter((r) => r.launchpad === lp).length) / w.rows.length) < 1);
+  // CLI reads the measured file
+  const root = path.join(dir, "root");
+  const lote = path.join(root, "data/raw/pipeline/run/t");
+  fs.mkdirSync(lote, { recursive: true });
+  fs.writeFileSync(path.join(lote, "population.jsonl"), w.rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  fs.mkdirSync(path.join(root, "data/derived/htm"), { recursive: true });
+  fs.writeFileSync(path.join(root, "data/derived/htm/o-by-launchpad.json"), JSON.stringify({ generated_at: "x", e2e: { by_launchpad: Object.fromEntries(lps.map((lp) => [lp, { o: oOne[lp], o_high: 2 * oOne[lp]! }])) } }));
+  assert.deepEqual(loadO(root)!.o, oOne);
+  const out: string[] = [];
+  const code = await main(["--lote", "t", "--dry-run", "--inferred-tokens", "60"], { root, out: (s) => out.push(s), err: () => {}, createClient: () => { throw new Error("no client in a dry run"); } });
+  assert.equal(code, 0);
+  assert.match(out.join("\n"), /dry run: 180 tokens .*60 of them \[inferido\]/);
+  assert.match(out.join("\n"), /o measured/);
+  assert.match(out.join("\n"), /duration at 420 RPM/);
+  assert.deepEqual(fs.readdirSync(lote), ["population.jsonl"]);
+  await assert.rejects(main(["--lote", "t", "--inferred-tokens", "60"], { root, out: () => {}, err: () => {}, createClient: () => { throw new Error("x"); } }), /dry-run only/);
+});

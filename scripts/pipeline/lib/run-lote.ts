@@ -238,11 +238,15 @@ export interface Plan {
   tokens: number;
   calls: Record<"graduation" | "tokenpools" | "ohlcv" | "tokeninfo", { known: number; estimated: number }>;
   total: number; // known + estimated, rounded up
-  assumptions: { o: number; grad_rate: Record<string, number>; tp_pages: number };
+  assumptions: { o: number | Readonly<Record<string, number>>; grad_rate: Record<string, number>; tp_pages: number };
 }
 
-/** Calls still pending for the lote, from the checkpoints only. "estimated" parts use GRAD_RATE and `o`. Never writes. */
-export function planLote(dir: string, rows: readonly PopulationRow[], stage2: Stage2, tokeninfo: ReadonlySet<string>, o: number): Plan {
+/**
+ * Calls still pending for the lote, from the checkpoints only. "estimated" parts use GRAD_RATE and `o` (extra pools per
+ * token: one number, or one per launchpad). Never writes.
+ */
+export function planLote(dir: string, rows: readonly PopulationRow[], stage2: Stage2, tokeninfo: ReadonlySet<string>, o: number | Readonly<Record<string, number>>): Plan {
+  const oOf = (lp: string) => { if (typeof o === "number") return o; const v = o[lp]; if (v === undefined) throw new Error(`no o for launchpad ${lp}`); return v; };
   const f = loteFiles(dir, () => {});
   for (const cp of Object.values(f)) cp.load({ readOnly: true });
   const c = { graduation: { known: 0, estimated: 0 }, tokenpools: { known: 0, estimated: 0 }, ohlcv: { known: 0, estimated: 0 }, tokeninfo: { known: 0, estimated: 0 } };
@@ -260,7 +264,7 @@ export function planLote(dir: string, rows: readonly PopulationRow[], stage2: St
     for (const r of b.rows) {
       if (!st.pmc) c.ohlcv.estimated += GRAD_RATE[r.launchpad] ?? 0; // destination
       const stage2Done = (stage2 === "tp" || st.tm !== null) && (stage2 === "tm" || st.tp.has(r.mint));
-      if (!stage2Done) c.ohlcv.estimated += o; // extra pools per token
+      if (!stage2Done) c.ohlcv.estimated += oOf(r.launchpad); // extra pools per token
     }
     for (const r of b.rows) if (tokeninfo.has(r.mint) && !f.tokeninfo.has(`ti:${r.mint}`)) c.tokeninfo.known++;
   }
