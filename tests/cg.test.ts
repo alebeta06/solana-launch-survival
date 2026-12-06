@@ -361,13 +361,13 @@ function seedAt(ledgerPath: string, n: number, question: string): void {
 }
 const lines = (p: string) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8").trim().split("\n").filter(Boolean).length : 0);
 
-test("scope config: spike unchanged; pipeline has its own ledger, cap 215000 and sub-budgets", () => {
+test("scope config: spike unchanged; pipeline has its own ledger, cap 230000 and sub-budgets", () => {
   assert.equal(SPIKE_SCOPE.ledgerPath, path.join(REPO, "data/raw/spike/ledger.jsonl"));
   assert.equal(SPIKE_SCOPE.totalCap, 3000);
   assert.deepEqual(SPIKE_SCOPE.subBudgets, SUB_BUDGETS);
   assert.equal(PIPELINE_SCOPE.ledgerPath, path.join(REPO, "data/raw/pipeline/ledger.jsonl"));
-  assert.equal(PIPELINE_SCOPE.totalCap, 215_000);
-  assert.deepEqual({ ...PIPELINE_SCOPE.subBudgets }, { capture: 6000, tokenpools: 80_000, graduation: 3000, ohlcv: 125_000,
+  assert.equal(PIPELINE_SCOPE.totalCap, 230_000);
+  assert.deepEqual({ ...PIPELINE_SCOPE.subBudgets }, { capture: 6000, tokenpools: 85_000, graduation: 3000, ohlcv: 135_000,
     tokeninfo: 6000, naive: 1000, demo: 4000, stability: 300, meta: 50 });
   // separate ledgers in separate folders, so locks and raw files are separate too
   assert.notEqual(path.dirname(SPIKE_SCOPE.ledgerPath), path.dirname(PIPELINE_SCOPE.ledgerPath));
@@ -400,13 +400,13 @@ test("exhausting the spike scope does not affect the pipeline, and vice versa", 
   assert.equal(lines(s.spike.ledgerPath), 3000);
 });
 
-test("pipeline cap is 215000, not the spike's 3000", async () => {
+test("pipeline cap is 230000, not the spike's 3000", async () => {
   const s = testScopes();
   seedAt(s.pipeline.ledgerPath, 3000, "ohlcv");
   const pc = scoped(s.pipeline, fakeFetch([200]));
   await pc.get("/x", {}, "ohlcv"); // 3000 calls used: a spike-sized cap would stop here
-  seedAt(s.pipeline.ledgerPath, 215_000 - 3001, "ohlcv");
-  await assert.rejects(pc.get("/x", {}, "meta"), /pipeline cap reached: 215000\/215000/);
+  seedAt(s.pipeline.ledgerPath, 230_000 - 3001, "ohlcv");
+  await assert.rejects(pc.get("/x", {}, "meta"), /pipeline cap reached: 230000\/230000/);
   assert.equal(calls.length, 1);
 });
 

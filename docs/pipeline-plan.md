@@ -114,8 +114,9 @@ Costes unitarios:
 
 ### Topes (R2). En `budget.ts` **no se cambian hasta después de la prueba del 6-dic**
 
-**Aplicados el 6-dic** (tras la prueba; sustituyen a la columna "Tope R2"): total **215.000** · tokenpools **80.000** · graduation **3.000** ·
-ohlcv **125.000** · tokeninfo 6.000 · el resto igual. Encaje con el `o` medido: § H-TM → Resultado.
+**Aplicados el 6-dic** (tras la prueba; sustituyen a la columna "Tope R2"): total **230.000** · tokenpools **85.000** · graduation **3.000** ·
+ohlcv **135.000** · tokeninfo 6.000 · el resto igual (subidos de 215.000 / 80.000 / 125.000 tras el dry-run, para que quepa el `o` alto
+y las páginas 2). Encaje con el `o` medido: § H-TM → Resultado.
 
 | Subpresupuesto | Tope actual | Tope R2 | Necesario | ¿Cabe? |
 |---|---|---|---|---|
@@ -210,6 +211,9 @@ Fuentes: `data/derived/htm/htm-report.{json,md}` (`htm-compare.ts`) y `data/deri
   - **Esta cifra no justifica por sí sola no usar R1:** con estos datos, R1 no habría perdido ningún token. La decisión de pedirlo para todos
     compra cobertura (cota superior ~1,7 % de los no graduados) a cambio de ~46.700 llamadas más que R1 en los dos lotes [inferido:
     tokenpools 76.673 frente a 29.993 de R1, § c].
+  - **Decisión (Alejandro, 6-dic): se mantiene `tokens/{mint}/pools` para todos.** Motivos: R1 necesitaría código nuevo a 4 días de la
+    descarga; el coste (~46.700 créditos, ~1,9 h nocturnas a 420 RPM) cabe; da cobertura total en vez de una cota. El dato "0 de 222"
+    se publica tal cual.
 - [medido] **`o` ponderado por la población del lote:** lote 1 (12-02, 28.470 tokens) **0,159** (alto 0,281) · lote 2 (12-04 + capturas 3 y 4,
   48.203 tokens [inf]: las capturas 3 y 4 se reparten con la mezcla de launchpads de 12-04) **0,149** (alto 0,297).
 
@@ -225,8 +229,9 @@ Fuentes: `data/derived/htm/htm-report.{json,md}` (`htm-compare.ts`) y `data/deri
 - **Presupuesto de los dos lotes juntos** (más lo gastado: 1.600 en total, 12 graduation · 411 tokenpools · 431 ohlcv):
   - con `o` medido, cabe: graduation 2.653 / 3.000 · tokenpools 77.084 / 80.000 · ohlcv 116.326 / 125.000 · total 196.809 / 215.000
     (más token info ≤ 5.500 y capturas 3 y 4 ~1.950 → ~204.300);
-  - **con `o` alto, ohlcv NO cabe: 126.940 / 125.000 (−1.940)**, y el total queda en ~215.000 con token info y capturas;
-  - tokenpools solo deja 2.916 de margen, y las páginas 2 de `tokens/{mint}/pools` no se cuentan (0 de 300 en la prueba).
+  - **con `o` alto, ohlcv NO cabía en 125.000: 126.940 (−1.940)**, y el total quedaba en ~215.000 con token info y capturas. Con los topes
+    nuevos (135.000 y 230.000) cabe: ohlcv 126.940 / 135.000 · total ~215.000 / 230.000;
+  - tokenpools: 77.084 / 85.000 con los topes nuevos (antes 2.916 de margen sobre 80.000), y las páginas 2 de `tokens/{mint}/pools` no se cuentan (0 de 300 en la prueba).
   - Los destinos se estiman con las tasas de graduación de spike.md § e hasta que se conoce `pools/multi`.
 
 ### Plan B (reserva, no se aplica ahora)
