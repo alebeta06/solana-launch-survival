@@ -50,3 +50,17 @@ describe("methodology lists the signals dropped before testing, from signals.jso
     for (const t of ["Synthetic candidate", "synthetic reason", "synthetic datum 7 of 9"]) expect(container.textContent).toContain(t);
   });
 });
+
+describe("chain view states its population (the census) and its n apart from the KM n", () => {
+  it("census date and n from chain.json; KM n from km.json", () => {
+    const ch = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures/chain.json"), "utf8"));
+    ch.meta.n = 4321;
+    ch.meta.params = { census_files: ["data/raw/rpc/census-2000-01-02.jsonl"] };
+    const { container } = render(<ChainView chain={ch} kmN={765} />);
+    const t = container.querySelector(".population")!.textContent!;
+    expect(t).toContain("census of 2000-01-02");
+    expect(t).toContain("4,321 mints");
+    expect(t).toContain("pilot tokens included");
+    expect(t).toContain("Kaplan-Meier: 765 tokens");
+  });
+});

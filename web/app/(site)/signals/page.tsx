@@ -11,7 +11,7 @@ export default function Signals() {
       <SignalsView signals={dataOf(loadFinding("signals"))} />
       <section>
         <h2>What the chain shows (Token-2022)</h2>
-        <ChainView chain={dataOf(loadFinding("chain"))} />
+        <ChainView chain={dataOf(loadFinding("chain"))} kmN={dataOf(loadFinding("km"))?.meta.n ?? null} />
       </section>
     </>
   );

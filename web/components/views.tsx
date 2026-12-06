@@ -213,10 +213,20 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
 }
 
 // ---- On-chain census (F1) ----------------------------------------------------------------------------------------
-export function ChainView({ chain }: { chain: ChainFile | null }) {
+/** Census dates from meta.params.census_files (".../census-YYYY-MM-DD.jsonl"). */
+const censusDates = (params: Record<string, unknown>): string[] => {
+  const f = params.census_files;
+  return Array.isArray(f) ? f.flatMap((x) => (typeof x === "string" ? (/census-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(x)?.[1] ?? []) : [])) : [];
+};
+
+export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: number | null }) {
   if (!chain) return <NoData what="On-chain census" />;
+  const dates = censusDates(chain.meta.params);
   return (
     <div className="stack">
+      <p className="population">Population: the on-chain census of {dates.length ? dates.join(", ") : num(null)} —{" "}
+        {num(chain.meta.n)} mints, every mint in the captured cohorts (pilot tokens included). It is not the survival population
+        (Kaplan-Meier: {kmN === undefined || kmN === null ? num(null) : `${num(kmN)} tokens`}).</p>
       <TableWrap><table className="numeric">
         <thead><tr><th>Launchpad</th><th>Mints</th><th>Token-2022</th><th>Mint/freeze active</th><th>Transfer fee &gt; 0</th>
           <th>Transfer hook</th><th>Perm. delegate</th><th>Close auth.</th><th>Default state</th></tr></thead>
