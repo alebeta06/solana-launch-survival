@@ -124,3 +124,35 @@ Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sa
    con `reserve_in_usd`?
 2. Si `top_pools` puede traer más de un pool en algún caso (en 402 de 402 trae uno).
 3. Si los 10 pools de `pumpswap` son la migración real del token o un pool de terceros. No se ha mirado on-chain.
+
+---
+
+## F4 · Reviviscencias: casi ninguna en la cohorte, 40 de 50 en la cola de 30 d de megafilter (2026-12-06)
+
+**Estado: pendiente de revisión.** Fuente: `data/derived/test/revivals.json` (`scripts/pipeline/revivals.ts`, 0 llamadas), que lee
+`data/raw/pilot/death-recompute.json`, `data/derived/test/{tokens,series}.jsonl` (`derive.ts`) y `data/raw/pipeline/naive/naive-summary.json`.
+Reviviscencia = hora sostenida después de h\* + 48. "En riesgo" = muerto con más de 48 h observadas después de h\*. Regla principal
+(X = $10), margen 0.
+
+### Qué se ha medido
+
+| Cifra | Etiqueta | Evidencia |
+|---|---|---|
+| **Piloto: 1 de 186** muertos en riesgo reviven (0,5 %). Mediana de horas observadas después de h\* + 48: 69. | [medido] | `revivals.json` → `pilot` |
+| **Prueba de punta a punta (run/test, 50 por launchpad, cohorte 12-02): 0 de 295** muertos en riesgo. Mediana de horas observadas después de h\* + 48: **112**, más que el piloto. | [medido] | `revivals.json` → `cohort` |
+| Después de h\* + 48, en run/test: **38 de 295** tienen algún volumen, pero solo **1** tiene alguna hora con ≥ $1, y el **máximo de 24 h es $5,51** (una hora sostenida necesita $10). | [medido] | `cohort.after_quiet_window` |
+| **Cola de 30 d de megafilter (pump-fun, n = 50 con OHLCV): 40 de 50** con reviviscencias; los 50 muertos por la regla. | [medido] | `megafilter_tail_30d`; F2 |
+
+### Lectura
+
+- [inferido] En la cohorte, lo que queda después de la muerte es polvo: hay volumen, pero no llega al umbral de una hora sostenida.
+  La ausencia de reviviscencias no se debe a observar poco: run/test se observa más tiempo que el piloto.
+- [inferido] **Megafilter selecciona a los que reviven**: lo que sigue listando a los 30 d está muy enriquecido en tokens que volvieron
+  a tener actividad. Un estudio hecho sobre esa cola vería "resurrecciones" que en la cohorte casi no existen.
+
+### Por verificar
+
+1. **Edad distinta:** los tokens de la cola tenían ~30 d (~720 h) para revivir; los de run/test, como mucho ~260 h observadas. Parte
+   de la diferencia puede ser tiempo y no selección. Con la descarga final (seguimiento de hasta 14 d) se puede comparar a igual edad,
+   pero no a 30 d.
+2. n pequeño: 295 y 186 en la cohorte, 50 en la cola, y la cola es solo de pump-fun.
