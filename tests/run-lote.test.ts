@@ -167,7 +167,10 @@ test("run.ts fixes a lote's selection: same rows → ok, other rows → refused"
   assert.throws(() => lockSelection(runDir(), w.rows.slice(1)), /another selection/);
 });
 
-test("run.ts defaults: 4 in flight", async () => {
+test("run.ts defaults: 4 in flight, stage 2 tp; tm refused", async () => {
   const { parseArgs } = await import("../scripts/pipeline/run.js");
   assert.equal(parseArgs(["--lote", "x"]).concurrency, 4);
+  assert.equal(parseArgs(["--lote", "x"]).stage2, "tp");
+  assert.equal(parseArgs(["--lote", "x", "--stage2", "both"]).stage2, "both");
+  assert.throws(() => parseArgs(["--lote", "x", "--stage2", "tm"]), /tp or both/);
 });

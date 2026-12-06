@@ -1,6 +1,8 @@
 // Execution pipeline, stages 1 → 1b → 2 → 3 (+ 3b) by blocks of 50 (docs/pipeline-plan.md § a, d, e, f).
 //   node --import tsx scripts/pipeline/run.ts --lote <name> [--dry-run] [--limit N] [--seed S] [--cohort 12-02]…
-//        [--stage2 tm|tp|both] [--tokeninfo N] [--concurrency K] [--sink derived]
+//        [--stage2 tp|both] [--tokeninfo N] [--concurrency K] [--sink derived]
+// --stage2: tp (default) = tokens/{mint}/pools for every token (H-TM rejected on 6-dic, data/derived/htm/htm-report.md);
+// both = tp + tokens/multi (only to feed htm-compare.ts). tokens/multi alone (tm) is not offered here.
 // Input: data/raw/pipeline/run/<lote>/population.jsonl (scripts/pipeline/population.ts). Output: checkpoints in the same folder.
 // --dry-run reads the checkpoints and the ledger only: it never creates the HTTP client.
 // Exit codes: 0 done · 1 error/interrupted · 2 budget cap · 3 consecutive 429. Ctrl+C once = stop launching (in-flight calls
@@ -16,7 +18,7 @@ import { planLote, runLote, tokeninfoSample, type Plan, type Stage2 } from "./li
 export interface Args { lote: string; dryRun: boolean; limit?: number; seed: number; cohorts: string[]; stage2: Stage2; tokeninfo: number; concurrency: number; sink: "derived" }
 
 export function parseArgs(argv: string[]): Args {
-  const a: Args = { lote: "", dryRun: false, seed: 20261206, cohorts: [], stage2: "tm", tokeninfo: 0, concurrency: 4, sink: "derived" };
+  const a: Args = { lote: "", dryRun: false, seed: 20261206, cohorts: [], stage2: "tp", tokeninfo: 0, concurrency: 4, sink: "derived" };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!, v = argv[i + 1];
     const need = () => { if (v === undefined) throw new Error(`${k} needs a value`); i++; return v; };
@@ -25,7 +27,7 @@ export function parseArgs(argv: string[]): Args {
     else if (k === "--limit") a.limit = Number(need());
     else if (k === "--seed") a.seed = Number(need());
     else if (k === "--cohort") a.cohorts.push(need());
-    else if (k === "--stage2") { const s = need(); if (s !== "tm" && s !== "tp" && s !== "both") throw new Error("--stage2 must be tm, tp or both"); a.stage2 = s; }
+    else if (k === "--stage2") { const s = need(); if (s !== "tp" && s !== "both") throw new Error("--stage2 must be tp or both (tokens/multi alone was rejected as H-TM: see data/derived/htm/htm-report.md)"); a.stage2 = s; }
     else if (k === "--tokeninfo") a.tokeninfo = Number(need());
     else if (k === "--concurrency") a.concurrency = Number(need());
     else if (k === "--sink") { const s = need(); if (s !== "derived") throw new Error("--sink: only 'derived' exists until stages 4–6 are written (never data/findings from a test)"); a.sink = s; }
