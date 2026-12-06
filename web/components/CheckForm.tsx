@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { MINT_RE } from "@/lib/mint";
+import { CheckResult } from "./CheckResult";
 
 type Result = { status: number; body: unknown } | null;
 
@@ -16,7 +17,7 @@ export function CheckForm() {
     setBusy(true);
     try {
       const r = await fetch("/api/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mint: mint.trim() }) });
-      setResult({ status: r.status, body: await r.json() });
+      setResult({ status: r.status, body: await r.json().catch(() => ({ message: `Error ${r.status}` })) });
     } finally { setBusy(false); }
   }
 
@@ -29,9 +30,7 @@ export function CheckForm() {
         <button type="submit" disabled={!valid || busy}>Check</button>
       </div>
       {mint.length > 0 && !valid && <p className="nodata">A Solana mint is base58, 32–44 characters.</p>}
-      {result && (
-        <p role="status">{result.status === 501 ? "Pending: the live lookup is not implemented yet." : `Response ${result.status}`}</p>
-      )}
+      {result && <CheckResult http={result.status} body={result.body} />}
     </form>
   );
 }
