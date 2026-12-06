@@ -89,3 +89,38 @@ los otros pools del token.
 1. Que el conteo por edad se mantenga en otros días de calendario. Es una sola lectura, y el ritmo de lanzamientos cambia de un día a otro.
 2. Por qué meteora-dbc no es monótona entre 7 y 14 d.
 3. Cuánto pesan los otros pools del token (`/tokens/{mint}/pools`) en la regla y en "activo ahora". Aquí solo se cuentan la curva y el destino.
+
+---
+
+## F3 · `tokens/multi?include=top_pools` devuelve un solo pool por token (prueba H-TM, 2026-12-06)
+
+**Estado: pendiente de revisión.** Fuentes: `data/derived/htm/htm-report.{json,md}` (`scripts/pipeline/htm-compare.ts`, generado el
+2026-12-06T18:40:25Z) y `data/derived/htm/o-by-launchpad.json` → `tokens_multi_top_pool` (`scripts/pipeline/o-measure.ts`, 0 llamadas).
+Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sample.json`, no es una tasa) y 300 aleatorios, 50 por launchpad
+(cohorte 12-02). Para cada token se pidieron `tokens/multi/{50 mints}?include=top_pools&include_inactive_source=true` y
+`tokens/{mint}/pools?include_inactive_source=true`, con segundos o minutos de diferencia.
+
+### Qué se ha medido
+
+| Cifra | Etiqueta | Evidencia |
+|---|---|---|
+| **`top_pools` trae 1 solo pool en 402 de 402 tokens.** | [medido] | `htm-report.json` → `n.tm_single_top_pool`; `o-by-launchpad.json` → `tokens_multi_top_pool.single_top_pool`. |
+| Ese pool es la curva en 289, el destino de la graduación en 103 y **otro pool en 10** (el token es la base en los 10). | [medido] | `tokens_multi_top_pool.by_role`. |
+| **Los 10 son de meteora-dbc y su pool es de `pumpswap`** (4 de los aleatorios y 6 de la muestra forzada). | [medido] | `tokens_multi_top_pool.neither_curve_nor_destination[]` (mint, pool, dex). |
+| Hay pools extra con volumen (token como base, ni curva ni destino, OHLCV > 0) en 43 tokens. **`tokens/multi` no lista ninguno de ellos en 33 de los 43**; `tokens/{mint}/pools` no pierde ninguno. | [medido] | `htm-report.json` → `n.with_volume_outside`, `decision.k_missed_by_tm`, `n.missed_by_tp`; lista en `discrepancies[]`. |
+| El pool de `top_pools` coincide con el de mayor `reserve_in_usd` de `tokens/{mint}/pools` en **358 de 402**. | [medido] | `tokens_multi_top_pool.top_is_max_reserve_in_tp`. |
+
+### Lectura
+
+- [inferido] `top_pools`, pese al plural, da **un** pool, el que la doc describe como "el más líquido". Si un estudio sacara los pools de cada
+  token de ahí, perdería el volumen de los demás pools: aquí, 33 de los 43 tokens que lo tienen.
+- [inferido] En 10 tokens de meteora-dbc, el pool que CoinGecko da como principal no es el del launchpad ni su destino, sino uno de `pumpswap`
+  creado aparte. Para esos tokens, la curva y el destino no cuentan toda la historia.
+- Consecuencia para el pipeline (decisión de Alejandro, 6-dic): `tokens/{mint}/pools` para todos los tokens (`docs/pipeline-plan.md` § H-TM → Resultado).
+
+### Por verificar
+
+1. Por qué no coincide con la mayor reserva en 44 de 402. ¿Es la diferencia de tiempo entre las dos llamadas o "más líquido" no se mide
+   con `reserve_in_usd`?
+2. Si `top_pools` puede traer más de un pool en algún caso (en 402 de 402 trae uno).
+3. Si los 10 pools de `pumpswap` son la migración real del token o un pool de terceros. No se ha mirado on-chain.
