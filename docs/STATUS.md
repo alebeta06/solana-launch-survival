@@ -1,4 +1,4 @@
-# STATUS — 2026-12-05 (día 4, cierre de sesión)
+# STATUS — 2026-12-06 (día 5, cierre de sesión)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -15,7 +15,8 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Supervivencia** (`src/survival/`, funciones puras): `km.ts` (Kaplan-Meier, empates muerte antes que censura, IC Greenwood log-log,
   "sin dato" con < 30 en riesgo, pesos de frecuencia y de muestreo), `logrank.ts` (k grupos), `landmark.ts` (P2, L = 1 h) y
   `signals.ts` (precisión, recall, n, KM por grupo, log-rank y nº de señales probadas; nunca un promedio).
-- **`npm test`: 76 de 76** (`deathOf` 21, `cg` 29, `helius` 12, supervivencia 14), sin red. Mutaciones detectadas: 11 de 11 en `deathOf`,
+- **`npm test`: 154 de 154** y **web 75 de 75** (6-dic), sin red. Mutaciones de hoy: 14 de 14 en señales/chain, 1 de 1 en la metodología de la web.
+- (Día 4: `npm test` 76 de 76, `deathOf` 21, `cg` 29, `helius` 12, supervivencia 14.) Mutaciones detectadas: 11 de 11 en `deathOf`,
   8 de 8 en supervivencia, 7 de 7 en scopes, 5 de 5 en Helius y 2 de 2 en el test de concurrencia.
 - **Cohortes**: captura 1 `data/raw/snapshots/cohorts-2026-12-02.jsonl` (29.241 pools; 28.770 en el análisis) y **captura 2**
   `cohorts-2026-12-04.jsonl` (**10.467** pools nuevos), combinables (misma fracción de pump-fun). Script: `scripts/pipeline/capture-cohorts.ts`.
@@ -27,7 +28,26 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
 
-## Hecho hoy (día 4, 5-dic; 160 llamadas de CoinGecko, 0 de Helius)
+## Hecho hoy (día 5, 6-dic; 886 llamadas de CoinGecko, 0 de Helius)
+
+- **Prueba de punta a punta (run/test)**: 50 tokens por launchpad de la cohorte 12-02 (pilotos excluidos), 884 llamadas de `pipeline`
+  (tokenpools 411 · ohlcv 431 · graduation 12 · tokeninfo 30) + 2 de `/key` (spike/meta). H-TM rechazada: `tokens/{mint}/pools` para
+  todos (`docs/pipeline-plan.md` § H-TM). Topes nuevos: pipeline 230.000 (tokenpools 85.000 · graduation 3.000 · ohlcv 135.000);
+  limiter a 450 RPM con 4 llamadas en paralelo.
+- **Etapas 4–6 sin red** (`scripts/pipeline/derive.ts --lote test` → `data/derived/test/`, fuera del repo): series, `deathOf`, KM
+  (Greenwood; bootstrap por página en pump-fun; IC binomial exacto donde Greenwood no está definido) y la matriz "obvia frente a
+  correcta". `km.json` lleva X = $10 (principal) y X = $100 (sensibilidad); el umbral X es un parámetro de `deathOf`. Regresión del
+  piloto: 0 diferencias. [medido] run/test: 295 muertos, 5 censurados; los 30 horizontes de KM, "sin dato" (50 por launchpad).
+- **F4 (pendiente de revisión)**: reviviscencias 1 de 186 (piloto) y 0 de 295 (run/test) frente a 40 de 50 en la cola de 30 d de
+  megafilter (`docs/FINDINGS.md`; `scripts/pipeline/revivals.ts`).
+- **Plan de señales aprobado con decisiones** (`docs/signals-plan.md`): m = 14 (S1 token2022 ×3, S2 transfer_fee ×3, Q1 vol_h0_high ×6,
+  Q2 graduated_1h ×2), umbral 0,05/14; S3 fuera por fuga; las descartadas de antemano van a la metodología y no cuentan en m.
+- **`signals.json` y `chain.json`** (`scripts/pipeline/derive-signals.ts --lote test`, 0 llamadas), validados con el esquema de la web.
+  En run/test los 14 pares salen "no testable" (< 30 por grupo), como se esperaba. `chain.json` cuadra con el resumen del censo en las
+  6 launchpads. `census.ts` ahora solo pide los mints que no están en ningún `census-*.jsonl` (`plan` hoy: 0 que pedir).
+- `data/derived/` fuera del repo (`.gitignore`).
+
+## Hecho el día 4 (5-dic; 160 llamadas de CoinGecko, 0 de Helius)
 
 - **Sonda de indexación reciente, relectura** (spike.md § h; 10 llamadas de `stability`, 18:57Z): [medido] **sin indexación tardía**.
   0 velas nuevas en horas ya terminadas el día 0, 0 en la hora que estaba en curso, 0 cambiadas y 0 desaparecidas en los 10 pools.
@@ -103,10 +123,10 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 ## Qué falta
 
 **Siguiente:**
-- **Pipeline de ejecución** (las funciones de KM, log-rank, landmark y señales ya están hechas desde el día 4): tokenpools →
-  `pools/multi` con reserva → OHLCV → series por token → `deathOf` → KM y señales → `data/findings/*.json`. Tiene que ser reanudable
-  y estar probado con una muestra pequeña **antes de la noche del 10**.
-- **Esqueleto de la web** si da tiempo.
+- Revisión de Alejandro: F3, F4 y los puntos abiertos de `docs/signals-plan.md` (bootstrap con la S de KM sin mínimo en riesgo;
+  pesos de pump-fun si su fracción cambia entre cohortes; p del log-rank en pares no testables).
+- **Captura 3 + lectura 2 (8-dic)**; después `census.ts plan|run` con las cohortes nuevas (~380 llamadas `rpc`/`contrast` [inferido]).
+- Página "comprobar un token" y web completa con datos de prueba.
 
 **Calendario**
 
@@ -114,7 +134,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 |---|---|
 | 4 (hecho) | estabilidad (lectura 1), scopes, captura 2, sonda reciente, Helius, **censo on-chain, F1, KM/log-rank/landmark/señales, censura en h\*** |
 | 5 (hecho) | relectura de la sonda, corrección de la lectura 1 (27 de 40), **"obvia frente a correcta" (b) y diseño de (a)**, F2 |
-| 6 | **prueba pequeña del pipeline** (≤ 1.500 llamadas de `pipeline`): `/key`, hipótesis H-TM (`tokens/multi`), 50 tokens por launchpad de punta a punta (mide `o` y las llamadas por minuto en paralelo). Plan: `docs/pipeline-plan.md` |
+| 6 (hecho) | **prueba pequeña del pipeline** (≤ 1.500 llamadas de `pipeline`): `/key`, hipótesis H-TM (`tokens/multi`), 50 tokens por launchpad de punta a punta (mide `o` y las llamadas por minuto en paralelo). Plan: `docs/pipeline-plan.md` |
 | 7–8 | pipeline completo y reanudable, topes definitivos en `budget.ts` tras la prueba, **captura 3 + lectura 2 (8-dic)** y "comprobar un token" |
 | 9–10 | web completa; **noche del 10: descarga final, lote 1 (cohorte 12-02)** |
 | 11–12 | **captura 4 + lectura 3 (11-dic)**, después **descarga final, lote 2 (12-04 + capturas 3 y 4)** y análisis |
@@ -173,12 +193,13 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 
 | Ledger | Total | Detalle | Estados |
 |---|---|---|---|
-| spike (`data/raw/spike/ledger.jsonl`) | **2.649 de 3.000** | meta 3 · a 2 · b 193 · g 73 · c 148 · snap 1.525 · d 90 · e 34 · f 120 · h 80 · pilot 381 | 2.648 × 200, 1 × 400 |
-| pipeline (`data/raw/pipeline/ledger.jsonl`) | **716 de 150.000** | capture 546 de 6.000 · stability 20 de 300 · naive 150 de 1.000 | 716 × 200 |
+| spike (`data/raw/spike/ledger.jsonl`) | **2.651 de 3.000** | meta 5 · a 2 · b 193 · g 73 · c 148 · snap 1.525 · d 90 · e 34 · f 120 · h 80 · pilot 381 | 2.650 × 200, 1 × 400 |
+| pipeline (`data/raw/pipeline/ledger.jsonl`) | **1.600 de 230.000** | capture 546 · stability 20 · naive 150 · tokenpools 411 · ohlcv 431 · graduation 12 · tokeninfo 30 | 1.600 × 200 |
 | rpc (`data/raw/rpc/ledger.jsonl`) | **399 de 5.000** | contrast 398 de 3.000 · meta 1 de 50 | 399 × 200 |
 
+- Día 5 (6-dic): pipeline 884 (run/test), spike 2 (`/key`), rpc 0. Ningún 401/403/429.
 - Día 4: pipeline 160 (stability 10, naive 150), spike 0 y rpc 0. Día 3: spike 40 (`h`, lectura 1), pipeline 556 y rpc 399. Ningún 401/403/429. La tarea de supervivencia y el cambio de censura no gastan llamadas.
-- `/key` no se ha leído hoy; la última lectura (2026-12-03T18:10:42Z) daba 497.777 créditos restantes de CoinGecko.
+- `/key` se leyó el 6-dic (2 llamadas, en `data/raw/spike/`); la lectura anterior (2026-12-03T18:10:42Z) daba 497.777 créditos restantes.
 
 ## Datos y copia de seguridad
 
