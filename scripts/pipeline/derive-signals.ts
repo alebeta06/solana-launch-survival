@@ -9,6 +9,7 @@ import { SCHEMAS } from "../../web/lib/schemas.js";
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
 import { outDir } from "./derive.js";
+import { checkSamplingFractions } from "./lib/findings-out.js";
 import { buildChain, buildSignals, M_TESTS, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
   signalInputs, type CensusRow, type ContrastFRow } from "./lib/signals-out.js";
 import type { TokenRow } from "./lib/tokens.js";
@@ -58,6 +59,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   for (let i = 0; i < argv.length; i++) { if (argv[i] === "--lote" && argv[i + 1]) lote = argv[++i]!; else throw new Error(`unknown argument: ${argv[i]}`); }
   const dir = outDir(root, lote);
   const tokens = jsonl<TokenRow>(path.join(dir, "tokens.jsonl"));
+  const sampling = checkSamplingFractions(tokens); // throws → nothing written
   const series = new Map(jsonl<{ mint: string; h0: number; volumes: number[] }>(path.join(dir, "series.jsonl")).map((s) => [s.mint, s]));
   const census = loadCensus(root);
   const byMint = new Map(census.rows.map((c) => [c.mint, c]));
@@ -69,7 +71,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census.rows, census.files, spikeF), {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
     query: `${note}data/derived/${lote}/tokens.jsonl (deathOf, X = 10 USD) + series hour 0 + pools/multi completed_at + on-chain census (${census.files.join(", ")})`,
-    params: { lote, test_sample: isTest, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H },
+    params: { lote, test_sample: isTest, pumpfun_fractions: sampling.by_cohort, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H },
       min_group: MIN_GROUP, m: M_TESTS, page_bootstrap: { ...SIGNAL_BOOTSTRAP, launchpads: ["pump-fun"] },
       pairs: SIGNAL_DEFS.map((d) => ({ id: d.id, question: d.question, launchpads: d.launchpads })), plan: "docs/signals-plan.md" },
   }));

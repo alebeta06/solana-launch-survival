@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { SCHEMAS } from "../../web/lib/schemas.js";
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
-import { buildKm, buildNaive, rawHorizons, type MegafilterWindow } from "./lib/findings-out.js";
+import { buildKm, buildNaive, checkSamplingFractions, rawHorizons, type MegafilterWindow } from "./lib/findings-out.js";
 import type { PopulationRow } from "./lib/population.js";
 import { deriveLote, MARGIN_H } from "./lib/tokens.js";
 
@@ -38,12 +38,13 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()): 
   const rows = fs.readFileSync(path.join(runDir, "run-rows.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as PopulationRow);
   const dir = outDir(root, lote);
   const { series, tokens } = deriveLote(runDir, rows);
+  const sampling = checkSamplingFractions(tokens); // throws → nothing written
 
   const generated_at = now().toISOString();
   const isTest = lote === "test";
   const meta = { schema_version: 1 as const, generated_at, generator: "scripts/pipeline/derive.ts",
     query: `${isTest ? TEST_NOTE + ". " : ""}OHLCV hour (curve until completion hour, destination from it, extra pools of tokens/{mint}/pools) + pools/multi of the same block; data/raw/pipeline/run/${lote}`,
-    params: { lote, test_sample: isTest, sample: isTest ? "50 random per launchpad (limitPerLaunchpad, seed 20261206)" : "lote population", margin_h: MARGIN_H, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
+    params: { lote, test_sample: isTest, sample: isTest ? "50 random per launchpad (limitPerLaunchpad, seed 20261206)" : "lote population", margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
   const naiveCounts = path.join(root, "data/raw/pipeline/naive/naive-counts.json");
   const windows: MegafilterWindow[] = fs.existsSync(naiveCounts) ? (JSON.parse(fs.readFileSync(naiveCounts, "utf8")).windows as MegafilterWindow[]) : [];
   const km = SCHEMAS.km.parse(buildKm(tokens, meta)); // throws → nothing written

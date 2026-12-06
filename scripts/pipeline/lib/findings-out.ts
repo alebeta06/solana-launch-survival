@@ -14,6 +14,30 @@ export const BOOTSTRAP = { B: 2000, seed: 20261206 } as const;
 /** Launchpads sampled by megafilter page (bootstrap by page); the rest are full enumerations (Greenwood). */
 export const PAGE_SAMPLED = new Set(["pump-fun"]);
 
+/** Max relative spread (max − min) / min of the pump-fun sampling fractions for unweighted rows (docs/signals-plan.md, decision 8). */
+export const MAX_FRACTION_SPREAD = 0.1;
+
+/**
+ * KM and the signals use unweighted rows. That is only valid while every capture in the lote sampled pump-fun at about the same
+ * fraction. Fraction of a token = 1 / weight. Throws (never weights in silence) when the spread exceeds MAX_FRACTION_SPREAD.
+ */
+export function checkSamplingFractions(tokens: readonly TokenRow[]): { by_cohort: Record<string, number>; relative_spread: number } {
+  const by_cohort: Record<string, number> = {};
+  for (const t of tokens) {
+    if (!PAGE_SAMPLED.has(t.launchpad)) continue;
+    const f = 1 / t.weight;
+    const prev = by_cohort[t.cohort];
+    if (prev !== undefined && Math.abs(prev - f) > 1e-12) throw new Error(`sampling: cohort ${t.cohort} has two pump-fun fractions (${prev}, ${f})`);
+    by_cohort[t.cohort] = f;
+  }
+  const fs = Object.values(by_cohort);
+  const relative_spread = fs.length ? (Math.max(...fs) - Math.min(...fs)) / Math.min(...fs) : 0;
+  if (relative_spread > MAX_FRACTION_SPREAD + 1e-9) // float tolerance: exactly 10 % passes
+    throw new Error(`sampling: pump-fun fractions differ by ${(100 * relative_spread).toFixed(1)} % relative between captures `
+      + `(${JSON.stringify(by_cohort)}) > ${100 * MAX_FRACTION_SPREAD} %: unweighted KM and signals are not valid; weight km.json and the signals (decision 8 of docs/signals-plan.md)`);
+  return { by_cohort, relative_spread };
+}
+
 type Meta = KmFile["meta"];
 type KmPoint = KmFile["variants"][number]["launchpads"][number]["curve"][number];
 

@@ -59,6 +59,17 @@ test("end to end (simulated lote): writes only data/derived/test, km.json and na
   assert.equal(fs.readdirSync(out).some((f) => f.includes(".tmp-")), false, "no temporary left");
 });
 
+test("derive fails (writes nothing) when pump-fun fractions differ > 10 % between captures", async () => {
+  const { runDir, rows } = await fakeLote(dir, 12);
+  const pf = rows.map((r, i) => {
+    const f = i % 2 ? 0.0375 : 0.05;
+    return { ...r, launchpad: "pump-fun", cohort: i % 2 ? "2026-12-02" : "2026-12-08", page: i, cluster: `c:${i}`, sampling_fraction: f, weight: 1 / f };
+  });
+  fs.writeFileSync(path.join(runDir, "run-rows.jsonl"), pf.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  assert.throws(() => main(["--lote", "test"], dir), /pump-fun fractions differ by 33\.3 % relative/);
+  assert.equal(fs.existsSync(path.join(dir, "data/derived/test")), false, "nothing written");
+});
+
 test("outDir: only under data/derived", () => {
   assert.equal(outDir("/r", "test"), path.resolve("/r/data/derived/test"));
   assert.throws(() => outDir("/r", "../findings"), /--lote/);

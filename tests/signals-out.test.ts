@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { clusterBootstrapDiffS, rng } from "../src/survival/bootstrap.js";
-import { ALPHA } from "../scripts/pipeline/lib/findings-out.js";
+import { ALPHA, checkSamplingFractions } from "../scripts/pipeline/lib/findings-out.js";
 import { buildChain, buildSignals, graduated1hOf, M_TESTS, signalInputs, signalValues, token2022Of, transferFeeOf,
   type CensusRow, type SignalInputs } from "../scripts/pipeline/lib/signals-out.js";
-import { loadCensus } from "../scripts/pipeline/derive-signals.js";
+import { loadCensus, main as deriveSignals } from "../scripts/pipeline/derive-signals.js";
+import os from "node:os";
 import type { TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import { SCHEMAS } from "../web/lib/schemas.js";
 
@@ -244,4 +245,27 @@ test("pump-fun: the page-bootstrap CI is taken at 1 − 0.05/14, not at 95 %", (
   const at = (alpha: number) => clusterBootstrapDiffS(g, 1, { B: 4000, seed: b.seed, alpha });
   assert.notDeepEqual([at(thr).lower, at(thr).upper], [at(ALPHA).lower, at(ALPHA).upper]); // the case discriminates
   assert.deepEqual([b.ci_low, b.ci_high], [at(thr).lower, at(thr).upper]);
+});
+
+test("sampling fractions: ≤ 10 % relative spread passes; more fails with a clear message (never weights in silence)", () => {
+  const pf = (cohort: string, f: number) => tok({ launchpad: "pump-fun", cohort, weight: 1 / f });
+  const ok = checkSamplingFractions([pf("a", 0.0375), pf("a", 0.0375), pf("b", 0.04125), tok({ launchpad: "bags-fm", weight: 1 })]);
+  assert.ok(Math.abs(ok.relative_spread - 0.1) < 1e-9);
+  assert.deepEqual(Object.keys(ok.by_cohort).sort(), ["a", "b"]);
+  assert.throws(() => checkSamplingFractions([pf("a", 0.0375), pf("b", 0.0415)]), /differ by 10\.7 % relative.*weight km\.json and the signals/);
+  assert.throws(() => checkSamplingFractions([pf("a", 0.0375), pf("a", 0.02)]), /two pump-fun fractions/);
+  assert.equal(checkSamplingFractions([tok({ launchpad: "meteora-dbc", weight: 1 })]).relative_spread, 0);
+});
+
+test("derive-signals fails (writes nothing) when pump-fun fractions differ > 10 %", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dsig-"));
+  try {
+    const d = path.join(root, "data/derived/x");
+    fs.mkdirSync(d, { recursive: true });
+    const ts = [tok({ launchpad: "pump-fun", cohort: "a", weight: 1 / 0.0375 }), tok({ launchpad: "pump-fun", cohort: "b", weight: 1 / 0.05 })];
+    fs.writeFileSync(path.join(d, "tokens.jsonl"), ts.map((t) => JSON.stringify(t)).join("\n") + "\n");
+    fs.writeFileSync(path.join(d, "series.jsonl"), "");
+    assert.throws(() => deriveSignals(["--lote", "x"], root), /pump-fun fractions differ by 33\.3 % relative/);
+    assert.deepEqual(fs.readdirSync(d).sort(), ["series.jsonl", "tokens.jsonl"]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
