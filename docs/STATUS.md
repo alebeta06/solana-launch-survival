@@ -15,7 +15,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Supervivencia** (`src/survival/`, funciones puras): `km.ts` (Kaplan-Meier, empates muerte antes que censura, IC Greenwood log-log,
   "sin dato" con < 30 en riesgo, pesos de frecuencia y de muestreo), `logrank.ts` (k grupos), `landmark.ts` (P2, L = 1 h) y
   `signals.ts` (precisión, recall, n, KM por grupo, log-rank y nº de señales probadas; nunca un promedio).
-- **`npm test`: 154 de 154** y **web 75 de 75** (6-dic), sin red. Mutaciones de hoy: 14 de 14 en señales/chain, 1 de 1 en la metodología de la web.
+- **`npm test`: 159 de 159** y **web 76 de 76** (6-dic), sin red. Mutaciones de hoy: 24 de 24 en señales/chain/derive, 3 de 3 en la web.
 - (Día 4: `npm test` 76 de 76, `deathOf` 21, `cg` 29, `helius` 12, supervivencia 14.) Mutaciones detectadas: 11 de 11 en `deathOf`,
   8 de 8 en supervivencia, 7 de 7 en scopes, 5 de 5 en Helius y 2 de 2 en el test de concurrencia.
 - **Cohortes**: captura 1 `data/raw/snapshots/cohorts-2026-12-02.jsonl` (29.241 pools; 28.770 en el análisis) y **captura 2**
@@ -40,10 +40,11 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   piloto: 0 diferencias. [medido] run/test: 295 muertos, 5 censurados; los 30 horizontes de KM, "sin dato" (50 por launchpad).
 - **F4 (pendiente de revisión)**: reviviscencias 1 de 186 (piloto) y 0 de 295 (run/test) frente a 40 de 50 en la cola de 30 d de
   megafilter (`docs/FINDINGS.md`; `scripts/pipeline/revivals.ts`).
-- **Plan de señales aprobado con decisiones** (`docs/signals-plan.md`): m = 14 (S1 token2022 ×3, S2 transfer_fee ×3, Q1 vol_h0_high ×6,
-  Q2 graduated_1h ×2), umbral 0,05/14; S3 fuera por fuga; las descartadas de antemano van a la metodología y no cuentan en m.
+- **Plan de señales aprobado con decisiones** (`docs/signals-plan.md`, decisiones 1–11): m = 12 (S1 token2022 ×3, S2 transfer_fee ×3,
+  Q1 vol_h0_high ×6), umbral 0,05/12; S3 y Q2 fuera antes de ver los datos reales; las descartadas de antemano van a la metodología
+  y no cuentan en m. Los pares no testables no publican p. `derive` falla si las fracciones de pump-fun difieren > 10 %.
 - **`signals.json` y `chain.json`** (`scripts/pipeline/derive-signals.ts --lote test`, 0 llamadas), validados con el esquema de la web.
-  En run/test los 14 pares salen "no testable" (< 30 por grupo), como se esperaba. `chain.json` cuadra con el resumen del censo en las
+  En run/test los 12 pares salen "no testable" (< 30 por grupo), como se esperaba. `chain.json` cuadra con el resumen del censo en las
   6 launchpads. `census.ts` ahora solo pide los mints que no están en ningún `census-*.jsonl` (`plan` hoy: 0 que pedir).
 - `data/derived/` fuera del repo (`.gitignore`).
 
@@ -123,8 +124,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 ## Qué falta
 
 **Siguiente:**
-- Revisión de Alejandro: F3, F4 y los puntos abiertos de `docs/signals-plan.md` (bootstrap con la S de KM sin mínimo en riesgo;
-  pesos de pump-fun si su fracción cambia entre cohortes; p del log-rank en pares no testables).
+- Revisión de Alejandro: F3 y F4 (pendientes).
 - **Captura 3 + lectura 2 (8-dic)**; después `census.ts plan|run` con las cohortes nuevas (~380 llamadas `rpc`/`contrast` [inferido]).
 - Página "comprobar un token" y web completa con datos de prueba.
 
