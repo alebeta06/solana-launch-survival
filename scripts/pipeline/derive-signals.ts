@@ -10,7 +10,7 @@ import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
 import { outDir } from "./derive.js";
 import { checkSamplingFractions } from "./lib/findings-out.js";
-import { buildChain, buildSignals, M_TESTS, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
+import { buildChain, buildSignals, M_TESTS, q1q2Overlap, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
   signalInputs, type CensusRow, type ContrastFRow } from "./lib/signals-out.js";
 import type { TokenRow } from "./lib/tokens.js";
 
@@ -33,7 +33,18 @@ export function loadCensus(root: string): { rows: CensusRow[]; files: string[] }
 const pct = (k: number, n: number) => `${((100 * k) / n).toFixed(2)} %`;
 
 /** Candidates dropped before any test (methodology): each with its reason and, where a file has it, its datum. */
-export function excludedBeforeTesting(census: readonly CensusRow[], censusFiles: readonly string[], spikeF: any) {
+/** Q1/Q2 overlap measured on run/test (data/derived/test), the datum of Q2's exclusion (decision 10), whatever the lote. */
+export function q2OverlapDatum(root: string): string {
+  const d = path.join(root, "data/derived/test");
+  if (!fs.existsSync(path.join(d, "tokens.jsonl")) || !fs.existsSync(path.join(d, "series.jsonl")))
+    throw new Error("Q2 exclusion datum needs run/test: run `derive.ts --lote test` first (data/derived/test/{tokens,series}.jsonl)");
+  const tokens = jsonl<TokenRow>(path.join(d, "tokens.jsonl"));
+  const series = new Map(jsonl<{ mint: string; h0: number; volumes: number[] }>(path.join(d, "series.jsonl")).map((s) => [s.mint, s]));
+  const ov = q1q2Overlap(tokens, signalInputs(tokens, series, new Map()));
+  return `run/test (data/derived/test, tokens alive at +1 h): same value of Q1 and Q2 in ${ov.map((o) => `${o.launchpad} ${o.same} of ${o.n}`).join(", ")}`;
+}
+
+export function excludedBeforeTesting(census: readonly CensusRow[], censusFiles: readonly string[], spikeF: any, q2Datum: string) {
   const active = census.filter((c) => c.mintAuthority || c.freezeAuthority).length;
   const hooks = census.filter((c) => (c.extensions ?? []).some((e) => e.extension === "transferHook"));
   const hookLps = [...new Set(hooks.map((c) => c.dex))].sort();
@@ -49,6 +60,8 @@ export function excludedBeforeTesting(census: readonly CensusRow[], censusFiles:
       "leakage: the token info is read at download time, days after creation, and these fields depend on what happened since", datum: "" },
     { id: "transfer_hook", label: "Token-2022 transfer hook", reason: `too rare: fewer than ${MIN_GROUP} per group in any launchpad`,
       datum: `${hooks.length} of ${census.length} mints (${pct(hooks.length, census.length)}), launchpads: ${hookLps.join(", ") || "none"}` },
+    { id: "graduated_1h", label: "Graduated before the end of hour 0 (Q2)", reason:
+      "redundant with Q1: graduating in the first hour requires volume (dropped before seeing the real data)", datum: q2Datum },
     { id: "socials", label: "Website / X / Telegram listed (token info)", reason:
       "leakage by reverse causation: a token that survives tends to ADD socials later, and the token info has no date per field", datum: "" },
   ];
@@ -68,7 +81,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   const isTest = lote === "test";
   const generated_at = now().toISOString();
   const note = isTest ? "TEST SAMPLE, NOT THE STUDY: run/test of 6-dic, 50 random tokens per launchpad from cohort 12-02 (pilots excluded). " : "";
-  const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census.rows, census.files, spikeF), {
+  const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census.rows, census.files, spikeF, q2OverlapDatum(root)), {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
     query: `${note}data/derived/${lote}/tokens.jsonl (deathOf, X = 10 USD) + series hour 0 + pools/multi completed_at + on-chain census (${census.files.join(", ")})`,
     params: { lote, test_sample: isTest, pumpfun_fractions: sampling.by_cohort, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H },

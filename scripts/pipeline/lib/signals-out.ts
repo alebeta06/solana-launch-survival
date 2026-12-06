@@ -2,7 +2,8 @@
 // builders; scripts/pipeline/derive-signals.ts reads the files, validates with SCHEMAS and writes. Plan and decisions:
 // docs/signals-plan.md (6-dic). One test per (signal, launchpad): launchpads are never pooled.
 //   P1 (survive the first hour): only what is known at creation → census (program, extensions fixed at mint init).
-//   P2 (landmark +1 h, reach 7 d; 14 d descriptive): only hour 0 of the series and completed_at vs the end of hour 0.
+//   P2 (landmark +1 h, reach 7 d; 14 d descriptive): only hour 0 of the series. Q2 graduated_1h was dropped before seeing
+//   the real data (redundant with Q1, decision 10): its value function stays, only to measure that overlap.
 // A mint missing from the census (or a token without series) has the signal null = "no data", never 0.
 import { clusterBootstrapDiffS, sAt, type GroupedClusterObs } from "../../../src/survival/bootstrap.js";
 import { kaplanMeier, MIN_AT_RISK, type SurvivalAt } from "../../../src/survival/km.js";
@@ -46,8 +47,9 @@ export const SIGNAL_DEFS: readonly SignalDef[] = [
   { id: "transfer_fee", label: "Token-2022 transfer fee > 0 bps", question: "P1", launchpads: ["stonkfun", "raydium-launchlab", "meteora-dbc"] },
   { id: "vol_h0_high", label: "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)", question: "P2",
     launchpads: ["pump-fun", "meteora-dbc", "raydium-launchlab", "letsbonk-fun", "stonkfun", "bags-fm"] },
-  { id: "graduated_1h", label: "Graduated before the end of hour 0", question: "P2", launchpads: ["meteora-dbc", "bags-fm"] },
 ];
+/** Q2, out before testing (decision 10): launchpads where it would have been testable. */
+export const Q2_LAUNCHPADS = ["meteora-dbc", "bags-fm"] as const;
 /** Number of tests (signal, launchpad) fixed before computing anything: m of the Bonferroni threshold. */
 export const M_TESTS = SIGNAL_DEFS.reduce((s, d) => s + d.launchpads.length, 0);
 
@@ -88,6 +90,17 @@ export function signalValues(id: string, pop: readonly TokenRow[], inputs: Reado
     return new Map(pop.map((t) => { const v = inp(t).vol0; return [t.mint, v === null || med === null ? null : v > med ? 1 : 0]; }));
   }
   throw new Error(`unknown signal ${id}`);
+}
+
+/** Tokens alive at +1 h with both Q1 and Q2 known, and how many of them have the same value in both (per launchpad). */
+export function q1q2Overlap(tokens: readonly TokenRow[], inputs: ReadonlyMap<string, SignalInputs>, launchpads: readonly string[] = Q2_LAUNCHPADS) {
+  return launchpads.map((lp) => {
+    // alive at the landmark: in KM with T > L (the same filter as landmark())
+    const pop = tokens.filter((t) => t.launchpad === lp && (t.status === "dead" || t.status === "censored") && t.T! > LANDMARK_H);
+    const q1 = signalValues("vol_h0_high", pop, inputs), q2 = signalValues("graduated_1h", pop, inputs);
+    const both = pop.filter((t) => q1.get(t.mint) !== null && q2.get(t.mint) !== null);
+    return { launchpad: lp, n: both.length, same: both.filter((t) => q1.get(t.mint) === q2.get(t.mint)).length };
+  });
 }
 
 const sOf = (s: SurvivalAt) => (s.noData ? null : s.S);

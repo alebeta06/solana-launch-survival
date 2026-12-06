@@ -6,9 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { clusterBootstrapDiffS, rng } from "../src/survival/bootstrap.js";
 import { ALPHA, checkSamplingFractions } from "../scripts/pipeline/lib/findings-out.js";
-import { buildChain, buildSignals, graduated1hOf, M_TESTS, signalInputs, signalValues, token2022Of, transferFeeOf,
+import { buildChain, buildSignals, graduated1hOf, M_TESTS, q1q2Overlap, signalInputs, signalValues, token2022Of, transferFeeOf,
   type CensusRow, type SignalInputs } from "../scripts/pipeline/lib/signals-out.js";
-import { loadCensus, main as deriveSignals } from "../scripts/pipeline/derive-signals.js";
+import { excludedBeforeTesting, loadCensus, main as deriveSignals, q2OverlapDatum } from "../scripts/pipeline/derive-signals.js";
 import os from "node:os";
 import type { TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import { SCHEMAS } from "../web/lib/schemas.js";
@@ -28,13 +28,14 @@ const cen = (program: string | null, ext: CensusRow["extensions"] = []): CensusR
 const byId = (f: ReturnType<typeof buildSignals>, id: string) => f.signals.find((s) => s.id === id)!;
 const thr = ALPHA / M_TESTS;
 
-test("m = 14 pairs fixed in advance; Bonferroni threshold 0.05 / 14", () => {
-  assert.equal(M_TESTS, 14);
+test("m = 12 pairs fixed in advance; Bonferroni threshold 0.05 / 12; Q2 is not among them", () => {
+  assert.equal(M_TESTS, 12);
   assert.throws(() => buildSignals([], new Map(), [], meta), /no token in KM/);
   const f = SCHEMAS.signals.parse(buildSignals([tok({ launchpad: "bags-fm" })], new Map(), [], meta));
-  assert.equal(f.signals.length, 14);
-  assert.equal(f.multiple_testing.signals_tested, 14);
-  assert.ok(Math.abs(f.multiple_testing.bonferroni_threshold - 0.05 / 14) < 1e-15);
+  assert.equal(f.signals.length, 12);
+  assert.equal(f.multiple_testing.signals_tested, 12);
+  assert.ok(Math.abs(f.multiple_testing.bonferroni_threshold - 0.05 / 12) < 1e-15);
+  assert.equal(f.signals.some((x) => x.id.startsWith("graduated_1h")), false);
 });
 
 test("census → signal: missing or non-mint is null ('no data'), never 0", () => {
@@ -109,10 +110,10 @@ test("one group ≥ 30 and the other < 30 is not testable", () => {
 test("P2 horizon: 7 d since creation = 167 h after the landmark (dead at T = 168 did not reach 7 d; T = 169 did)", () => {
   const ts = [tok({ launchpad: "meteora-dbc", T: 168 }), tok({ launchpad: "meteora-dbc", T: 169 })];
   const inputs = new Map<string, SignalInputs>(ts.map((t) => [t.mint, { census: null, h0: 0, vol0: 1 }]));
-  const e = byId(buildSignals(ts, inputs, [], meta), "graduated_1h@meteora-dbc");
+  const e = byId(buildSignals(ts, inputs, [], meta), "vol_h0_high@meteora-dbc");
   assert.equal(e.horizon_h, 168);
   assert.equal(e.n, 2);
-  // neither graduated: precision undefined, recall 0 of 1 survivor
+  // equal hour-0 volumes: nobody above the median, so precision undefined and recall 0 of 1 survivor
   assert.equal(e.precision, null);
   assert.equal(e.recall, 0);
   assert.equal(e.secondary_horizon!.horizon_h, 336);
@@ -268,4 +269,25 @@ test("derive-signals fails (writes nothing) when pump-fun fractions differ > 10 
     assert.throws(() => deriveSignals(["--lote", "x"], root), /pump-fun fractions differ by 33\.3 % relative/);
     assert.deepEqual(fs.readdirSync(d).sort(), ["series.jsonl", "tokens.jsonl"]);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("Q2 overlap with Q1: counted on the tokens alive at +1 h, same value in both", () => {
+  const h0 = 1_800_000_000, at = (min: number) => new Date((h0 + 60 * min) * 1000).toISOString();
+  const ts = [
+    tok({ launchpad: "bags-fm", T: 30, completed_at: at(30) }), // vol high, graduated → same (1, 1)
+    tok({ launchpad: "bags-fm", T: 30, completed_at: at(90) }), // vol high, not in hour 0 → differ (1, 0)
+    tok({ launchpad: "bags-fm", T: 30, completed_at: null }), // vol low → same (0, 0)
+    tok({ launchpad: "bags-fm", T: 30, completed_at: null }), // vol low → same (0, 0)
+    tok({ launchpad: "bags-fm", T: 0, completed_at: at(10) }), // dead at +1 h: not counted
+  ];
+  const inputs = new Map<string, SignalInputs>(ts.map((t, i) => [t.mint, { census: null, h0, vol0: [10, 9, 1, 1, 50][i]! }]));
+  assert.deepEqual(q1q2Overlap(ts, inputs, ["bags-fm"]), [{ launchpad: "bags-fm", n: 4, same: 3 }]);
+});
+
+test("Q2 goes to excluded_before_testing with its reason and the run/test datum", { skip: !fs.existsSync(path.join(ROOT, "data/derived/test/tokens.jsonl")) }, () => {
+  const datum = q2OverlapDatum(ROOT);
+  assert.match(datum, /^run\/test .*meteora-dbc \d+ of \d+, bags-fm \d+ of \d+$/);
+  const x = excludedBeforeTesting([], [], { per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }, datum).find((e) => e.id === "graduated_1h")!;
+  assert.match(x.reason, /redundant with Q1/);
+  assert.equal(x.datum, datum);
 });
