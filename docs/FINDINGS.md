@@ -8,7 +8,7 @@ Etiquetas: **[medido]** = sale directamente de una respuesta guardada; **[inferi
 
 ## F1 · Comisiones de transferencia de Token-2022 en los tokens de launchpads (censo on-chain, 2026-12-04)
 
-**Estado: pendiente de revisión.** Fuente: `docs/chain.md` (§ Extensiones peligrosas de Token-2022) y
+**Estado: revisado (parcial: máximo de la comisión por verificar).** Revisión de Alejandro, 7-dic. Fuente: `docs/chain.md` (§ Extensiones peligrosas de Token-2022) y
 `data/raw/rpc/census-2026-12-04.summary.json`. Censo de 39.708 mints (capturas 1 y 2) con `getMultipleAccounts`, leído el 2026-12-04
 entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice nada de cuándo se cobra ni de cuánto se ha cobrado.
 
@@ -27,7 +27,9 @@ entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice na
 ### Lectura (no es una acusación)
 
 - [inferido] La comisión de transferencia es una función estándar de Token-2022: la configura quien crea el token o el launchpad.
-  Que exista no implica mala fe. Lo que el dato muestra es que **en stonkfun casi todos los tokens cobran un 1–3 % por transferencia**,
+  Que exista no implica mala fe. En raydium-launchlab es una opción del propio launchpad: según la doc de Raydium
+  (https://docs.raydium.io/algorithms/token-2022-transfer-fees, leída el 2026-12-07), LaunchLab tiene un punto de entrada
+  `InitializeWithToken2022` que "creates a Token-2022 base mint and optionally attaches a `TransferFeeConfig`". Lo que el dato muestra es que **en stonkfun casi todos los tokens cobran un 1–3 % por transferencia**,
   y que una autoridad común puede cambiar esa comisión. Eso no se ve mirando solo mint y freeze authority, que están revocadas en todos.
 - [inferido] Que en stonkfun todas las comisiones vayan a una sola dirección hace pensar en una comisión de la plataforma, no del creador
   de cada token. No está verificado y no se debe presentar como hecho.
@@ -42,9 +44,15 @@ entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice na
    - Rechaza bps mayores que `MAX_FEE_BASIS_POINTS`.
    - El código de cálculo de comisiones contempla el caso de una tasa del 100 % (`ONE_IN_BASIS_POINTS`).
 
-   **Falta confirmar el valor de `MAX_FEE_BASIS_POINTS`.** Previsiblemente es 10.000 bps (100 %), pero no aparece en los fragmentos consultados.
-   Si es 10.000, la autoridad podría poner una comisión de hasta el 100 % y quitar el tope de `maximum_fee`.
-2. **Cuándo se aplica un cambio.** Según el mismo código, la nueva comisión queda programada para **2 epochs después** del epoch en
+   **Valor en el código fuente:** `pub const MAX_FEE_BASIS_POINTS: u16 = 10_000;` en `interface/src/extension/transfer_fee/mod.rs`
+   (línea 26) del repo `solana-program/token-2022`, crate `spl-token-2022-interface` 4.0.0, commit `7fd1ce6` (rama principal, 2026-12-07).
+   `program/src/extension/transfer_fee/processor.rs` (crate `spl-token-2022` 12.0.0) rechaza bps mayores (líneas 47 y 91).
+   **Sigue por verificar** que el programa desplegado en mainnet tenga ese mismo valor: es la rama principal, no la versión desplegada.
+   Hasta confirmarlo, **la web NO dice "hasta el 100 %"**.
+   La doc de Raydium dice solo que la autoridad puede cambiarla "within bounds", sin dar el límite.
+2. **Cuándo se aplica un cambio.** Según la doc de Solana (https://solana.com/developers/guides/token-extensions/transfer-fee:
+   `SetTransferFee` actualiza la comisión "newer", efectiva dos epochs después; fuente indicada por Alejandro, el 2026-12-07 la página
+   devolvió 429 y no se ha podido releer) y el mismo código, la nueva comisión queda programada para **2 epochs después** del epoch en
    que se cambia (`epoch.saturating_add(2)`; comentario del código: "set two epochs ahead to avoid rug pulls at the end of an epoch").
    Hasta entonces sigue vigente la anterior (`get_epoch_fee`). [inferido] Con epochs de mainnet de ~2–3 días, serían unos 4–6 días de
    aviso. La duración del epoch no se ha medido.
@@ -57,7 +65,7 @@ entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice na
 
 ## F2 · La forma obvia frente a la forma correcta (megafilter y cola de 30 d, 2026-12-05)
 
-**Estado: pendiente de revisión.** Fuente: `docs/naive.md` § b, `data/raw/pipeline/naive/naive-counts.json` y `naive-summary.json`.
+**Estado: revisado** (Alejandro, 7-dic). Fuente: `docs/naive.md` § b, `data/raw/pipeline/naive/naive-counts.json` y `naive-summary.json`.
 Se hizo con 150 llamadas (scope pipeline, pregunta `naive`). Es un solo día de calendario (T0 = 2026-12-05T19:01:31Z), con una ventana de
 24 h (± 5 min) por edad. Las cifras de la cola de 30 d son **de pump-fun**: 99 de los 100 pools sorteados (el otro es de meteora-dbc y no
 entra en ellas). n = 99 para la reserva y n = 50 con OHLCV para la actividad. El margen de estabilidad es 0 (provisional) y no se cuentan
@@ -73,14 +81,14 @@ los otros pools del token.
 | **pump-fun, volumen 24 h > 0** (curva + destino): **24 de 99**, y 13 de esos 24 suman menos de $10. | [medido] | `groups.pump-fun.alive_by_volume_h24_gt0`; `rows[].volume_h24`. |
 | **Reserva de una curva muerta frente a una nueva**: la mediana de las 99 curvas de 30 d es **$1.502** (p25 $1.251, p75 $1.658). Una curva de pump-fun recién creada tiene ~$1.600 (medido el día 1). | [medido] | `rows[].reserve_in_usd`; `spike.md` § g y § b. |
 | **pump-fun, regla vigente y "activo ahora"**, en la misma tabla (n = 50): **muertos por la regla 50 de 50 · con reviviscencias 40 de 50 · activos ahora (alguna hora sostenida en las últimas 48 h) 11 de 50**. Por la regla, T ≤ 1 h en 14, ≤ 24 h en 29 y ≤ 7 d en 48. | [medido] | `groups.pump-fun.ohlcv_subset` → `status`, `with_revivals`, `active_now_sustained_last_48h`; `rows[].activity`. |
+| **Otros pools del token, pump-fun:** 1 de 50 tokens tiene algún pool aparte de la curva y el destino (o = 1/50, cohorte 12-02). Contar solo curva + destino no cambia la cola de 30 d. | [medido] | `data/derived/htm/o-by-launchpad.json` → `e2e.by_launchpad.pump-fun` (`k_with_extra`, `o`). |
 | **Reserva frente a actividad** (n = 50, umbral $0): por la regla, 47 vivos por reserva y muertos, 3 muertos por las dos y 0 vivos. Frente a "activo ahora": 10 vivos por las dos, 37 vivos por reserva e inactivos, 1 activo con reserva $0 (graduado: la actividad está en el destino) y 2 inactivos por las dos. Con $1.000 frente a "activo ahora": 9 · 29 · 2 · 10. | [medido] | `ohlcv_subset.confusion_reserve_vs_activity`, `confusion_reserve_vs_active_now`. |
 
 ### Lectura
 
-- [inferido] **216 serían ~0,5 % de un día al ritmo actual de ~40.000/día; no conocemos cuántos se lanzaron hace 30 d.** El denominador
-  que vería un estudio hecho sobre la cola de megafilter no es la cohorte.
-- [inferido] **Megafilter conserva los que vuelven a tener actividad**: en la cola de 30 d, 40 de 50 tienen reviviscencias, frente a 1 de
-  186 en las cohortes del piloto. El criterio real de poda no se conoce.
+- [inferido] 216 serían ~0,5 % de un día al ritmo actual de ~40.000/día; no conocemos cuántos se lanzaron hace 30 d. El denominador
+  que vería un estudio hecho sobre la cola de megafilter no es la cohorte. (Esta cifra queda en la lectura, nunca en un titular.)
+- Reviviscencias en la cola frente a la cohorte: ver F4.
 - [inferido] En pump-fun, `reserve_in_usd` de la curva mide lo que queda en ella, no si alguien opera el token: una curva muerta
   conserva más o menos la reserva de una nueva.
 
@@ -88,13 +96,12 @@ los otros pools del token.
 
 1. Que el conteo por edad se mantenga en otros días de calendario. Es una sola lectura, y el ritmo de lanzamientos cambia de un día a otro.
 2. Por qué meteora-dbc no es monótona entre 7 y 14 d.
-3. Cuánto pesan los otros pools del token (`/tokens/{mint}/pools`) en la regla y en "activo ahora". Aquí solo se cuentan la curva y el destino.
 
 ---
 
 ## F3 · `tokens/multi?include=top_pools` devuelve un solo pool por token (prueba H-TM, 2026-12-06)
 
-**Estado: pendiente de revisión.** Fuentes: `data/derived/htm/htm-report.{json,md}` (`scripts/pipeline/htm-compare.ts`, generado el
+**Estado: revisado** (Alejandro, 7-dic). Fuentes: `data/derived/htm/htm-report.{json,md}` (`scripts/pipeline/htm-compare.ts`, generado el
 2026-12-06T18:40:25Z) y `data/derived/htm/o-by-launchpad.json` → `tokens_multi_top_pool` (`scripts/pipeline/o-measure.ts`, 0 llamadas).
 Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sample.json`, no es una tasa) y 300 aleatorios, 50 por launchpad
 (cohorte 12-02). Para cada token se pidieron `tokens/multi/{50 mints}?include=top_pools&include_inactive_source=true` y
@@ -108,22 +115,20 @@ Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sa
 | Ese pool es la curva en 289, el destino de la graduación en 103 y **otro pool en 10** (el token es la base en los 10). | [medido] | `tokens_multi_top_pool.by_role`. |
 | **Los 10 son de meteora-dbc y su pool es de `pumpswap`** (4 de los aleatorios y 6 de la muestra forzada). | [medido] | `tokens_multi_top_pool.neither_curve_nor_destination[]` (mint, pool, dex). |
 | Hay pools extra con volumen (token como base, ni curva ni destino, OHLCV > 0) en 43 tokens. **`tokens/multi` no lista ninguno de ellos en 33 de los 43**; `tokens/{mint}/pools` no pierde ninguno. | [medido] | `htm-report.json` → `n.with_volume_outside`, `decision.k_missed_by_tm`, `n.missed_by_tp`; lista en `discrepancies[]`. |
-| El pool de `top_pools` coincide con el de mayor `reserve_in_usd` de `tokens/{mint}/pools` en **358 de 402**. | [medido] | `tokens_multi_top_pool.top_is_max_reserve_in_tp`. |
 
 ### Lectura
 
-- [inferido] `top_pools`, pese al plural, da **un** pool, el que la doc describe como "el más líquido". Si un estudio sacara los pools de cada
-  token de ahí, perdería el volumen de los demás pools: aquí, 33 de los 43 tokens que lo tienen.
+- **No es un fallo de CoinGecko:** la doc ya describe `top_pools` como "el pool más líquido". Es una **trampa de método**: el plural invita
+  a usarlo como lista de pools del token. Si un estudio sacara los pools de cada token de ahí, perdería el volumen de los demás pools:
+  aquí, 33 de los 43 tokens que lo tienen. En el informe al sponsor va, como mucho, como sugerencia de documentación.
 - [inferido] En 10 tokens de meteora-dbc, el pool que CoinGecko da como principal no es el del launchpad ni su destino, sino uno de `pumpswap`
   creado aparte. Para esos tokens, la curva y el destino no cuentan toda la historia.
 - Consecuencia para el pipeline (decisión de Alejandro, 6-dic): `tokens/{mint}/pools` para todos los tokens (`docs/pipeline-plan.md` § H-TM → Resultado).
 
 ### Por verificar
 
-1. Por qué no coincide con la mayor reserva en 44 de 402. ¿Es la diferencia de tiempo entre las dos llamadas o "más líquido" no se mide
-   con `reserve_in_usd`?
-2. Si `top_pools` puede traer más de un pool en algún caso (en 402 de 402 trae uno).
-3. Si los 10 pools de `pumpswap` son la migración real del token o un pool de terceros. No se ha mirado on-chain.
+1. Si `top_pools` puede traer más de un pool en algún caso (en 402 de 402 trae uno).
+2. Si los 10 pools de `pumpswap` son la migración real del token o un pool de terceros. No se ha mirado on-chain.
 
 ---
 
