@@ -1,7 +1,7 @@
-// Embeddable charts: no navigation, same views/colors as the site, with provenance and attribution.
+// Embeddable charts: no navigation, same views/colors as the site, with provenance; each data block carries its own attribution.
 import { notFound } from "next/navigation";
 import { dataOf, datasetState, loadFinding } from "@/lib/findings";
-import { Attribution, Banners } from "@/components/common";
+import { Banners } from "@/components/common";
 import { ConfusionTables, KmView, MegafilterByAge } from "@/components/views";
 
 const CHARTS = ["km", "megafilter-by-age", "reserve-vs-activity"] as const;
@@ -25,7 +25,6 @@ export default async function Embed({ params }: { params: Promise<{ chart: strin
         {c === "megafilter-by-age" && <MegafilterByAge naive={dataOf(loadFinding("naive"))} />}
         {c === "reserve-vs-activity" && <ConfusionTables naive={dataOf(loadFinding("naive"))} />}
       </main>
-      <footer className="site"><Attribution /></footer>
     </>
   );
 }

@@ -8,13 +8,35 @@ export const NoData = ({ what }: { what?: string }) => (
   <p className="nodata">{what ? `${what}: ${NO_DATA}` : NO_DATA}</p>
 );
 
-/** CoinGecko attribution (brand.coingecko.com/resources/attribution-guide): on-chain data via GeckoTerminal, close to the data. */
+const UTM = "utm_source=solana-launch-survival&utm_medium=referral";
+export const GECKOTERMINAL_URL = `https://www.geckoterminal.com/?${UTM}`;
+export const COINGECKO_API_URL = `https://www.coingecko.com/en/api?${UTM}`;
+
+/**
+ * CoinGecko attribution (brand.coingecko.com/resources/attribution-guide, read 2026-12-07): close to the data (above or below it),
+ * minimal. Only rendered by DataBlock, so it always sits right below one block of CoinGecko data and never twice in one block.
+ */
 export const Attribution = () => (
   <p className="attribution">
-    <a href="https://www.geckoterminal.com" target="_blank" rel="noopener noreferrer">On-chain data provided by GeckoTerminal</a>
+    <a href={GECKOTERMINAL_URL} target="_blank" rel="noopener noreferrer">On-chain data provided by GeckoTerminal</a>
     {" · "}
-    <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a>
+    <a href={COINGECKO_API_URL} target="_blank" rel="noopener noreferrer">Powered by CoinGecko API</a>
   </p>
+);
+
+/** Source line of data that does NOT come from CoinGecko (the guide forbids attributing another source to them). */
+export const RpcSource = () => <p className="source-rpc">Source: Solana RPC (Helius)</p>;
+
+/**
+ * One block of data with its source line right below it. source "coingecko" → the CoinGecko attribution; "rpc" → the Helius line;
+ * "both" → each line (a block that mixes the two sources). Blocks are never nested.
+ */
+export const DataBlock = ({ source, children, className }: { source: "coingecko" | "rpc" | "both"; children: ReactNode; className?: string }) => (
+  <section className={className ? `data-block ${className}` : "data-block"} data-source={source}>
+    {children}
+    {source !== "coingecko" && <RpcSource />}
+    {source !== "rpc" && <Attribution />}
+  </section>
 );
 
 /** Provenance line of a findings file: query, timestamp, n and generator. */

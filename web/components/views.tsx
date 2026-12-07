@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ChainFile, KmFile, NaiveFile, SignalsFile } from "@/lib/schemas";
 import { colorOf } from "@/lib/colors";
 import { horizon, hours, isoDate, kOfN, num, pct, ratio, usd } from "@/lib/format";
-import { LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
+import { DataBlock, LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
 import { CountChart, KmChart } from "./charts";
 
 type Cells = NaiveFile["confusion_sets"][number]["rows"][number]["rule"];
@@ -28,7 +28,7 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
   if (!hs.length) return <NoData what="Horizons" />;
   const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
   return (
-    <>
+    <DataBlock source="coingecko">
       <h3>Survival S(t) with its {pct(ci, 0)} CI</h3>
       <TableWrap><table className="numeric">
         <thead><tr><th>Launchpad</th><th>Tokens</th><th>In KM</th><th>No info</th><th>Dead at T = 0</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
@@ -49,7 +49,7 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
           <tr key={lp.launchpad}><td><LaunchpadName name={lp.launchpad} /></td>{hs.map((h) => <td key={h} className="num">{num(at(lp, h)?.n_at_risk)}</td>)}</tr>
         ))}</tbody>
       </table></TableWrap>
-    </>
+    </DataBlock>
   );
 }
 
@@ -65,25 +65,31 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
     <div className="stack">
       <p>Main variant: a sustained hour needs {usd(v.sustain_usd)} of volume in the {hours(numParam(km.meta.params, "sustain_window_h"))} ending at it.
         {" "}{v.launchpads.filter((l) => l.sampled).map((l) => `${l.launchpad} is a sample (fraction ${pct(l.sampling_fraction, 2)}).`).join(" ")}</p>
-      <Legend names={names} />
-      <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
+      <DataBlock source="coingecko">
+        <Legend names={names} />
+        <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
+      </DataBlock>
       <HorizonTables lps={v.launchpads} ci={ci} />
       {!compact && (
         <details>
           <summary>One chart per launchpad</summary>
-          <div className="grid">{v.launchpads.map((lp) => (
-            <div className="card" key={lp.launchpad}>
-              <LaunchpadName name={lp.launchpad} />
-              <KmChart series={series([lp])} ticks={ticksOf([lp])} height={240} label={`Kaplan-Meier survival: ${lp.launchpad}`} />
-            </div>
-          ))}</div>
+          <DataBlock source="coingecko">
+            <div className="grid">{v.launchpads.map((lp) => (
+              <div className="card" key={lp.launchpad}>
+                <LaunchpadName name={lp.launchpad} />
+                <KmChart series={series([lp])} ticks={ticksOf([lp])} height={240} label={`Kaplan-Meier survival: ${lp.launchpad}`} />
+              </div>
+            ))}</div>
+          </DataBlock>
         </details>
       )}
       {!compact && sens.map((s) => (
         <details key={s.sustain_usd}>
           <summary>Sensitivity: sustained-hour threshold {usd(s.sustain_usd)}</summary>
-          <Legend names={s.launchpads.map((l) => l.launchpad)} />
-          <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
+          <DataBlock source="coingecko">
+            <Legend names={s.launchpads.map((l) => l.launchpad)} />
+            <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
+          </DataBlock>
           <HorizonTables lps={s.launchpads} ci={ci} />
         </details>
       ))}
@@ -123,6 +129,7 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
   const landmark = numParam(signals.meta.params, "landmark_h");
   return (
     <div className="stack">
+      <DataBlock source="coingecko" className="stack">
       <div className="stats">
         <Stat value={num(m.signals_tested)} label="signals tested" />
         <Stat value={num(m.bonferroni_threshold, 5)} label="Bonferroni threshold" sub={`α = ${num(m.alpha, 2)}`} />
@@ -131,6 +138,7 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
       <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} />
       <h3>P2 · among tokens alive at the landmark (+{hours(landmark)}), reaching the long horizons</h3>
       <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} />
+      </DataBlock>
       <Provenance meta={signals.meta} />
     </div>
   );
@@ -142,7 +150,7 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
   const dexes = [...new Set(naive.megafilter_by_age.map((r) => r.dex))];
   const widths = [...new Set(naive.megafilter_by_age.map((r) => Math.round(((Date.parse(r.window_to) - Date.parse(r.window_from)) / 36e5) * 100) / 100))];
   return (
-    <div className="stack">
+    <DataBlock source="coingecko" className="stack">
       <p>Pools listed from one creation window of {widths.length === 1 ? hours(widths[0], 2) : num(null)}, by age. Log scale.</p>
       <div className="grid two">{dexes.map((d) => {
         const rows = naive.megafilter_by_age.filter((r) => r.dex === d).sort((a, b) => a.age_d - b.age_d);
@@ -153,7 +161,7 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
           </div>
         );
       })}</div>
-    </div>
+    </DataBlock>
   );
 }
 
@@ -196,7 +204,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
   const quietH = numParam(naive.meta.params, "quiet_h");
   return (
     <div className="stack">{naive.confusion_sets.map((set) => (
-      <section key={set.label} className="stack">
+      <DataBlock key={set.label} source="coingecko" className="stack">
         <h3>{set.label} · {set.population === "megafilter_tail" ? "megafilter tail, not the cohort" : "cohort"}</h3>
         {set.rows.length ? (
           <>
@@ -205,7 +213,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
           </>
         ) : <NoData />}
         {set.no_info.length > 0 && <p className="provenance">No info (outside the matrix): {set.no_info.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
-      </section>
+      </DataBlock>
     ))}
     <Provenance meta={naive.meta} />
     </div>
@@ -224,6 +232,7 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
   const dates = censusDates(chain.meta.params);
   return (
     <div className="stack">
+      <DataBlock source="rpc" className="stack census">
       <p className="population">Population: the on-chain census of {dates.length ? dates.join(", ") : num(null)} —{" "}
         {num(chain.meta.n)} mints, every mint in the captured cohorts (pilot tokens included). It is not the survival population
         (Kaplan-Meier: {kmN === undefined || kmN === null ? num(null) : `${num(kmN)} tokens`}).</p>
@@ -237,9 +246,12 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
             <td className="num">{num(l.permanent_delegate)}</td><td className="num">{num(l.mint_close_authority)}</td><td className="num">{num(l.default_account_state)}</td></tr>
         ))}</tbody>
       </table></TableWrap>
+      <p className="provenance">Slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
+      </DataBlock>
+      <DataBlock source="both" className="contrast">
       <p>CoinGecko vs chain: {kOfN(chain.contrast_b.revoked_onchain, chain.contrast_b.n)} have mint and freeze revoked on-chain;
         CoinGecko reports null for {kOfN(chain.contrast_b.coingecko_null, chain.contrast_b.n)}.</p>
-      <p className="provenance">On-chain: Solana RPC (Helius), slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
+      </DataBlock>
       <Provenance meta={chain.meta} />
     </div>
   );
@@ -259,28 +271,28 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
       <section className="lead">
         <h2>Dead within the first {horizon(h1)}</h2>
         {v && h1 !== null ? (
-          <div className="stats hero-stats">{v.launchpads.map((lp) => {
+          <DataBlock source="coingecko"><div className="stats hero-stats">{v.launchpads.map((lp) => {
             const p = lp.horizons.find((x) => x.horizon_h === h1);
             const dead = p && !p.no_data && p.S !== null ? 1 - p.S : null;
             return <Stat key={lp.launchpad} value={pct(dead)} label={<LaunchpadName name={lp.launchpad} />} sub={`n = ${num(lp.n_in_km)}${lp.sampled ? " (sample)" : ""}`} />;
-          })}</div>
+          })}</div></DataBlock>
         ) : <NoData />}
         <Explore href="/launchpads" />
       </section>
       <section>
         <h2>Looks alive vs actually active</h2>
         {cohort && cohort.rows.length ? (
-          <div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div>
+          <DataBlock source="coingecko"><div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>
         ) : <NoData />}
         <Explore href="/obvious-vs-correct" />
       </section>
       <section>
         <h2>Signals that predict anything</h2>
         {signals ? (
-          <>
+          <DataBlock source="coingecko">
             <div className="stats"><Stat value={kOfN(kept, signals.multiple_testing.signals_tested)} label="signals kept" /></div>
             <p className="note">The rest are published as discarded, with their figures.</p>
-          </>
+          </DataBlock>
         ) : <NoData />}
         <Explore href="/signals" />
       </section>
@@ -317,12 +329,12 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
       <h2>Signals dropped before any test</h2>
       <p>They do not count in the number of tests (the Bonferroni denominator): each one is out for the reason given, with its datum.</p>
       {signals?.excluded_before_testing?.length ? (
-        <TableWrap><table>
+        <DataBlock source="both"><TableWrap><table>
           <thead><tr><th>Candidate</th><th>Why it is out</th><th>Datum</th></tr></thead>
           <tbody>{signals.excluded_before_testing.map((x) => (
             <tr key={x.id}><td>{x.label}</td><td className="wrap">{x.reason}</td><td className="wrap">{x.datum || num(null)}</td></tr>
           ))}</tbody>
-        </table></TableWrap>
+        </table></TableWrap></DataBlock>
       ) : <NoData />}
       <h2>What this study cannot tell you</h2>
       <ul>

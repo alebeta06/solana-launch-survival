@@ -29,7 +29,7 @@ export const LIMITS = {
 export const RESERVE_THRESHOLDS_USD = [0, 100, 1000] as const;
 export const ATTRIBUTION = {
   text: "On-chain data provided by GeckoTerminal · Powered by CoinGecko API",
-  links: ["https://www.geckoterminal.com", "https://www.coingecko.com/en/api/"],
+  links: ["https://www.geckoterminal.com/?utm_source=solana-launch-survival&utm_medium=referral", "https://www.coingecko.com/en/api?utm_source=solana-launch-survival&utm_medium=referral"],
 } as const;
 export const KEYS = {
   ip: (ip: string, window: number) => `check:ip:${ip}:${window}`,

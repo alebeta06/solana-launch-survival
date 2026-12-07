@@ -1,6 +1,7 @@
 // Rendering of an /api/check answer (docs/check-plan.md § 5). Every figure comes from the answer; a missing one says "no data".
 import type { CheckBody, Position } from "@/lib/server/check";
 import { hours, num, pct, usd } from "@/lib/format";
+import { DataBlock } from "./common";
 
 const yesNo = (b: boolean | null | undefined) => (b === null || b === undefined ? "no data" : b ? "yes" : "no");
 
@@ -30,18 +31,15 @@ function PositionLine({ p, status }: { p: Position | undefined; status: string |
 export function CheckResult({ http, body }: { http: number; body: unknown }) {
   const b = body as Partial<CheckBody> & { error?: string; message?: string; cached?: boolean };
   if (http !== 200) return <p role="status" className="nodata">{b.message ?? `Error ${http}`}</p>;
-  const source = (
-    <p className="provenance">
-      {b.attribution?.text} ({b.attribution?.links.join(" · ")}). Fetched at {b.fetched_at}{b.cached ? " (cached)" : ""}; {num(b.calls)} API calls.
-    </p>
-  );
-  if (b.kind === "no_pools") return <div role="status" className="stack"><p>CoinGecko has no pools for this mint on Solana.</p>{source}</div>;
+  const source = <p className="provenance">Fetched at {b.fetched_at}{b.cached ? " (cached)" : ""}; {num(b.calls)} API calls.</p>;
+  if (b.kind === "no_pools")
+    return <div role="status"><DataBlock source="coingecko" className="stack"><p>CoinGecko has no pools for this mint on Solana.</p>{source}</DataBlock></div>;
   if (b.kind === "not_launchpad")
-    return <div role="status" className="stack"><p>Not launched on one of the 6 launchpads studied. Its pools are on: {b.dexes?.join(", ")}.</p>{source}</div>;
+    return <div role="status"><DataBlock source="coingecko" className="stack"><p>Not launched on one of the 6 launchpads studied. Its pools are on: {b.dexes?.join(", ")}.</p>{source}</DataBlock></div>;
   const s = b.status!;
   const r = b.reserve;
   return (
-    <div role="status" className="stack check-result">
+    <div role="status"><DataBlock source="coingecko" className="stack check-result">
       <p><strong>{b.launchpad}</strong> · created {b.pool_created_at} · age {hours(b.age_h)} ·{" "}
         {b.graduated ? `graduated at ${b.completed_at ?? "no data"}` : "not graduated"}</p>
       <h3>Status by the study&apos;s rule</h3>
@@ -64,6 +62,6 @@ export function CheckResult({ http, body }: { http: number; body: unknown }) {
       <PositionLine p={b.position} status={s.value} />
       <p className="provenance">The rule measures when trading stops, not why. Bot volume counts as activity.</p>
       {source}
-    </div>
+    </DataBlock></div>
   );
 }

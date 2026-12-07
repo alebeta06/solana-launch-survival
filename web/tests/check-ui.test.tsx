@@ -53,8 +53,9 @@ describe("CheckResult", () => {
     expect(text(200, { ...base, kind: "not_launchpad", dexes: ["orca", "raydium"] })).toContain("Its pools are on: orca, raydium.");
     expect(text(503, { error: "disabled", message: "The live check is disabled." })).toBe("The live check is disabled.");
   });
-  it("no second .attribution element (the site footer carries the one per route)", () => {
+  it("exactly one .attribution, inside the result's data block (the footer no longer carries one)", () => {
     const { container } = render(<CheckResult http={200} body={ok({ status: { value: "dead", withheld_reasons: [], T: 8, h_star: 7, revivals: 0 } })} />);
-    expect(container.querySelectorAll(".attribution").length).toBe(0);
+    expect(container.querySelectorAll(".attribution").length).toBe(1);
+    expect(container.querySelector(".data-block .attribution")).not.toBeNull();
   });
 });
