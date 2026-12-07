@@ -8,8 +8,13 @@
 // Output: data/raw/rpc/census-<day>.jsonl, one line per mint. For captures 3 and 4 (after they exist):
 //   tsx scripts/rpc/census.ts plan <day> data/raw/snapshots/cohorts-<d1>.jsonl,data/raw/snapshots/cohorts-<d2>.jsonl,...
 //   then the same with run (scope rpc, question contrast, cap 3,000).
+// maximumFee (u64) is stored EXACT as a string (olderMaximumFee/newerMaximumFee) from 2026-12-07 on; rows written before keep
+// a rounded JS number in newerMaximumFee (census-analyze.ts reads the exact value from their raw files).
 import fs from "node:fs";
 import { createHeliusClient } from "../lib/helius.js";
+import { REPO_ROOT } from "../lib/budget.js";
+import { extSummary, parseRawExact } from "./lib/census-lib.js";
+import path from "node:path";
 
 const BATCH = 100, MAX_EXPECTED = 1000;
 const PROGRAMS: Record<string, string> = {
@@ -38,24 +43,6 @@ console.log(`unique mints ${dexOf.size}; already in ${censusFiles.join(", ") || 
 if (expected > MAX_EXPECTED) throw new Error(`STOP: expected ${expected} > ${MAX_EXPECTED}`);
 if (cmd === "plan") process.exit(0);
 
-/** Key configuration of each extension; tokenMetadata/metadataPointer keep only their authorities. */
-function extSummary(e: { extension: string; state?: any }) {
-  const s = e.state ?? {};
-  switch (e.extension) {
-    case "permanentDelegate": return { extension: e.extension, delegate: s.delegate ?? null };
-    case "transferHook": return { extension: e.extension, programId: s.programId ?? null, authority: s.authority ?? null };
-    case "transferFeeConfig": return { extension: e.extension,
-      olderBps: s.olderTransferFee?.transferFeeBasisPoints ?? null, newerBps: s.newerTransferFee?.transferFeeBasisPoints ?? null,
-      newerMaximumFee: s.newerTransferFee?.maximumFee ?? null, configAuthority: s.transferFeeConfigAuthority ?? null,
-      withdrawAuthority: s.withdrawWithheldAuthority ?? null };
-    case "mintCloseAuthority": return { extension: e.extension, closeAuthority: s.closeAuthority ?? null };
-    case "defaultAccountState": return { extension: e.extension, accountState: s.accountState ?? null };
-    case "tokenMetadata": return { extension: e.extension, updateAuthority: s.updateAuthority ?? null };
-    case "metadataPointer": return { extension: e.extension, authority: s.authority ?? null, metadataAddress: s.metadataAddress ?? null };
-    default: return { extension: e.extension, state: s };
-  }
-}
-
 const client = createHeliusClient();
 let calls = 0, rows = 0;
 try {
@@ -63,10 +50,12 @@ try {
     const batch = todo.slice(b, b + BATCH);
     const r = await client.callWithEvidence<any>("getMultipleAccounts", [batch, { encoding: "jsonParsed" }], "contrast");
     calls++;
-    const value: unknown[] = r.result?.value;
+    // Re-read from the saved raw text so that maximumFee (u64) stays exact: r.result went through a plain JSON.parse.
+    const exact = parseRawExact(fs.readFileSync(path.join(REPO_ROOT, r.rawFile), "utf8")).result;
+    const value: unknown[] = exact?.value;
     if (!Array.isArray(value) || value.length !== batch.length)
       throw new Error(`batch ${b / BATCH}: value has ${Array.isArray(value) ? value.length : "no array"} items for ${batch.length} mints (${r.rawFile})`);
-    const slot = r.result?.context?.slot ?? null;
+    const slot = exact?.context?.slot ?? null;
     const lines = batch.map((mint, i) => {
       const v = value[i] as any;
       const base = { mint, dex: dexOf.get(mint), slot, raw_file: r.rawFile, index_in_batch: i };
