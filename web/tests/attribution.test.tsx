@@ -84,7 +84,19 @@ describe("blocks present with fixtures (the rule is not vacuous)", () => {
   beforeAll(() => { process.env.FINDINGS_DIR = path.join(import.meta.dirname, "fixtures"); });
   afterAll(() => { if (prev === undefined) delete process.env.FINDINGS_DIR; else process.env.FINDINGS_DIR = prev; });
   const blocks = (Page: () => ReactElement) => checkRule(render(<SiteLayout><Page /></SiteLayout>).container);
-  it("/launchpads: KM chart and horizon table are separate blocks", () => expect(blocks(Launchpads).coingecko).toBeGreaterThanOrEqual(2));
+  it("/launchpads: KM chart and its horizon tables are ONE block (same data); with the disclosures closed, 1 CoinGecko block", () => {
+    const { container } = render(<SiteLayout><Launchpads /></SiteLayout>);
+    checkRule(container);
+    const visible = [...container.querySelectorAll<HTMLElement>(".data-block")].filter((b) => !b.closest("details:not([open])"));
+    expect(visible.map((b) => b.dataset.source)).toEqual(["coingecko"]);
+    expect(visible[0]!.querySelector("svg, .recharts-responsive-container, [aria-label^='Kaplan-Meier']")).not.toBeNull();
+    expect(visible[0]!.textContent).toContain("Survival S(t)");
+  });
+  it("/embed/km: chart and horizon tables in one block, one attribution", async () => {
+    const { container } = render(await Embed({ params: Promise.resolve({ chart: "km" }) }));
+    expect(checkRule(container)).toEqual({ coingecko: 1, rpc: 0, both: 0 });
+    expect(container.querySelectorAll(".attribution").length).toBe(1);
+  });
   it("/: KM stats, reserve/activity cards, signals", () => expect(blocks(Overview).coingecko).toBe(3));
   it("/obvious-vs-correct: every confusion set and megafilter by age", () => expect(blocks(ObviousVsCorrect).coingecko).toBeGreaterThanOrEqual(2));
   it("/signals: signals block, census (RPC only) and the CoinGecko-vs-chain contrast (both)", () => {

@@ -28,7 +28,7 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
   if (!hs.length) return <NoData what="Horizons" />;
   const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
   return (
-    <DataBlock source="coingecko">
+    <>
       <h3>Survival S(t) with its {pct(ci, 0)} CI</h3>
       <TableWrap><table className="numeric">
         <thead><tr><th>Launchpad</th><th>Tokens</th><th>In KM</th><th>No info</th><th>Dead at T = 0</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
@@ -49,7 +49,7 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
           <tr key={lp.launchpad}><td><LaunchpadName name={lp.launchpad} /></td>{hs.map((h) => <td key={h} className="num">{num(at(lp, h)?.n_at_risk)}</td>)}</tr>
         ))}</tbody>
       </table></TableWrap>
-    </DataBlock>
+    </>
   );
 }
 
@@ -65,11 +65,12 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
     <div className="stack">
       <p>Main variant: a sustained hour needs {usd(v.sustain_usd)} of volume in the {hours(numParam(km.meta.params, "sustain_window_h"))} ending at it.
         {" "}{v.launchpads.filter((l) => l.sampled).map((l) => `${l.launchpad} is a sample (fraction ${pct(l.sampling_fraction, 2)}).`).join(" ")}</p>
-      <DataBlock source="coingecko">
+      {/* The chart and its horizon tables are the same data: one block, one attribution. */}
+      <DataBlock source="coingecko" className="stack">
         <Legend names={names} />
         <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
+        <HorizonTables lps={v.launchpads} ci={ci} />
       </DataBlock>
-      <HorizonTables lps={v.launchpads} ci={ci} />
       {!compact && (
         <details>
           <summary>One chart per launchpad</summary>
@@ -86,11 +87,11 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
       {!compact && sens.map((s) => (
         <details key={s.sustain_usd}>
           <summary>Sensitivity: sustained-hour threshold {usd(s.sustain_usd)}</summary>
-          <DataBlock source="coingecko">
+          <DataBlock source="coingecko" className="stack">
             <Legend names={s.launchpads.map((l) => l.launchpad)} />
             <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
+            <HorizonTables lps={s.launchpads} ci={ci} />
           </DataBlock>
-          <HorizonTables lps={s.launchpads} ci={ci} />
         </details>
       ))}
       <Provenance meta={km.meta} />
