@@ -205,8 +205,9 @@ test("chain: counts per launchpad; contrast (b) from the f sample", () => {
   assert.deepEqual(c.contrast_b, { n: 2, revoked_onchain: 1, coingecko_null: 1 });
 });
 
-const SUMMARY = path.join(ROOT, "data/raw/rpc/census-2026-12-04.summary.json");
-test("chain on the real census matches census-analyze.ts summary, launchpad by launchpad", { skip: !fs.existsSync(SUMMARY) }, () => {
+// loadCensus reads EVERY census-*.jsonl, so it is checked against the summary of their union (scripts/rpc/census-analyze.ts).
+const SUMMARY = path.join(ROOT, "data/raw/rpc/census-union.summary.json");
+test("chain on the real census matches census-analyze.ts union summary, launchpad by launchpad", { skip: !fs.existsSync(SUMMARY) }, () => {
   const S = JSON.parse(fs.readFileSync(SUMMARY, "utf8"));
   const c = buildChain(loadCensus(ROOT).rows, S.contrast_f.rows, meta);
   for (const l of c.per_launchpad) {
