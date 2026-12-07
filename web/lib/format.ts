@@ -18,5 +18,7 @@ export const usd = (x: Num): string => (missing(x) ? NO_DATA : `$${num(x)}`);
 export const hours = (h: Num, digits = 0): string => (missing(h) ? NO_DATA : `${num(h, Number.isInteger(h) ? 0 : digits || 2)} h`);
 /** A survival horizon / axis tick: whole days from 48 h on ("7 d", "14 d"); below that, hours ("1 h", "24 h"). */
 export const horizon = (h: Num): string => (missing(h) ? NO_DATA : h >= 48 && h % 24 === 0 ? `${num(h / 24)} d` : hours(h));
+/** "YYYY-MM-DD HH:MM" (UTC) from an ISO timestamp, or "no data". */
+export const isoMinute = (t: string | null | undefined): string => (t ? `${t.slice(0, 10)} ${t.slice(11, 16)}` : NO_DATA);
 /** ISO date (YYYY-MM-DD) from an ISO timestamp. */
 export const isoDate = (t: string | null | undefined): string => (t ? t.slice(0, 10) : NO_DATA);

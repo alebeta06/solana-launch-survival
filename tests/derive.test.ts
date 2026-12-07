@@ -151,6 +151,20 @@ test("km: two pump-fun cohorts with different weights → pooled fraction n / Σ
   assert.notEqual(unweighted, weighted, "the fixture must tell the two apart");
 });
 
+test("naive: one confusion set per group (lote), each with its own download range and n; never pooled; megafilter t0 in params", () => {
+  const g1 = Array.from({ length: 4 }, () => tok({ launchpad: "bags-fm", status: "censored", T: 50, active_now: true, t_ohlcv_first: "2026-12-06T18:29:00.000Z", t_ohlcv_last: "2026-12-06T18:35:00.000Z" }));
+  const g2 = Array.from({ length: 6 }, () => tok({ launchpad: "bags-fm", status: "dead", T: 3, t_ohlcv_first: "2026-12-10T09:00:00.000Z", t_ohlcv_last: "2026-12-10T11:00:00.000Z" }));
+  const n = SCHEMAS.naive.parse(buildNaive([{ label: "Lote 1", tokens: g1 }, { label: "Lote 2", tokens: g2 }],
+    { t0: "2026-12-05T19:01:31.521Z", source: "naive-counts.json", windows: [] }, meta));
+  assert.deepEqual(n.confusion_sets.map((s) => [s.label.split(" · ")[0], s.download?.from, s.download?.to, s.rows[0]!.n]), [
+    ["Lote 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4], ["Lote 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4],
+    ["Lote 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6], ["Lote 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6]]);
+  assert.equal(n.confusion_sets[0]!.rows[0]!.active_now.reserve_alive_activity_alive, 4);
+  assert.equal(n.confusion_sets[2]!.rows[0]!.active_now.reserve_alive_activity_alive, 0);
+  assert.equal(n.meta.n, 10);
+  assert.equal(n.meta.params.megafilter_by_age_t0, "2026-12-05T19:01:31.521Z");
+});
+
 test("km: where Greenwood is undefined (S = 1) the CI is exact binomial on the rows at risk", () => {
   const [lo, hi] = exactEdgeCi(1, 40);
   assert.equal(hi, 1);
@@ -169,7 +183,7 @@ test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, fl
     tok({ launchpad: "stonkfun", status: "dead", T: 0, pm_gap_flag: true }),
     tok({ launchpad: "stonkfun", status: "no_info", T: null }),
   ];
-  const n = SCHEMAS.naive.parse(buildNaive(rows, [], meta, "t"));
+  const n = SCHEMAS.naive.parse(buildNaive([{ label: "t", tokens: rows }], { t0: null, source: "none", windows: [] }, meta));
   const [curve, both] = n.confusion_sets;
   const r0 = curve!.rows.find((r) => r.reserve_threshold_usd === 0)!, r100 = curve!.rows.find((r) => r.reserve_threshold_usd === 100)!;
   assert.equal(r0.n, 3);
@@ -179,7 +193,7 @@ test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, fl
   assert.deepEqual(r0.revivals, { k: 1, n: 3 });
   assert.equal(both!.rows.find((r) => r.reserve_threshold_usd === 0)!.rule.reserve_alive_activity_dead, 2, "curve + destination: the graduated one is alive by reserve");
   assert.deepEqual(curve!.no_info, [{ launchpad: "stonkfun", n: 1 }]);
-  assert.equal((n.meta.params.excluded as { pm_gap_over_1h: number }).pm_gap_over_1h, 1);
+  assert.equal((n.meta.params.excluded as Record<string, { pm_gap_over_1h: number }>).t!.pm_gap_over_1h, 1);
 });
 
 const haveTest = fs.existsSync(path.join(ROOT, "data/raw/pipeline/run/test/run-rows.jsonl"));

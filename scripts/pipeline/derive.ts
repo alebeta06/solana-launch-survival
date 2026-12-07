@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { SCHEMAS } from "../../web/lib/schemas.js";
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
-import { buildKm, buildNaive, checkSamplingFractions, rawHorizons, type MegafilterWindow } from "./lib/findings-out.js";
+import { buildKm, buildNaive, checkSamplingFractions, rawHorizons, type MegafilterSnapshot, type MegafilterWindow } from "./lib/findings-out.js";
 import type { PopulationRow } from "./lib/population.js";
 import { deriveLote, MARGIN_H } from "./lib/tokens.js";
 
@@ -22,6 +22,17 @@ export function outDir(root: string, lote: string): string {
   const derived = path.resolve(root, "data/derived") + path.sep, findings = path.resolve(root, "data/findings");
   if (!dir.startsWith(derived) || dir.startsWith(findings)) throw new Error(`refusing to write outside data/derived/: ${dir}`);
   return dir;
+}
+
+export const naiveLabel = (lote: string) => (lote === "test" ? "Prueba 6-dic (50 por launchpad, no es el estudio)" : `Lote ${lote}`);
+
+export const MEGAFILTER_FILE = "data/raw/pipeline/naive/naive-counts.json";
+/** The megafilter-by-age snapshot of naive.ts (one file, never per lote). Missing file → no windows and t0 null ("no data"). */
+export function loadMegafilter(root: string): MegafilterSnapshot {
+  const f = path.join(root, MEGAFILTER_FILE);
+  if (!fs.existsSync(f)) return { t0: null, source: `${MEGAFILTER_FILE} (missing)`, windows: [] };
+  const d = JSON.parse(fs.readFileSync(f, "utf8")) as { T0?: string; windows: MegafilterWindow[] };
+  return { t0: d.T0 ?? null, source: MEGAFILTER_FILE, windows: d.windows };
 }
 
 const writeJsonlAtomic = (file: string, rows: readonly unknown[]) => {
@@ -45,10 +56,8 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()): 
   const meta = { schema_version: 1 as const, generated_at, generator: "scripts/pipeline/derive.ts",
     query: `${isTest ? TEST_NOTE + ". " : ""}OHLCV hour (curve until completion hour, destination from it, extra pools of tokens/{mint}/pools) + pools/multi of the same block; data/raw/pipeline/run/${lote}`,
     params: { lote, test_sample: isTest, sample: isTest ? "50 random per launchpad (limitPerLaunchpad, seed 20261206)" : "lote population", margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
-  const naiveCounts = path.join(root, "data/raw/pipeline/naive/naive-counts.json");
-  const windows: MegafilterWindow[] = fs.existsSync(naiveCounts) ? (JSON.parse(fs.readFileSync(naiveCounts, "utf8")).windows as MegafilterWindow[]) : [];
   const km = SCHEMAS.km.parse(buildKm(tokens, meta)); // throws → nothing written
-  const naive = SCHEMAS.naive.parse(buildNaive(tokens, windows, meta, isTest ? "Prueba 6-dic (50 por launchpad, no es el estudio)" : `Lote ${lote}`));
+  const naive = SCHEMAS.naive.parse(buildNaive([{ label: naiveLabel(lote), tokens }], loadMegafilter(root), meta));
 
   writeJsonlAtomic(path.join(dir, "series.jsonl"), series);
   writeJsonlAtomic(path.join(dir, "tokens.jsonl"), tokens);

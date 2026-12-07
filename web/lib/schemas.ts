@@ -135,6 +135,8 @@ export const NaiveFile = z.object({
     /** cohort = the tokens we follow; megafilter_tail = what megafilter still lists at a given age. */
     population: z.enum(["cohort", "megafilter_tail"]),
     label: z.string().min(1),
+    /** When the set's tokens were downloaded (first to last OHLCV request, UTC): "active now" and the rule refer to it. */
+    download: z.object({ from: ts, to: ts }).optional(),
     rows: z.array(ConfusionRow),
     no_info: z.array(z.object({ launchpad: z.string(), n: int })),
   })),

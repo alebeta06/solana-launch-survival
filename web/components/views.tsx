@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ChainFile, KmFile, NaiveFile, SignalsFile } from "@/lib/schemas";
 import { colorOf } from "@/lib/colors";
-import { horizon, hours, isoDate, kOfN, num, pct, ratio, usd } from "@/lib/format";
+import { horizon, hours, isoDate, isoMinute, kOfN, num, pct, ratio, usd } from "@/lib/format";
 import { DataBlock, LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
 import { CountChart, KmChart } from "./charts";
 
@@ -146,6 +146,12 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
 }
 
 // ---- Obvious vs correct ------------------------------------------------------------------------------------------
+type ConfusionSet = NaiveFile["confusion_sets"][number];
+/** Each set is one lote, downloaded at its own time: the set says when (never a figure mixing download times). */
+function Downloaded({ set }: { set: ConfusionSet }) {
+  return set.download ? <p className="provenance" data-download>Downloaded {isoMinute(set.download.from)}–{isoMinute(set.download.to)} UTC</p> : null;
+}
+
 export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
   if (!naive || !naive.megafilter_by_age.length) return <NoData what="Megafilter by age" />;
   const dexes = [...new Set(naive.megafilter_by_age.map((r) => r.dex))];
@@ -153,6 +159,7 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
   return (
     <DataBlock source="coingecko" className="stack">
       <p>Pools listed from one creation window of {widths.length === 1 ? hours(widths[0], 2) : num(null)}, by age. Log scale.</p>
+      <p className="provenance" data-megafilter-t0>Megafilter read at {isoMinute(typeof naive.meta.params.megafilter_by_age_t0 === "string" ? naive.meta.params.megafilter_by_age_t0 : null)} UTC; ages are counted from that moment.</p>
       <div className="grid two">{dexes.map((d) => {
         const rows = naive.megafilter_by_age.filter((r) => r.dex === d).sort((a, b) => a.age_d - b.age_d);
         return (
@@ -207,6 +214,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
     <div className="stack">{naive.confusion_sets.map((set) => (
       <DataBlock key={set.label} source="coingecko" className="stack">
         <h3>{set.label} · {set.population === "megafilter_tail" ? "megafilter tail, not the cohort" : "cohort"}</h3>
+        <Downloaded set={set} />
         {set.rows.length ? (
           <>
             <div className="grid cards">{lowestRows(set.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div>
@@ -283,7 +291,8 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
       <section>
         <h2>Looks alive vs actually active</h2>
         {cohort && cohort.rows.length ? (
-          <DataBlock source="coingecko"><div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>
+          <DataBlock source="coingecko"><p className="provenance">{cohort.label}</p><Downloaded set={cohort} />
+            <div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>
         ) : <NoData />}
         <Explore href="/obvious-vs-correct" />
       </section>

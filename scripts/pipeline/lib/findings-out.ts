@@ -134,31 +134,54 @@ const aliveByReserve = (usd: number, t: number) => (t === 0 ? usd > 0 : usd >= t
 
 export interface MegafilterWindow { dex: string; age_d: number; n: number; window_from: string; window_to: string }
 
-export function buildNaive(tokens: readonly TokenRow[], megafilter: readonly MegafilterWindow[], meta: Omit<Meta, "n">, label: string): NaiveFile {
-  const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
-  const usable = tokens.filter((t) => (t.status === "dead" || t.status === "censored") && !t.pm_gap_flag && t.reserve.curve_usd !== null
+/** One group = one lote: its tokens were downloaded together, so "active now", the rule and the reserve refer to that download. */
+export interface NaiveGroup { label: string; tokens: readonly TokenRow[] }
+
+/** First to last OHLCV request of the tokens (UTC), or undefined when none was downloaded. */
+export function downloadRange(tokens: readonly TokenRow[]): { from: string; to: string } | undefined {
+  const a = tokens.map((t) => t.t_ohlcv_first).filter((x): x is string => !!x).sort(), b = tokens.map((t) => t.t_ohlcv_last).filter((x): x is string => !!x).sort();
+  return a.length && b.length ? { from: a[0]!, to: b.at(-1)! } : undefined;
+}
+
+/** Megafilter by age: ONE snapshot (naive.ts), copied as is and never combined; t0 = the moment the ages are counted from. */
+export interface MegafilterSnapshot { t0: string | null; source: string; windows: readonly MegafilterWindow[] }
+
+/**
+ * naive.json: one confusion set per (group, reserve kind). Groups are never pooled (decision of 7-dic: each lote apart, with its
+ * download range). meta.n = usable tokens over all groups; exclusions per group.
+ */
+export function buildNaive(groups: readonly NaiveGroup[], megafilter: MegafilterSnapshot, meta: Omit<Meta, "n">): NaiveFile {
+  const usableOf = (tokens: readonly TokenRow[]) => tokens.filter((t) => (t.status === "dead" || t.status === "censored") && !t.pm_gap_flag && t.reserve.curve_usd !== null
     && (t.destination === null || t.reserve.destination_usd !== null));
-  const sets = ([["curve", "reserva de la curva"], ["curve+destination", "reserva de curva + destino"]] as const).map(([kind, what]) => ({
-    population: "cohort" as const,
-    label: `${label} · ${what}`,
-    rows: lps.flatMap((lp) => RESERVE_THRESHOLDS_USD.map((th) => {
-      const xs = usable.filter((t) => t.launchpad === lp);
-      const res = (t: TokenRow) => t.reserve.curve_usd! + (kind === "curve" ? 0 : t.reserve.destination_usd ?? 0);
-      return { launchpad: lp, reserve_threshold_usd: th, n: xs.length,
-        rule: cells(xs.map((t) => ({ r: aliveByReserve(res(t), th), a: t.status === "censored" }))),
-        active_now: cells(xs.map((t) => ({ r: aliveByReserve(res(t), th), a: t.active_now }))),
-        revivals: { k: xs.filter((t) => t.revivals > 0).length, n: xs.length } };
-    })),
-    no_info: lps.map((lp) => ({ launchpad: lp, n: tokens.filter((t) => t.launchpad === lp && t.status === "no_info").length })),
-  }));
+  const sets = groups.flatMap(({ label, tokens }) => {
+    const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
+    const usable = usableOf(tokens);
+    const download = downloadRange(tokens);
+    return ([["curve", "reserva de la curva"], ["curve+destination", "reserva de curva + destino"]] as const).map(([kind, what]) => ({
+      population: "cohort" as const,
+      label: `${label} · ${what}`,
+      ...(download ? { download } : {}),
+      rows: lps.flatMap((lp) => RESERVE_THRESHOLDS_USD.map((th) => {
+        const xs = usable.filter((t) => t.launchpad === lp);
+        const res = (t: TokenRow) => t.reserve.curve_usd! + (kind === "curve" ? 0 : t.reserve.destination_usd ?? 0);
+        return { launchpad: lp, reserve_threshold_usd: th, n: xs.length,
+          rule: cells(xs.map((t) => ({ r: aliveByReserve(res(t), th), a: t.status === "censored" }))),
+          active_now: cells(xs.map((t) => ({ r: aliveByReserve(res(t), th), a: t.active_now }))),
+          revivals: { k: xs.filter((t) => t.revivals > 0).length, n: xs.length } };
+      })),
+      no_info: lps.map((lp) => ({ launchpad: lp, n: tokens.filter((t) => t.launchpad === lp && t.status === "no_info").length })),
+    }));
+  });
+  const excluded = (tokens: readonly TokenRow[]) => ({ pm_gap_over_1h: tokens.filter((t) => t.pm_gap_flag).length,
+    reserve_unknown: tokens.filter((t) => t.reserve.curve_usd === null || (t.destination !== null && t.reserve.destination_usd === null)).length,
+    unobserved: tokens.filter((t) => t.status === "unobserved").length });
   return {
-    meta: { ...meta, n: usable.length, params: { ...meta.params, ...ruleParams, reserve_thresholds_usd: [...RESERVE_THRESHOLDS_USD],
+    meta: { ...meta, n: groups.reduce((s, g) => s + usableOf(g.tokens).length, 0), params: { ...meta.params, ...ruleParams, reserve_thresholds_usd: [...RESERVE_THRESHOLDS_USD],
       alive_by_rule: "deathOf censored (not dead) at the token's own download", active_now: "some sustained hour in the last 48 observed hours",
-      excluded: { pm_gap_over_1h: tokens.filter((t) => t.pm_gap_flag).length, reserve_unknown: tokens.filter((t) => t.reserve.curve_usd === null || (t.destination !== null && t.reserve.destination_usd === null)).length,
-        unobserved: tokens.filter((t) => t.status === "unobserved").length },
-      megafilter_by_age_source: "data/raw/pipeline/naive/naive-counts.json (2026-12-05)" } },
+      excluded: Object.fromEntries(groups.map((g) => [g.label, excluded(g.tokens)])),
+      megafilter_by_age_source: megafilter.source, megafilter_by_age_t0: megafilter.t0 } },
     kind: "naive",
     confusion_sets: sets,
-    megafilter_by_age: megafilter.map((w) => ({ dex: w.dex, age_d: w.age_d, n: w.n, window_from: w.window_from, window_to: w.window_to })),
+    megafilter_by_age: megafilter.windows.map((w) => ({ dex: w.dex, age_d: w.age_d, n: w.n, window_from: w.window_from, window_to: w.window_to })),
   };
 }
