@@ -1,7 +1,7 @@
 // signals.json + chain.json for one lote, with NO network call (docs/signals-plan.md):
 //   node --import tsx scripts/pipeline/derive-signals.ts --lote test
 // Reads data/derived/<lote>/{tokens,series}.jsonl (derive.ts), every data/raw/rpc/census-*.jsonl and
-// data/raw/spike/f/summary.json; writes data/derived/<lote>/{signals,chain}.json, validated with web/lib/schemas.ts.
+// data/raw/spike/f/summary.json and the contrast (b) rows of data/raw/rpc/census-union.summary.json (census-analyze.ts); writes data/derived/<lote>/{signals,chain}.json, validated with web/lib/schemas.ts.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -88,7 +88,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
       min_group: MIN_GROUP, m: M_TESTS, page_bootstrap: { ...SIGNAL_BOOTSTRAP, launchpads: ["pump-fun"] },
       pairs: SIGNAL_DEFS.map((d) => ({ id: d.id, question: d.question, launchpads: d.launchpads })), plan: "docs/signals-plan.md" },
   }));
-  const contrastF = JSON.parse(fs.readFileSync(path.join(root, "data/raw/rpc/census-2026-12-04.summary.json"), "utf8")).contrast_f;
+  const contrastF = JSON.parse(fs.readFileSync(path.join(root, "data/raw/rpc/census-union.summary.json"), "utf8")).contrast_f; // census-analyze.ts
   const chain = SCHEMAS.chain.parse(buildChain(census.rows, contrastF.rows as ContrastFRow[], {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
     query: `getMultipleAccounts (Helius, jsonParsed) of every mint in the cohort snapshots: ${census.files.join(", ")}; contrast (b): ${contrastF.source} vs the census`,
