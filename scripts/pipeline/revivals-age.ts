@@ -24,7 +24,7 @@ const oh = new Map<string, any>(F.ohlcv.map((o: any) => [o.pool_address, o]));
 const candles = (o: any): number[][] => (o?.status === 200 ? rd(o.rawFile).data.attributes.ohlcv_list : []);
 const fetchT = (f: string) => { const m = path.basename(f).match(/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/)!;
   return Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) / 1000; };
-const tail = Sm.rows.filter((r: any) => r.ohlcv && r.dex === "pump-fun").map((r: any) => {
+const tail: { mint: string; v: number[]; loh: number }[] = Sm.rows.filter((r: any) => r.ohlcv && r.dex === "pump-fun").map((r: any) => {
   const oc = oh.get(r.pool_address), od = r.destination ? oh.get(r.destination) : undefined;
   const h0 = Math.floor(Date.parse(r.pool_created_at) / 1000 / H) * H;
   const fetch = Math.min(...[oc, od].filter(Boolean).map((o: any) => fetchT(o.rawFile)));
@@ -78,7 +78,7 @@ const fisher = (label: string, g1: string, x: ReturnType<typeof at>, g2: string,
   const table = [[x.revived, x.at_risk - x.revived], [y.revived, y.at_risk - y.revived]];
   return { label, L, groups: [g1, g2], table_revived_not: table, p_two_sided: fisherTwoSided(table[0]![0]!, table[0]![1]!, table[1]![0]!, table[1]![1]!) };
 };
-const hm = horizons.cohort_all_median, hp = horizons.cohort_pumpfun_median;
+const hm = horizons.cohort_all_median!, hp = horizons.cohort_pumpfun_median!;
 const fisher_tests = [
   fisher("main: matched at the cohort's median observed hour", "tail_pumpfun_30d", hm.tail_pumpfun_30d, "cohort_all", hm.cohort_all, hm.L),
   fisher("pump-fun vs pump-fun: matched at the pump-fun cohort's median observed hour", "tail_pumpfun_30d", hp.tail_pumpfun_30d, "cohort_pumpfun", hp.cohort_pumpfun, hp.L),
