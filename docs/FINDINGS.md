@@ -57,9 +57,10 @@ ed25519; **wallet** = sobre la curva. Contraste con CoinGecko: `data/raw/rpc/fee
 - [inferido] `1nc1nerator11111111111111111111111111111111` (1 mint de raydium-launchlab) sería la dirección "incinerador" de Solana:
   en la práctica, una autoridad revocada. Fuente: `solana_program::incinerator::ID`, de memoria, sin comprobar en la cadena. La
   comprobación de curva la clasifica como "wallet".
-- [inferido] **En la muestra f, ningún campo del token info de CoinGecko señala los tokens con comisión:** `is_honeypot` es `"unknown"`
-  y `gt_verified` es `false` en todos, con comisión o sin ella. Estos poderes no aparecen en el token info de CoinGecko; para verlos hay
-  que leer la cadena. De `gt_score` no se saca ninguna conclusión: los grupos comparables de stonkfun y de raydium-launchlab tienen
+- [inferido] **`is_honeypot` no se evalúa (`"unknown"`) en ninguno de los 120 tokens de la muestra, de ningún launchpad, y `gt_verified`
+  es `false` en todos.** Para esta población, el token info de CoinGecko solo informa de mint y freeze authority (revocadas en el 100 %
+  según la cadena; CoinGecko las da como `"no"` en 79 y `null` en 41); las comisiones y los hooks solo se ven leyendo la cadena (10,5 % de
+  los 51.700 mints del censo con comisión > 0). De `gt_score` no se saca ninguna conclusión: los grupos comparables de stonkfun y de raydium-launchlab tienen
   n < 10, y en el total los tokens con comisión son casi todos de stonkfun, así que la comparación mezclaría launchpads.
 
 ### Por verificar (antes de publicar nada sobre ello)
