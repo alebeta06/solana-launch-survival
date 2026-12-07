@@ -28,6 +28,21 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
 
+## 7-dic: `publish.ts` (0 llamadas; `data/findings/` sin escribir)
+
+- `scripts/pipeline/publish.ts --lotes <a,b>`: junta los lotes derivados recalculando **sobre las filas unidas** (buildKm, buildSignals,
+  buildChain); naive.json con un conjunto por lote y su rango de descarga; megafilter por edad copiado una vez con su T0. Dry-run por
+  defecto; `--write` exige árbol limpio (`meta.params.code`). Falla con: mint o pool repetido, cohorte en dos lotes, `test` con otro lote,
+  token del piloto (mint o pool), regla distinta, fracciones de pump-fun > 10 %, token en KM sin censo. Tests a–f en `tests/publish.test.ts`.
+- `sampling_fraction` de pump-fun = n / Σ peso (fracción conjunta); la KM sigue sin ponderar.
+- [medido] Pruebas con datos reales (scratchpad, commit 7e92bbf):
+  - 6.1 `--lotes test`: km, signals, chain y las celdas de naive iguales a `data/derived/test` (la fracción difiere en 7·10⁻¹⁸, redondeo).
+  - 6.2 `test,test` y dos copias de `test`: fallan (300 mints duplicados); `test` con otro lote: falla.
+  - 6.3 `test` partido en dos pseudolotes (pump-fun + meteora-dbc / el resto, con otra etiqueta de cohorte): km, signals y chain idénticos a 6.1.
+  - 6.4 poblaciones: 1 ∩ 2 = 0 mints, `all` = 1 ∪ 2, 0 pilotos, fracciones 0,037184 / 0,037490 (0,82 %), 28.470 de 28.470 y 10.467 de 10.467 en el censo;
+    los 300 de `test` están en el lote 1.
+- Pendiente: la Overview muestra solo el primer conjunto de naive (con su lote y su descarga); con dos lotes hay que decidir qué enseña.
+
 ## Hecho hoy (día 5, 6-dic; 886 llamadas de CoinGecko, 0 de Helius)
 
 - **Prueba de punta a punta (run/test)**: 50 tokens por launchpad de la cohorte 12-02 (pilotos excluidos), 884 llamadas de `pipeline`
