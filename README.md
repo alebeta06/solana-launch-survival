@@ -107,12 +107,18 @@ npm ci                      # scripts and analysis
 cp .env.example .env        # then fill in your own keys; .env is git-ignored
 ```
 
-`.env` holds `COINGECKO_API_KEY` (CoinGecko Pro API) and `HELIUS_API_KEY` (Solana RPC, only for the on-chain census). The web app's
-"check a token" page additionally needs `CHECK_ENABLED` and an Upstash Redis REST store (`UPSTASH_REDIS_REST_URL` / `_TOKEN`); without
-them the page says the live check is disabled.
+`.env` holds `COINGECKO_API_KEY` (CoinGecko Pro API) and `HELIUS_API_KEY` (Solana RPC, only for the on-chain census). Both are needed
+only to run the pipeline.
 
-**Without a key: the frozen snapshot.** TODO(12-dic): path of the frozen, reduced dataset committed to the repo, and the command that
-serves the web app from it. The app labels it as a snapshot, with its date, on every page.
+**The web app runs without any key.** It reads the generated findings committed to the repo (`data/findings/*.json`):
+
+```bash
+cd web && npm run dev       # http://localhost:3000
+```
+
+Only the live "check a token" page (`/check`, `/api/check`) needs more: `COINGECKO_API_KEY`, an Upstash Redis REST store
+(`UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) and `CHECK_ENABLED=1`. Without them it answers that the live check is
+disabled; the rest of the app is unaffected. Design, call budget and key protection: [docs/check-plan.md](docs/check-plan.md).
 
 ```bash
 # tests (no network)
