@@ -38,6 +38,15 @@ export function checkSamplingFractions(tokens: readonly TokenRow[]): { by_cohort
   return { by_cohort, relative_spread };
 }
 
+/**
+ * Sampling fraction of a launchpad over all its cohorts: n / Σ weight (weight = 1 / fraction of the token's cohort). With one
+ * cohort it is that cohort's fraction. Only a published figure: the KM rows stay UNWEIGHTED (checkSamplingFractions bounds the
+ * spread); the per-cohort fractions go in meta.params.pumpfun_fractions.
+ */
+export function pooledFraction(rows: readonly Pick<TokenRow, "weight">[]): number {
+  return rows.length / rows.reduce((s, r) => s + r.weight, 0);
+}
+
 type Meta = KmFile["meta"];
 type KmPoint = KmFile["variants"][number]["launchpads"][number]["curve"][number];
 
@@ -82,10 +91,8 @@ export function kmLaunchpad(lp: string, all: readonly TokenRow[], stats: KmStats
     const [lo, hi] = ci(h, s.S, s.lower, s.upper, step ? step.atRiskRows : obs.length);
     return { t_h: h, horizon_h: h, S: s.S, ci_low: lo, ci_high: hi, n_at_risk: s.atRiskRows, events, censored, no_data: false };
   });
-  const fractions = [...new Set(rows.map((r) => r.weight))];
-  if (sampled && fractions.length > 1) throw new Error(`${lp}: several sampling weights in one launchpad (${fractions.join(", ")})`);
   return {
-    launchpad: lp, sampled, sampling_fraction: sampled && rows.length ? 1 / rows[0]!.weight : null,
+    launchpad: lp, sampled, sampling_fraction: sampled && rows.length ? pooledFraction(rows) : null,
     n_tokens: rows.length, n_in_km: inKm.length, n_no_info: rows.filter((t) => t.status === "no_info").length,
     n_dead_T0: rows.filter((t) => t.status === "dead" && t.T === 0).length, curve, horizons,
   };

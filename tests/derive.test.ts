@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CgClient } from "../scripts/lib/cg.js";
 import { main, outDir } from "../scripts/pipeline/derive.js";
-import { ALPHA, buildKm, buildNaive, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
+import { ALPHA, buildKm, buildNaive, checkSamplingFractions, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
 import { runLote } from "../scripts/pipeline/lib/run-lote.js";
 import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
@@ -127,6 +127,28 @@ test("km: pump-fun uses the page bootstrap (not Greenwood) and reports its sampl
   const obs = rows.map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
   const g = survivalAt(kaplanMeier(obs), obs, 1) as { lower: number; upper: number };
   assert.ok(h1.ci_high! - h1.ci_low! > 1.5 * (g.upper - g.lower), "whole pages die together: wider than Greenwood");
+});
+
+test("km: two pump-fun cohorts with different weights → pooled fraction n / Σ weight, and the KM stays UNWEIGHTED (weight is not a frequency)", () => {
+  const fA = 0.0372, fB = 0.0375; // spread 0.8 % < 10 %
+  // cohort A (heavier weight) holds every death at T = 0; cohort B is censored at 200
+  const rows = [
+    ...Array.from({ length: 40 }, (_, i) => tok({ launchpad: "pump-fun", cohort: "2026-12-02", cluster: `2026-12-02:${i % 8}`, weight: 1 / fA,
+      status: i < 20 ? "dead" : "censored", T: i < 20 ? 0 : 200, h_star: i < 20 ? -1 : 200 })),
+    ...Array.from({ length: 40 }, (_, i) => tok({ launchpad: "pump-fun", cohort: "2026-12-04", cluster: `2026-12-04:${i % 8}`, weight: 1 / fB,
+      status: "censored", T: 200, h_star: 200 })),
+  ];
+  assert.equal(checkSamplingFractions(rows).relative_spread < 0.1, true);
+  const lp = SCHEMAS.km.parse(buildKm(rows, meta)).variants[0]!.launchpads[0]!;
+  assert.ok(Math.abs(lp.sampling_fraction! - 80 / (40 / fA + 40 / fB)) < 1e-15);
+  assert.ok(lp.sampling_fraction! > fA && lp.sampling_fraction! < fB);
+  const S1 = lp.horizons.find((h) => h.horizon_h === 1)!.S!;
+  const obs = rows.map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
+  const sAt1 = (o: Parameters<typeof kaplanMeier>[0]) => (survivalAt(kaplanMeier(o), obs, 1) as { S: number }).S;
+  const unweighted = sAt1(obs), weighted = sAt1(rows.map((r, i) => ({ ...obs[i]!, weight: r.weight })));
+  assert.equal(S1, 0.75); // 60 of 80 rows
+  assert.equal(S1, unweighted);
+  assert.notEqual(unweighted, weighted, "the fixture must tell the two apart");
 });
 
 test("km: where Greenwood is undefined (S = 1) the CI is exact binomial on the rows at risk", () => {
