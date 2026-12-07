@@ -132,32 +132,36 @@ Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sa
 
 ---
 
-## F4 · Reviviscencias: casi ninguna en la cohorte, 40 de 50 en la cola de 30 d de megafilter (2026-12-06)
+## F4 · Reviviscencias: 0 en la cohorte; en la cola de 30 d de megafilter, 10 de 45 a la misma edad (2026-12-06, edad igualada 2026-12-07)
 
-**Estado: pendiente de revisión.** Fuente: `data/derived/test/revivals.json` (`scripts/pipeline/revivals.ts`, 0 llamadas), que lee
-`data/raw/pilot/death-recompute.json`, `data/derived/test/{tokens,series}.jsonl` (`derive.ts`) y `data/raw/pipeline/naive/naive-summary.json`.
+**Estado: revisado** (Alejandro, 7-dic). Fuentes: `data/derived/test/revivals.json` (`scripts/pipeline/revivals.ts`, 0 llamadas), que lee
+`data/raw/pilot/death-recompute.json`, `data/derived/test/{tokens,series}.jsonl` (`derive.ts`) y `data/raw/pipeline/naive/naive-summary.json`;
+y `data/derived/test/revivals-age.json` (`scripts/pipeline/revivals-age.ts`, 0 llamadas), que reconstruye la serie horaria de la cola con el
+OHLCV ya guardado (comprueba que reproduce `naive-summary.json` en 50 de 50) y la corta a las horas desde la creación que tiene la cohorte.
 Reviviscencia = hora sostenida después de h\* + 48. "En riesgo" = muerto con más de 48 h observadas después de h\*. Regla principal
-(X = $10), margen 0.
+(X = $10), margen 0. La cola es solo de pump-fun.
 
 ### Qué se ha medido
 
 | Cifra | Etiqueta | Evidencia |
 |---|---|---|
 | **Piloto: 1 de 186** muertos en riesgo reviven (0,5 %). Mediana de horas observadas después de h\* + 48: 69. | [medido] | `revivals.json` → `pilot` |
-| **Prueba de punta a punta (run/test, 50 por launchpad, cohorte 12-02): 0 de 295** muertos en riesgo. Mediana de horas observadas después de h\* + 48: **112**, más que el piloto. | [medido] | `revivals.json` → `cohort` |
-| Después de h\* + 48, en run/test: **38 de 295** tienen algún volumen, pero solo **1** tiene alguna hora con ≥ $1, y el **máximo de 24 h es $5,51** (una hora sostenida necesita $10). | [medido] | `cohort.after_quiet_window` |
-| **Cola de 30 d de megafilter (pump-fun, n = 50 con OHLCV): 40 de 50** con reviviscencias; los 50 muertos por la regla. | [medido] | `megafilter_tail_30d`; F2 |
+| **Prueba de punta a punta (run/test, 50 por launchpad, cohorte 12-02): 0 de 295** muertos en riesgo; **solo pump-fun: 0 de 49**. Horas observadas desde la creación: 95–260, mediana 159 (pump-fun: 96–259, mediana 183). | [medido] | `revivals-age.json` → `full_horizon`, `cohort_observed_hours` |
+| Después de h\* + 48, en run/test: **38 de 295** tienen algún volumen, pero solo **1** tiene alguna hora con ≥ $1, y el **máximo de 24 h es $5,51** (una hora sostenida necesita $10). | [medido] | `revivals.json` → `cohort.after_quiet_window` |
+| **Cola de 30 d de megafilter, horizonte completo (721–743 h): 40 de 50** con reviviscencias; los 50 muertos por la regla. | [medido] | `revivals-age.json` → `full_horizon.tail_pumpfun_30d`; F2 |
+| **Comparación principal, edad igualada en la mediana de la cohorte (159 h): cola 10 de 45 frente a cohorte 0 de 295.** Fisher exacto bilateral: p = 6,4·10⁻¹⁰. | [medido] | `horizons.cohort_all_median`; `fisher_tests[0]` |
+| **pump-fun con pump-fun, edad igualada en su mediana (183 h): cola 12 de 46 frente a cohorte 0 de 49.** Fisher exacto bilateral: p = 7,1·10⁻⁵. | [medido] | `horizons.cohort_pumpfun_median`; `fisher_tests[1]` |
+| Edad igualada en el máximo de la cohorte (260 h): cola 17 de 49 frente a 0 de 295 (pump-fun: 0 de 49). **Advertencia: favorece a la cola**, que se observa entera hasta 260 h; la mitad de la cohorte se observa menos de 159 h. | [medido] | `horizons.cohort_all_max` |
 
 ### Lectura
 
 - [inferido] En la cohorte, lo que queda después de la muerte es polvo: hay volumen, pero no llega al umbral de una hora sostenida.
-  La ausencia de reviviscencias no se debe a observar poco: run/test se observa más tiempo que el piloto.
-- [inferido] **Megafilter selecciona a los que reviven**: lo que sigue listando a los 30 d está muy enriquecido en tokens que volvieron
-  a tener actividad. Un estudio hecho sobre esa cola vería "resurrecciones" que en la cohorte casi no existen.
+- [inferido] **Parte de la diferencia era la edad**: con la edad igualada, la cola pasa de 40 de 50 a 10 de 45. **El resto no se explica
+  por la edad**: la cohorte sigue en 0, también pump-fun con pump-fun.
+- [inferido] Es coherente con que megafilter seleccione a los que reviven, pero **no se puede descartar un efecto del periodo**: la cola
+  nació a principios de noviembre y la cohorte, a finales. Este dato no permite afirmar cuál de las dos es la causa.
 
 ### Por verificar
 
-1. **Edad distinta:** los tokens de la cola tenían ~30 d (~720 h) para revivir; los de run/test, como mucho ~260 h observadas. Parte
-   de la diferencia puede ser tiempo y no selección. Con la descarga final (seguimiento de hasta 14 d) se puede comparar a igual edad,
-   pero no a 30 d.
-2. n pequeño: 295 y 186 en la cohorte, 50 en la cola, y la cola es solo de pump-fun.
+1. Con la descarga final (lotes 1 y 2, n mucho mayor) se repite la comparación de la cohorte a la misma edad.
+2. n pequeño: 295 y 186 en la cohorte, 45–50 en la cola, y la cola es solo de pump-fun.
