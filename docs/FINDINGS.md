@@ -6,35 +6,61 @@ Etiquetas: **[medido]** = sale directamente de una respuesta guardada; **[inferi
 
 ---
 
-## F1 · Comisiones de transferencia de Token-2022 en los tokens de launchpads (censo on-chain, 2026-12-04)
+## F1 · Comisiones de transferencia y otros poderes de Token-2022 en los tokens de launchpads (censo on-chain, 2026-12-04 y 2026-12-07)
 
-**Estado: revisado (parcial: máximo de la comisión por verificar).** Revisión de Alejandro, 7-dic. Fuente: `docs/chain.md` (§ Extensiones peligrosas de Token-2022) y
-`data/raw/rpc/census-2026-12-04.summary.json`. Censo de 39.708 mints (capturas 1 y 2) con `getMultipleAccounts`, leído el 2026-12-04
-entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice nada de cuándo se cobra ni de cuánto se ha cobrado.
+**Estado: revisado (parcial: máximo de la comisión por verificar).** Revisión de Alejandro, 7-dic. **Es un dato descriptivo del estado
+on-chain, no una señal testeada**: no dice nada de supervivencia ni se ha probado como predictor (las señales de P1 están en
+`docs/signals-plan.md`).
+
+Fuente: `data/raw/rpc/census-union.summary.json` (`scripts/rpc/census-analyze.ts`, 0 llamadas). Es la unión de `census-2026-12-04.jsonl`
+(39.708 mints, leídos el 4-dic entre 19:27 y 19:28Z) y `census-2026-12-07.jsonl` (11.992 mints, leídos el 7-dic entre 20:41:02 y
+20:41:29Z), sin repetidos ni conflictos entre los dos: 51.700 mints de las capturas 1 a 3 (piloto incluido), slots 477.491.024–478.725.633.
+Cada mint se lee una vez, en su primer censo: es una foto, no dice cuándo ni cuánto se ha cobrado. `maximumFee` sale exacto de los raw.
+La clase pda/wallet se calcula con `src/chain/ed25519.ts` (la misma comprobación que `PublicKey.isOnCurve`): **pda** = fuera de la curva
+ed25519; **wallet** = sobre la curva. Contraste con CoinGecko: `data/raw/rpc/fee-vs-cg.json` (`scripts/rpc/fee-vs-cg.ts`, 0 llamadas).
 
 ### Qué se ha medido
 
 | Cifra | Etiqueta | Evidencia |
 |---|---|---|
-| Mints con `transferFeeConfig` y comisión > 0 bps: **stonkfun 3.934 de 4.825 (81,5 %)** · **raydium-launchlab 295 de 4.325 (6,8 %)** · **meteora-dbc 252 de 15.494 (1,6 %)** · pump-fun, letsbonk-fun y bags-fm: **0**. Total: 4.481 de 39.708 (11,3 %). | [medido] | `chain.md`, primera tabla; `summary.json` → `per_launchpad.*.transferFee.bps_gt_0`. |
-| Además, raydium-launchlab tiene 112 mints con la extensión pero con 0 bps. | [medido] | `summary.json` → `per_launchpad.raydium-launchlab.transferFee.bps_newer["0"]`. |
-| Comisión configurada (bps; 100 bps = 1 %): stonkfun **100 bps** (3.699) o **300 bps** (235) · raydium-launchlab de 50 a 500 bps (la más común, 200 bps, en 141) · meteora-dbc de 50 a 300 bps (la más común, 175 bps, en 106). En ningún mint difiere la comisión vigente de la anterior. | [medido] | `summary.json` → `transferFee.bps_newer`, `older_ne_newer`. |
-| **Destino de las comisiones** (`withdrawWithheldAuthority`, la cuenta que puede retirarlas): en stonkfun, **la misma dirección en los 3.934** (`5KXDF6QnqhBj72hDtJNkkpFaQVUfbFXNybMsp3DiK6tD`); en raydium-launchlab, 101 direcciones distintas; en meteora-dbc, 60. | [medido] | `summary.json` → `transferFee.withdraw_authority_distinct`, `withdraw_authority_top`. |
-| **Autoridad que puede cambiar la comisión** (`transferFeeConfigAuthority`): stonkfun, **3.934 de 3.934** con autoridad (`WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh` en 3.858; `5KXDF6Qn…` en 76) · raydium-launchlab, **406 de 407** (`WLHv2UAZ…` en 404) · meteora-dbc, **0 de 252** (comisión fija). | [medido] | `summary.json` → `transferFee.config_authority_set`, `config_authority_top`. |
-| **`transferHook` en 56 mints, todos de meteora-dbc (0,36 %)**: 51 con programa (9 programas distintos, el más común en 29) y la misma autoridad del hook (`FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM`); 5 con la extensión pero sin programa. En el resto de launchpads: 0. | [medido] | `chain.md`, primera tabla; `summary.json` → `per_launchpad.meteora-dbc.transferHook`. |
-| `permanentDelegate`, `mintCloseAuthority` y `defaultAccountState`: 0 de 39.708. Mint o freeze authority activas: 0 de 39.708. | [medido] | `chain.md`; `summary.json` → `dangerous`, `mint_or_freeze_active_pct`. |
+| Mints con `transferFeeConfig` y comisión > 0 bps: **stonkfun 4.870 de 5.954 (81,8 %)** · **raydium-launchlab 309 de 5.286 (5,8 %)** · **meteora-dbc 271 de 20.581 (1,3 %)** · pump-fun, letsbonk-fun y bags-fm: **0**. Total: **5.450 de 51.700 (10,5 %)**. Por censo: el 4-dic, 3.934 · 295 · 252; el 7-dic, 936 · 14 · 19. | [medido] | `per_launchpad.*.transferFee.bps_gt_0`; `by_date`. |
+| raydium-launchlab tiene además 167 mints con la extensión y 0 bps. | [medido] | `raydium-launchlab.transferFee.bps_newer["0"]`. |
+| Comisión configurada (100 bps = 1 %): stonkfun **100 bps en 4.564** y **300 bps en 306** · raydium-launchlab de 50 a 500 bps (la más común, 200 bps, en 146) · meteora-dbc de 50 a 300 bps (la más común, 175 bps, en 114). En ningún mint difieren la comisión vigente y la anterior, ni en bps ni en `maximumFee`. | [medido] | `transferFee.bps_newer`, `older_ne_newer`, `maximum_fee_older_ne_newer`. |
+| **Tope por transferencia** (`maximumFee`, en unidades mínimas del token): meteora-dbc, el máximo de u64 en los 271 · stonkfun, 10¹⁵ en los 4.870 · raydium-launchlab, el máximo de u64 en 179, 10¹⁵ en 112 y entre 10¹² y 2,25·10¹³ en 18. | [medido] | `transferFee.maximum_fee_newer_exact_bps_gt_0`. |
+| **Autoridad que podría cambiar la comisión** (`transferFeeConfigAuthority`): stonkfun, en los 4.870 mints: la **pda** `WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh` en 4.773, la **wallet** `5KXDF6QnqhBj72hDtJNkkpFaQVUfbFXNybMsp3DiK6tD` en 90 (81 a 100 bps y 9 a 300 bps) y la **pda** `C4Ly47vCPNNyG24uMcAHhAWGCDyh7sAJAmKgRpj87Xfe` en 7 · raydium-launchlab, en 475 de 476: la **pda** `WLHv2UAZ…` en 472, otra pda en 1, la wallet `5KXDF6Qn…` en 1 y la dirección `1nc1nerator11111111111111111111111111111111` en 1 · meteora-dbc, en **0 de 271** (comisión fija). | [medido] | `transferFee.config_authority_top`, `config_authority_x_bps`, `config_authority_class`, `top_authorities`. |
+| **Autoridad que puede retirar lo cobrado** (`withdrawWithheldAuthority`): stonkfun, **la misma wallet en los 4.870** (`5KXDF6Qn…`) · raydium-launchlab, 110 direcciones (105 wallets y 5 pdas; `WLHv2UAZ…` también aparece aquí) · meteora-dbc, 62 direcciones (59 wallets y 3 pdas). | [medido] | `withdraw_authority_class`, `top_authorities`. |
+| **`transferHook` en 61 mints, todos de meteora-dbc (0,30 %)**: 54 con programa (9 programas distintos, el más común en 29) y la misma authority del hook, `FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM`, **que es una pda**; los otros 7 tienen la extensión sin programa ni authority. En el resto de launchpads: 0. | [medido] | `meteora-dbc.transferHook` (`programs`, `authority_class`). |
+| `permanentDelegate`, `mintCloseAuthority` y `defaultAccountState`: 0 de 51.700. Mint o freeze authority activas: 0 de 51.700. | [medido] | `ALL.dangerous`, `mint_or_freeze_active_pct`. |
+| El token info de CoinGecko no tiene ningún campo de comisiones, extensiones de Token-2022 ni hooks; de autoridades, solo `mint_authority` y `freeze_authority`. | [medido] | Claves de `data.attributes` en los 120 raw `data/raw/spike/f/*_info.json` (índice `index-f-2026-12-03T18-09-32-299Z.json`). |
+| **Muestra f (120 tokens, 20 por launchpad) cruzada con el censo:** 13 tienen comisión > 0 (stonkfun 12, raydium-launchlab 1) y ninguno `transferHook`. **`is_honeypot` es `"unknown"` en los 120**, con y sin comisión, y **`gt_verified` es `false` en los 120**. Mediana de `gt_score`: stonkfun con comisión 12,47 (n = 12) frente a sin comisión 22,60 (**n = 8, < 10**); raydium-launchlab con comisión 37,66 (**n = 1, < 10**) frente a sin comisión 21,82 (n = 19); los otros 4 launchpads, todos sin comisión (n = 20 cada uno): 21,82–35,06. | [medido] | `fee-vs-cg.json` → `by_launchpad`, `all`, `rows`. |
 
 ### Lectura (no es una acusación)
 
-- [inferido] La comisión de transferencia es una función estándar de Token-2022: la configura quien crea el token o el launchpad.
-  Que exista no implica mala fe. En raydium-launchlab es una opción del propio launchpad: según la doc de Raydium
-  (https://docs.raydium.io/algorithms/token-2022-transfer-fees, leída el 2026-12-07), LaunchLab tiene un punto de entrada
-  `InitializeWithToken2022` que "creates a Token-2022 base mint and optionally attaches a `TransferFeeConfig`". Lo que el dato muestra es que **en stonkfun casi todos los tokens cobran un 1–3 % por transferencia**,
-  y que una autoridad común puede cambiar esa comisión. Eso no se ve mirando solo mint y freeze authority, que están revocadas en todos.
-- [inferido] Que en stonkfun todas las comisiones vayan a una sola dirección hace pensar en una comisión de la plataforma, no del creador
-  de cada token. No está verificado y no se debe presentar como hecho.
-- [inferido] Un `transferHook` ejecuta un programa en cada transferencia. Que 51 mints compartan autoridad apunta a un mismo operador
-  o herramienta. No se ha mirado qué hacen esos programas.
+- [inferido] La comisión de transferencia es una función estándar de Token-2022 y que exista no implica mala fe. En raydium-launchlab es una
+  opción del propio launchpad: según la doc de Raydium (https://docs.raydium.io/algorithms/token-2022-transfer-fees, leída el 2026-12-07),
+  LaunchLab tiene un punto de entrada `InitializeWithToken2022` que "creates a Token-2022 base mint and optionally attaches a
+  `TransferFeeConfig`". Lo que muestra el dato es que **en stonkfun casi todos los tokens cobran un 1 % o un 3 % por transferencia**,
+  que lo cobrado va a una sola dirección y que **existe una autoridad que podría cambiar la comisión**: en 4.773 mints es una pda, que
+  depende de la lógica de un programa que no hemos revisado, y en 90 es una dirección sobre la curva. Nada de eso se ve mirando solo mint
+  y freeze authority, que están revocadas en todos.
+- [inferido] **Qué significa "pda" y "wallet".** Una pda está fuera de la curva ed25519: no tiene clave privada y solo puede firmar por
+  ella el programa que la deriva. Una "wallet" está sobre la curva: *puede* ser la clave de una persona, pero también una cuenta creada en
+  una dirección de par de claves (por ejemplo, una multisig de SPL Token). **"wallet" no prueba que la controle una persona.**
+- [inferido] **¿stonkfun sobre LaunchLab?** La misma pda, `WLHv2UAZ…`, es la autoridad de la comisión en casi todos los tokens de
+  raydium-launchlab y de stonkfun. Apunta a que stonkfun usa la infraestructura de LaunchLab; no se ha mirado qué programa deriva esa pda.
+- [inferido] En stonkfun todo lo cobrado va a una sola dirección, `5KXDF6Qn…`, que además es la autoridad de la comisión en 90 tokens.
+  Hace pensar en una comisión de la plataforma, no del creador de cada token. No está verificado y no se debe presentar como hecho.
+- [inferido] La authority de los 54 hooks con programa es una pda: la gestiona un programa, no una clave. No se ha mirado qué hacen esos
+  9 programas.
+- [inferido] Un tope de 10¹⁵ unidades con 6 decimales son 10⁹ tokens, y el máximo de u64 es mayor todavía: en la práctica ninguno de
+  los dos limita. No se ha comparado con el supply de cada token.
+- [inferido] `1nc1nerator11111111111111111111111111111111` (1 mint de raydium-launchlab) sería la dirección "incinerador" de Solana:
+  en la práctica, una autoridad revocada. Fuente: `solana_program::incinerator::ID`, de memoria, sin comprobar en la cadena. La
+  comprobación de curva la clasifica como "wallet".
+- [inferido] **En la muestra f, ningún campo del token info de CoinGecko señala los tokens con comisión:** `is_honeypot` es `"unknown"`
+  y `gt_verified` es `false` en todos, con comisión o sin ella. Estos poderes no aparecen en el token info de CoinGecko; para verlos hay
+  que leer la cadena. De `gt_score` no se saca ninguna conclusión: los grupos comparables de stonkfun y de raydium-launchlab tienen
+  n < 10, y en el total los tokens con comisión son casi todos de stonkfun, así que la comparación mezclaría launchpads.
 
 ### Por verificar (antes de publicar nada sobre ello)
 
@@ -58,8 +84,9 @@ entre 19:27 y 19:28Z. Es una foto del estado on-chain en ese momento; no dice na
    aviso. La duración del epoch no se ha medido.
 3. Si el volumen que publica CoinGecko de estos tokens incluye la comisión retenida o no. Afecta a la comparación de volumen con los
    tokens sin comisión, y por tanto a la regla de "vivo".
-4. Qué hacen los 9 programas de `transferHook` de meteora-dbc.
-5. Si alguna autoridad ha cambiado ya la comisión de algún token (hoy, vigente = anterior en todos). Haría falta otra lectura del censo.
+4. Qué hacen los 9 programas de `transferHook` de meteora-dbc, y qué programas derivan las pdas `WLHv2UAZ…` y `FhVo3mqL…`.
+5. Si alguna autoridad ha cambiado ya alguna comisión. Hoy la vigente es igual a la anterior en todos; haría falta volver a leer los
+   mismos mints más adelante.
 
 ---
 
