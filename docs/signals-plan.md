@@ -75,6 +75,9 @@ serie horaria (`series.jsonl`), y el `pools/multi` del bloque (`completed_at`).
 | Pool extra en la primera hora | [medido] `o` = 0–0,36 pools por token, y casi ninguno en la hora 0: no llega a 30. |
 | Señales de P1 repetidas en P2 | Doblarían m sin una pregunta nueva. |
 
+> **7-dic:** con la unión de los censos (51.700 mints), mint/freeze activas = 0 y transferHook = 61 (0,30 %); las conclusiones de
+> descarte no cambian. (Fuente: `data/raw/rpc/census-union.summary.json`. Las líneas de arriba se dejan como se fijaron antes de ver los datos.)
+
 ## 3. Comparaciones y Bonferroni
 
 - **Unidad de test = (señal, launchpad):** un log-rank por par. Los launchpads no se agregan nunca (`CLAUDE.md`), y el esquema de la

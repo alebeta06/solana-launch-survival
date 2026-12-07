@@ -184,7 +184,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 | [medido] 67 % de los tokens del piloto solo operan ≥ $1 en su hora de creación | pilot.md § Hallazgo previo |
 | [medido] Revividos con X = $10, H = 1: 2 de 158 (D = 1), 0 de 127 (D = 2) | pilot.md § d |
 | [medido] Regla vigente sobre el piloto: 37 de 300 muertos en T = 0; 104 censurados (en T = h\*) y 6 `no_info`; 1 de 186 reviviscencias | pilot.md § Recálculo |
-| [medido] Censo: 39.708 mints, 0 con mint/freeze activa, 81,7 % Token-2022; comisión > 0 en stonkfun 81,5 % | chain.md; `census-2026-12-04.summary.json` |
+| [medido] Censo, unión del 4-dic y el 7-dic: 51.700 mints, 0 con mint/freeze activa, 82,1 % Token-2022; comisión > 0 en 5.450 (10,5 %; stonkfun 81,8 %, raydium-launchlab 5,8 %, meteora-dbc 1,3 %); `transferHook` en 61, todos de meteora-dbc (0,30 % de ese launchpad) | chain.md; FINDINGS F1; `census-union.summary.json` |
 | [medido] Contraste (b): 120 de 120 revocadas on-chain, incluidos los 41 null de CoinGecko | chain.md § Contraste (b) |
 | [medido] Estabilidad, lectura 1: 0 velas retroactivas/cambiadas/desaparecidas en 40 pools (velas de 13–87 h) | spike.md § h, Lectura 1 |
 | [medido] Captura 2: 10.467 pools; pump-fun 147 de 3.921 páginas (3,7490 %) | spike.md § snapshot, Captura 2 |
