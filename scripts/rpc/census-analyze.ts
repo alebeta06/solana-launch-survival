@@ -155,7 +155,7 @@ console.log(`saved ${outFile}`);
 console.log(`union: ${R.length} mints from ${files.map((f) => `${f.day} (${f.rows.length})`).join(" + ")}; duplicates ${U.duplicates}; conflicts ${U.conflicts.length}`);
 for (const d of Object.keys(per)) {
   const s = per[d];
-  console.log(`\n${d}: ${JSON.stringify({ n: s.n, t22: s.token2022_pct, "mintOrFreezeActive%": s.mint_or_freeze_active_pct, dangerous: s.dangerous, tfBps0: s.transferFee?.bps_gt_0 })}`);
+  console.log(`\n${d}: ${JSON.stringify({ n: s.n, t22: s.token2022_pct, "mintOrFreezeActive%": s.mint_or_freeze_active_pct, dangerous: s.dangerous, tfBpsGt0: s.transferFee?.bps_gt_0 })}`);
   if (s.transferFee) {
     const t = s.transferFee;
     console.log(`  configAuthority × bps: ${JSON.stringify(t.config_authority_x_bps)}`);
