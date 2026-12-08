@@ -1,4 +1,4 @@
-# STATUS — 2026-12-06 (día 5, cierre de sesión)
+# STATUS — 2026-12-08 (cierre de la sesión del 7 al 8-dic)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,26 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 7–8-dic: kit de noche y Overview (0 llamadas)
+
+- **Overview**: enseña el conjunto de naive del lote 1 (reserva de la curva), que busca por sus campos `lote` y `reserve`, con su rango de
+  descarga y el enlace "All lotes →". Si no hay lote 1: "no data".
+- **`run.ts --dry-run`** imprime una línea `plan-json:`; con `--check-budget`, sale con 4 si las pendientes (escenario alto) no caben.
+- **`scripts/night/run-lote.sh`** (preflight, supervisor con `setsid` + `nohup`, reintentos tras un 429, `.status`, comprobación de secretos en el log
+  sin ficheros temporales ni claves en argv) y **`scripts/night/morning-check.sh`** (OK/FALLO). Tests con un `run.ts` simulado, en `tests/night.test.ts`.
+- **`docs/night-runbook.md`**: checklist de Windows, noche del 10 (lote 1), día y noche del 11 (lectura 3 desde las 13:00Z → captura 4
+  → censo → población del lote 2 → lote 2) y qué hacer por la mañana.
+- **Lote `rehearsal`** (ensayo del kit): `test` y `rehearsal` están en `NOT_STUDY_LOTES` (derive.ts); llevan la nota de muestra de prueba y
+  `publish.ts` los rechaza. Población generada (cohorte 12-02, 0 llamadas). Propuesta: `--limit 2` → dry-run de **30–32 llamadas** (12 tokens,
+  1 bloque). **No se ha lanzado**: lo lanza Alejandro.
+- [medido] Dry-run del lote 1 (8-dic): **73.385–76.869 llamadas**, ~3 h a 420 RPM; quedan 227.777 de 230.000.
+- `run/2` no tiene `run-rows.jsonl`: la población del lote 2 se rehace el 11 con las cohortes 12-04, 12-07 y 12-11.
+
+**Siguiente (por orden):**
+1. **Lectura 2 de estabilidad (hoy, 8-dic; aún no hecha)**: `dfh-fetch.ts h pipeline` (40 llamadas) y comparar con `h-stability-compare.ts`.
+2. Ensayo: `scripts/night/run-lote.sh rehearsal --cohort 12-02 --limit 2` y `morning-check.sh rehearsal`.
+3. Noche del 10: lote 1, según el runbook.
 
 ## 7-dic: `publish.ts` (0 llamadas; `data/findings/` sin escribir)
 
@@ -144,7 +164,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 
 **Siguiente:**
 - Revisión de Alejandro: F3 y F4 (pendientes).
-- **Captura 3 + lectura 2 (8-dic)**; después `census.ts plan|run` con las cohortes nuevas (~380 llamadas `rpc`/`contrast` [inferido]).
+- ~~Captura 3~~ (hecha el 7-dic, 11.992 pools) y su censo (hecho el 7-dic). **Lectura 2 (8-dic)**: pendiente.
 - Página "comprobar un token" y web completa con datos de prueba.
 
 **Calendario**
