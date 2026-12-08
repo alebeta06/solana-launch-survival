@@ -14,7 +14,16 @@ import { buildKm, buildNaive, checkSamplingFractions, rawHorizons, type Megafilt
 import type { PopulationRow } from "./lib/population.js";
 import { deriveLote, MARGIN_H } from "./lib/tokens.js";
 
-const TEST_NOTE = "TEST SAMPLE, NOT THE STUDY: run/test of 6-dic, 50 random tokens per launchpad from cohort 12-02 (pilots excluded)";
+/** Lotes that are not the study (the 6-dic test sample, the night-kit rehearsal): marked as such in every file, and refused by publish.ts. */
+export const NOT_STUDY_LOTES: ReadonlySet<string> = new Set(["test", "rehearsal"]);
+const NOT_STUDY: Record<string, { note: string; sample: string; label: string }> = {
+  test: { note: "TEST SAMPLE, NOT THE STUDY: run/test of 6-dic, 50 random tokens per launchpad from cohort 12-02 (pilots excluded)",
+    sample: "50 random per launchpad (limitPerLaunchpad, seed 20261206)", label: "Prueba 6-dic (50 por launchpad, no es el estudio)" },
+  rehearsal: { note: "TEST SAMPLE, NOT THE STUDY: run/rehearsal, rehearsal of the night kit (a few random tokens per launchpad, see its run-rows.jsonl; pilots excluded)",
+    sample: "rehearsal: --limit per launchpad (limitPerLaunchpad), see run-rows.jsonl", label: "Ensayo del kit de noche (no es el estudio)" },
+};
+/** The "not the study" note of a lote, or null for a study lote. */
+export const notStudyNote = (lote: string): string | null => (NOT_STUDY_LOTES.has(lote) ? NOT_STUDY[lote]!.note : null);
 
 export function outDir(root: string, lote: string): string {
   if (!/^[A-Za-z0-9_-]+$/.test(lote)) throw new Error("--lote <name> (letters, digits, _ or -)");
@@ -24,7 +33,7 @@ export function outDir(root: string, lote: string): string {
   return dir;
 }
 
-export const naiveLabel = (lote: string) => (lote === "test" ? "Prueba 6-dic (50 por launchpad, no es el estudio)" : `Lote ${lote}`);
+export const naiveLabel = (lote: string) => (NOT_STUDY_LOTES.has(lote) ? NOT_STUDY[lote]!.label : `Lote ${lote}`);
 
 export const MEGAFILTER_FILE = "data/raw/pipeline/naive/naive-counts.json";
 /** The megafilter-by-age snapshot of naive.ts (one file, never per lote). Missing file → no windows and t0 null ("no data"). */
@@ -52,10 +61,10 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()): 
   const sampling = checkSamplingFractions(tokens); // throws → nothing written
 
   const generated_at = now().toISOString();
-  const isTest = lote === "test";
+  const isTest = NOT_STUDY_LOTES.has(lote), note = notStudyNote(lote);
   const meta = { schema_version: 1 as const, generated_at, generator: "scripts/pipeline/derive.ts",
-    query: `${isTest ? TEST_NOTE + ". " : ""}OHLCV hour (curve until completion hour, destination from it, extra pools of tokens/{mint}/pools) + pools/multi of the same block; data/raw/pipeline/run/${lote}`,
-    params: { lote, test_sample: isTest, sample: isTest ? "50 random per launchpad (limitPerLaunchpad, seed 20261206)" : "lote population", margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
+    query: `${note ? note + ". " : ""}OHLCV hour (curve until completion hour, destination from it, extra pools of tokens/{mint}/pools) + pools/multi of the same block; data/raw/pipeline/run/${lote}`,
+    params: { lote, test_sample: isTest, sample: isTest ? NOT_STUDY[lote]!.sample : "lote population", margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
   const km = SCHEMAS.km.parse(buildKm(tokens, meta)); // throws → nothing written
   const naive = SCHEMAS.naive.parse(buildNaive([{ lote, label: naiveLabel(lote), tokens }], loadMegafilter(root), meta));
 

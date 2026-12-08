@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { SCHEMAS } from "../../web/lib/schemas.js";
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
-import { outDir } from "./derive.js";
+import { NOT_STUDY_LOTES, notStudyNote, outDir } from "./derive.js";
 import { checkSamplingFractions } from "./lib/findings-out.js";
 import { buildChain, buildSignals, M_TESTS, q1q2Overlap, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
   signalInputs, type CensusRow, type ContrastFRow } from "./lib/signals-out.js";
@@ -78,9 +78,9 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   const byMint = new Map(census.rows.map((c) => [c.mint, c]));
   const inputs = signalInputs(tokens, series, byMint); // only hour 0 crosses into the signals
   const spikeF = JSON.parse(fs.readFileSync(path.join(root, "data/raw/spike/f/summary.json"), "utf8"));
-  const isTest = lote === "test";
+  const isTest = NOT_STUDY_LOTES.has(lote);
   const generated_at = now().toISOString();
-  const note = isTest ? "TEST SAMPLE, NOT THE STUDY: run/test of 6-dic, 50 random tokens per launchpad from cohort 12-02 (pilots excluded). " : "";
+  const note = isTest ? `${notStudyNote(lote)}. ` : "";
   const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census.rows, census.files, spikeF, q2OverlapDatum(root)), {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
     query: `${note}data/derived/${lote}/tokens.jsonl (deathOf, X = 10 USD) + series hour 0 + pools/multi completed_at + on-chain census (${census.files.join(", ")})`,

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CgClient } from "../scripts/lib/cg.js";
-import { main, outDir } from "../scripts/pipeline/derive.js";
+import { main, NOT_STUDY_LOTES, outDir } from "../scripts/pipeline/derive.js";
 import { ALPHA, buildKm, buildNaive, checkSamplingFractions, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
 import { runLote } from "../scripts/pipeline/lib/run-lote.js";
 import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
@@ -32,10 +32,10 @@ function tok(p: Partial<TokenRow> & Pick<TokenRow, "launchpad" | "status">): Tok
   return { ...t, sensitivity: p.sensitivity ?? { status: t.status, T: t.T, h_star: t.h_star, revivals: t.revivals, last_sustained_hour: t.last_sustained_hour, active_now: t.active_now } };
 }
 
-async function fakeLote(root: string, n: number) {
+async function fakeLote(root: string, n: number, lote = "test") {
   const w = world(n);
   const clock = new VClock(Date.parse("2026-12-06T10:00:00Z"));
-  const runDir = path.join(root, "data/raw/pipeline/run/test");
+  const runDir = path.join(root, "data/raw/pipeline/run", lote);
   const c = new CgClient({ apiKey: "FAKE-derive-key-0", scope: { name: "t", ledgerPath: path.join(root, "ledger.jsonl"), totalCap: 1e6, subBudgets: { graduation: 1e6, tokenpools: 1e6, ohlcv: 1e6, tokeninfo: 1e6 } },
     dataDir: path.join(root, "raw"), fetchImpl: w.fetchImpl, now: clock.now, sleep: clock.sleep, log: () => {} });
   try { assert.equal((await clock.drive(runLote(c, { dir: runDir, rows: w.rows, stage2: "tp", tokeninfo: new Set(), now: clock.now, log: () => {} }))).exitCode, 0); }
@@ -57,6 +57,25 @@ test("end to end (simulated lote): writes only data/derived/test, km.json and na
   assert.equal(km.meta.synthetic, undefined);
   SCHEMAS.naive.parse(JSON.parse(fs.readFileSync(path.join(out, "naive.json"), "utf8")));
   assert.equal(fs.readdirSync(out).some((f) => f.includes(".tmp-")), false, "no temporary left");
+});
+
+test("rehearsal carries the same not-the-study note as test (NOT_STUDY_LOTES); a study lote does not", async () => {
+  await fakeLote(dir, 12, "rehearsal");
+  await fakeLote(dir, 12, "1");
+  const read = (lote: string) => ({
+    km: SCHEMAS.km.parse(JSON.parse(fs.readFileSync(path.join(dir, "data/derived", lote, "km.json"), "utf8"))),
+    naive: SCHEMAS.naive.parse(JSON.parse(fs.readFileSync(path.join(dir, "data/derived", lote, "naive.json"), "utf8"))) });
+  main(["--lote", "rehearsal"], dir, () => new Date("2026-12-08T12:00:00Z"));
+  main(["--lote", "1"], dir, () => new Date("2026-12-08T12:00:00Z"));
+  const r = read("rehearsal"), one = read("1");
+  assert.deepEqual([...NOT_STUDY_LOTES].sort(), ["rehearsal", "test"]);
+  assert.match(r.km.meta.query, /^TEST SAMPLE, NOT THE STUDY: run\/rehearsal/);
+  assert.equal(r.km.meta.params.test_sample, true);
+  assert.match(r.naive.meta.query, /^TEST SAMPLE, NOT THE STUDY/);
+  assert.match(r.naive.confusion_sets[0]!.label, /no es el estudio/);
+  assert.doesNotMatch(one.km.meta.query, /TEST SAMPLE/);
+  assert.equal(one.km.meta.params.test_sample, false);
+  assert.match(one.naive.confusion_sets[0]!.label, /^Lote 1 · /);
 });
 
 test("derive fails (writes nothing) when pump-fun fractions differ > 10 % between captures", async () => {

@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { SCHEMAS, type ChainFile, type KmFile, type NaiveFile, type SignalsFile } from "../../web/lib/schemas.js";
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
-import { loadMegafilter, naiveLabel } from "./derive.js";
+import { loadMegafilter, naiveLabel, NOT_STUDY_LOTES } from "./derive.js";
 import { excludedBeforeTesting, loadCensus, q2OverlapDatum } from "./derive-signals.js";
 import { buildKm, buildNaive, checkSamplingFractions, downloadRange, ruleParams, type MegafilterSnapshot } from "./lib/findings-out.js";
 import { buildChain, buildSignals, M_TESTS, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
@@ -35,8 +35,8 @@ export interface Context {
   code: { commit: string; dirty: boolean };
   generated_at: string;
 }
-/** Lotes that are not the study (the 6-dic test sample, the night-kit rehearsal): never combined, never in data/findings/. */
-export const NOT_STUDY_LOTES: ReadonlySet<string> = new Set(["test", "rehearsal"]);
+/** Lotes that are not the study (derive.ts marks them): never combined, never in data/findings/. */
+export { NOT_STUDY_LOTES };
 
 export interface Findings { km: KmFile; naive: NaiveFile; signals: SignalsFile; chain: ChainFile }
 
