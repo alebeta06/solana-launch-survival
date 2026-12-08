@@ -49,9 +49,28 @@ scripts/night/run-lote.sh 1 --cohort 12-02
 tail -f logs/night-1-*.log          # para seguirla; Ctrl-C solo cierra el tail
 ```
 
-## Día y noche del 11: captura 4 → censo → lote 2
+## Día y noche del 11: lectura 3 → captura 4 → censo → lote 2
 
-**1. Captura 4, a mediodía.** Tiene que acabar antes de las ~23Z, porque el script aborta si espera más de 1.000 llamadas.
+**Orden.** Las cuatro tareas que gastan llamadas de CoinGecko usan el scope `pipeline`, que tiene un solo lock: van una detrás de otra,
+nunca a la vez, y solo después de que el lote 1 haya terminado (`morning-check.sh 1` en OK). La lectura 3 tiene una **hora mínima** y la
+captura 4 una **hora límite**, así que primero la lectura 3 y después la captura 4.
+
+**0. Lectura 3 de estabilidad, a partir de las 13:00Z** (las 08:00 en el reloj de WSL, que está en UTC−5).
+- Por qué esa hora: el pool más joven de los 40 se creó el 2026-12-02 a las 18:43Z (`data/raw/spike/h/ohlcv-stability-pools.json`).
+  Con 8,75 días (`docs/spike.md` § h) se llega a las 12:43Z del 11. A esa hora todos están podados de megafilter y han pasado más de los
+  6,7–7,7 días en que apareció la única vela retroactiva conocida.
+- Mismos 40 pools y mismos parámetros que el día 0 y las lecturas 1 y 2. Son 40 llamadas, scope `pipeline`, pregunta `stability`.
+```bash
+# 💸 40 llamadas
+node --import tsx scripts/spike/dfh-fetch.ts h pipeline
+# 0 llamadas: comparar con el día 0 y con la lectura 2
+node --import tsx scripts/spike/h-stability-compare.ts 2026-12-03 2026-12-11
+node --import tsx scripts/spike/h-stability-compare.ts 2026-12-08 2026-12-11
+```
+La segunda comparación necesita la lectura 2 (8-dic). Hoy, 8-dic a las 05:33Z, todavía no está: en `data/raw/pipeline/stability/`
+solo hay las dos de la sonda reciente.
+
+**1. Captura 4, a mediodía** (17:00Z), después de la lectura 3. Tiene que acabar antes de las ~23Z, porque el script aborta si espera más de 1.000 llamadas.
 ```bash
 node --import tsx scripts/pipeline/capture-cohorts.ts plan 2026-12-11 data/raw/snapshots/cohorts-2026-12-02.jsonl,data/raw/snapshots/cohorts-2026-12-04.jsonl,data/raw/snapshots/cohorts-2026-12-07.jsonl
 # 💸 si el plan cuadra:
@@ -82,7 +101,6 @@ scripts/night/run-lote.sh 2 --cohort 12-04 --cohort 12-07 --cohort 12-11
 El 6-dic, con 37.736 tokens inferidos para las capturas 3 y 4, la estimación del lote 2 era de 121.824–128.954 llamadas (~5 h).
 El dry-run de esa tarde da la cifra real. Si no cabe, el script aborta: no lo fuerces y lo decidimos (plan B: muestrear la captura 4).
 
-Este runbook no incluye la lectura 3 de estabilidad del 11-dic.
 
 ## Por la mañana
 
