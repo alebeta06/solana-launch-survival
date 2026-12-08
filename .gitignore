@@ -17,3 +17,6 @@ data/raw/
 
 # derived outputs stay local; only data/findings/ goes to the repo (at the end)
 data/derived/
+
+# night runs (scripts/night/): logs and status files stay local
+logs/
