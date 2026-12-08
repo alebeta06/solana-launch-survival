@@ -15,15 +15,16 @@ import { createClient, PIPELINE_SCOPE, type CgClient } from "../lib/cg.js";
 import { limitPerLaunchpad, type PopulationRow } from "./lib/population.js";
 import { planLote, runLote, tokeninfoSample, type Plan, type Stage2 } from "./lib/run-lote.js";
 
-export interface Args { lote: string; dryRun: boolean; limit?: number; seed: number; cohorts: string[]; stage2: Stage2; tokeninfo: number; concurrency: number; sink: "derived"; inferredTokens: number }
+export interface Args { lote: string; dryRun: boolean; checkBudget: boolean; limit?: number; seed: number; cohorts: string[]; stage2: Stage2; tokeninfo: number; concurrency: number; sink: "derived"; inferredTokens: number }
 
 export function parseArgs(argv: string[]): Args {
-  const a: Args = { lote: "", dryRun: false, seed: 20261206, cohorts: [], stage2: "tp", tokeninfo: 0, concurrency: 4, sink: "derived", inferredTokens: 0 };
+  const a: Args = { lote: "", dryRun: false, checkBudget: false, seed: 20261206, cohorts: [], stage2: "tp", tokeninfo: 0, concurrency: 4, sink: "derived", inferredTokens: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i]!, v = argv[i + 1];
     const need = () => { if (v === undefined) throw new Error(`${k} needs a value`); i++; return v; };
     if (k === "--lote") a.lote = need();
     else if (k === "--dry-run") a.dryRun = true;
+    else if (k === "--check-budget") a.checkBudget = true;
     else if (k === "--limit") a.limit = Number(need());
     else if (k === "--seed") a.seed = Number(need());
     else if (k === "--cohort") a.cohorts.push(need());
@@ -40,6 +41,7 @@ export function parseArgs(argv: string[]): Args {
   if (!(Number.isInteger(a.tokeninfo) && a.tokeninfo >= 0)) throw new Error("--tokeninfo must be a non-negative integer");
   if (!(Number.isInteger(a.inferredTokens) && a.inferredTokens >= 0)) throw new Error("--inferred-tokens must be a non-negative integer");
   if (a.inferredTokens && !a.dryRun) throw new Error("--inferred-tokens is for --dry-run only");
+  if (a.checkBudget && !a.dryRun) throw new Error("--check-budget is for --dry-run only");
   return a;
 }
 
@@ -69,7 +71,7 @@ export function loadRows(dir: string, a: Args): PopulationRow[] {
   return rows;
 }
 
-const ledgerUsage = () => {
+export const ledgerUsage = () => {
   const by: Record<string, number> = {};
   let total = 0;
   if (fs.existsSync(PIPELINE_SCOPE.ledgerPath))
@@ -99,6 +101,23 @@ export function formatPlan(scenarios: readonly Scenario[], inferredTokens = 0): 
   L.push("", `duration at ${PLAN_RPM} RPM: ${scenarios.map((s) => `${s.label} ${h(s.plan.total, PLAN_RPM)}`).join(" · ")}`);
   L.push("estimates: destinations from GRAD_RATE (spike.md § e) until pools/multi is known; extra pools = o per token until stage 2 is known; tokens/{mint}/pools page 2 and stale pools/multi refreshes not counted.");
   return L.join("\n");
+}
+
+/** Exit code of `--dry-run --check-budget` when the pending calls (worst scenario) do not fit in what is left. */
+export const EXIT_OVER_BUDGET = 4;
+
+/**
+ * Machine-readable plan (one line, "plan-json: {...}") for scripts/night/*.sh: pending calls of the WORST scenario (the last one)
+ * per sub-budget, what is left of each, and whether everything fits (per sub-budget and in total).
+ */
+export function planJson(scenarios: readonly Scenario[], used: { total: number; by: Record<string, number> }) {
+  const p = scenarios.at(-1)!.plan;
+  const by = Object.fromEntries((["graduation", "tokenpools", "ohlcv", "tokeninfo"] as const).map((q) => {
+    const pending = p.calls[q].known + Math.ceil(p.calls[q].estimated), left = PIPELINE_SCOPE.subBudgets[q]! - (used.by[q] ?? 0);
+    return [q, { pending, left, fits: pending <= left }];
+  }));
+  const left = PIPELINE_SCOPE.totalCap - used.total;
+  return { scenario: scenarios.at(-1)!.label, pending: p.total, left, by, fits: p.total <= left && Object.values(by).every((x) => x.fits) };
 }
 
 /** `o` by launchpad measured by scripts/pipeline/o-measure.ts (null if the file is not there). */
@@ -145,6 +164,9 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
       ? [{ label: "o measured", plan: planLote(dir, all, a.stage2, tokeninfo, m.o) }, { label: "o high", plan: planLote(dir, all, a.stage2, tokeninfo, m.o_high) }]
       : [{ label: "o = 0", plan: planLote(dir, all, a.stage2, tokeninfo, 0) }, { label: "o = 0.2", plan: planLote(dir, all, a.stage2, tokeninfo, 0.2) }];
     deps.out(formatPlan(sc, a.inferredTokens));
+    const pj = planJson(sc, ledgerUsage());
+    deps.out(`plan-json: ${JSON.stringify(pj)}`);
+    if (a.checkBudget && !pj.fits) { deps.out(`OVER BUDGET: ${pj.pending} pending (${pj.scenario}) vs ${pj.left} left, or a sub-budget short: ${JSON.stringify(pj.by)}`); return EXIT_OVER_BUDGET; }
     deps.out(m ? `o by launchpad from ${m.file} (${m.generated_at}): ${Object.entries(m.o).map(([k, v]) => `${k} ${v}`).join(" · ")}; high: ${Object.entries(m.o_high).map(([k, v]) => `${k} ${v}`).join(" · ")}` : "o: no measured file (data/derived/htm/o-by-launchpad.json): generic 0 … 0.2");
     return 0;
   }
