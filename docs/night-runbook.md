@@ -99,6 +99,8 @@ node --import tsx scripts/pipeline/run.ts --lote 2 --cohort 12-04 --cohort 12-07
 scripts/night/run-lote.sh 2 --cohort 12-04 --cohort 12-07 --cohort 12-11
 ```
 El 6-dic, con 37.736 tokens inferidos para las capturas 3 y 4, la estimación del lote 2 era de 121.824–128.954 llamadas (~5 h).
+> **Nota:** es la estimación del 6-dic, con 37.736 tokens inferidos para las capturas 3 y 4. La captura 3 salió con 11.992
+> (`data/raw/snapshots/cohorts-2026-12-07.jsonl`), así que se espera bastante menos. Manda el dry-run del 11.
 El dry-run de esa tarde da la cifra real. Si no cabe, el script aborta: no lo fuerces y lo decidimos (plan B: muestrear la captura 4).
 
 
