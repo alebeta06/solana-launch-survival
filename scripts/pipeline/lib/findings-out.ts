@@ -135,7 +135,7 @@ const aliveByReserve = (usd: number, t: number) => (t === 0 ? usd > 0 : usd >= t
 export interface MegafilterWindow { dex: string; age_d: number; n: number; window_from: string; window_to: string }
 
 /** One group = one lote: its tokens were downloaded together, so "active now", the rule and the reserve refer to that download. */
-export interface NaiveGroup { label: string; tokens: readonly TokenRow[] }
+export interface NaiveGroup { lote: string; label: string; tokens: readonly TokenRow[] }
 
 /** First to last OHLCV request of the tokens (UTC), or undefined when none was downloaded. */
 export function downloadRange(tokens: readonly TokenRow[]): { from: string; to: string } | undefined {
@@ -153,13 +153,15 @@ export interface MegafilterSnapshot { t0: string | null; source: string; windows
 export function buildNaive(groups: readonly NaiveGroup[], megafilter: MegafilterSnapshot, meta: Omit<Meta, "n">): NaiveFile {
   const usableOf = (tokens: readonly TokenRow[]) => tokens.filter((t) => (t.status === "dead" || t.status === "censored") && !t.pm_gap_flag && t.reserve.curve_usd !== null
     && (t.destination === null || t.reserve.destination_usd !== null));
-  const sets = groups.flatMap(({ label, tokens }) => {
+  const sets = groups.flatMap(({ lote, label, tokens }) => {
     const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
     const usable = usableOf(tokens);
     const download = downloadRange(tokens);
     return ([["curve", "reserva de la curva"], ["curve+destination", "reserva de curva + destino"]] as const).map(([kind, what]) => ({
       population: "cohort" as const,
       label: `${label} · ${what}`,
+      lote,
+      reserve: kind,
       ...(download ? { download } : {}),
       rows: lps.flatMap((lp) => RESERVE_THRESHOLDS_USD.map((th) => {
         const xs = usable.filter((t) => t.launchpad === lp);

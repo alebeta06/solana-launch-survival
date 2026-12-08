@@ -57,7 +57,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()): 
     query: `${isTest ? TEST_NOTE + ". " : ""}OHLCV hour (curve until completion hour, destination from it, extra pools of tokens/{mint}/pools) + pools/multi of the same block; data/raw/pipeline/run/${lote}`,
     params: { lote, test_sample: isTest, sample: isTest ? "50 random per launchpad (limitPerLaunchpad, seed 20261206)" : "lote population", margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort, cohorts: [...new Set(rows.map((r) => r.cohort))] } };
   const km = SCHEMAS.km.parse(buildKm(tokens, meta)); // throws → nothing written
-  const naive = SCHEMAS.naive.parse(buildNaive([{ label: naiveLabel(lote), tokens }], loadMegafilter(root), meta));
+  const naive = SCHEMAS.naive.parse(buildNaive([{ lote, label: naiveLabel(lote), tokens }], loadMegafilter(root), meta));
 
   writeJsonlAtomic(path.join(dir, "series.jsonl"), series);
   writeJsonlAtomic(path.join(dir, "tokens.jsonl"), tokens);

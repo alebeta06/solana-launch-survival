@@ -267,12 +267,15 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
 }
 
 // ---- Overview ----------------------------------------------------------------------------------------------------
+/** The lote the overview shows; the others are on /obvious-vs-correct. */
+export const OVERVIEW_LOTE = "1";
 const Explore = ({ href }: { href: string }) => <Link className="explore" href={href}>Explore →</Link>;
 
 export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive: NaiveFile | null; signals: SignalsFile | null }) {
   const v = mainVariant(km);
   const h1 = v ? ticksOf(v.launchpads)[0] ?? null : null;
-  const cohort = naive?.confusion_sets.find((s) => s.population === "cohort") ?? null;
+  // Lote 1 (cohort 12-02, the longest follow-up), curve reserve: found by its fields, never by position in the array.
+  const cohort = naive?.confusion_sets.find((s) => s.population === "cohort" && s.lote === OVERVIEW_LOTE && s.reserve === "curve") ?? null;
   const quietH = numParam(naive?.meta.params, "quiet_h");
   const kept = signals?.signals.filter((s) => s.status === "kept").length ?? null;
   return (
@@ -294,7 +297,7 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
           <DataBlock source="coingecko"><p className="provenance">{cohort.label}</p><Downloaded set={cohort} />
             <div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>
         ) : <NoData />}
-        <Explore href="/obvious-vs-correct" />
+        <Link className="explore" href="/obvious-vs-correct" data-all-lotes>All lotes →</Link>
       </section>
       <section>
         <h2>Signals that predict anything</h2>

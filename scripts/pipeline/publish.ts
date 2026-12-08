@@ -104,7 +104,7 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const query = `${note}union of the rows of data/derived/{${names}}/tokens.jsonl (deathOf, X = 10 USD; sensitivity X = 100 USD), recomputed together`;
 
   const km = SCHEMAS.km.parse(buildKm(union, { ...base, query, params: { ...common } }));
-  const naive = SCHEMAS.naive.parse(buildNaive(lotes.map((l) => ({ label: naiveLabel(l.lote), tokens: canonical(l.tokens) })), ctx.megafilter,
+  const naive = SCHEMAS.naive.parse(buildNaive(lotes.map((l) => ({ lote: l.lote, label: naiveLabel(l.lote), tokens: canonical(l.tokens) })), ctx.megafilter,
     { ...base, query: `${note}one confusion set per lote (never pooled): data/derived/{${names}}/tokens.jsonl, reserve of the same pass`, params: { ...common } }));
   const signals = SCHEMAS.signals.parse(buildSignals(union, signalInputs(union, series, byMint),
     excludedBeforeTesting(ctx.census.rows, ctx.census.files, ctx.spikeF, ctx.q2Datum), {
