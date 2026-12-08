@@ -62,6 +62,8 @@ test("a) a cohort in two lotes fails; the test lote is never combined with anoth
   const b2 = { ...strip(b), tokens: b.tokens.map((t) => ({ ...t, cohort: "2026-12-02", cluster: t.cluster && t.cluster.replace("2026-12-04", "2026-12-02") })) };
   assert.throws(() => combine([strip(a), b2], ctxOf(a, b)), /a cohort in two lotes/);
   assert.throws(() => combine([strip(a), { ...strip(b), lote: "test" }], ctxOf(a, b)), /test lote is never combined/);
+  assert.throws(() => combine([strip(a), { ...strip(b), lote: "rehearsal" }], ctxOf(a, b)), /rehearsal lote is never combined/);
+  assert.throws(() => combine([{ ...strip(a), lote: "rehearsal" }, strip(b)], ctxOf(a, b)), /rehearsal lote is never combined/);
 });
 
 // ---- b) union = all rows derived together ------------------------------------------------------------------------
@@ -150,7 +152,14 @@ test("e) dry-run (the default) computes everything and writes nothing; --write w
     assert.equal(r.report.tokens, 480);
     assert.throws(() => main(["--lotes", "a,b", "--write"], { ...clean, code: () => ({ commit: "abc", dirty: true }) }), /dirty working tree/);
     assert.deepEqual(listAll(root), before);
-    assert.throws(() => main(["--lotes", "test", "--write"], clean), /never written to data\/findings/);
+    assert.throws(() => main(["--lotes", "test", "--write"], clean), /test lote is never written to data\/findings/);
+    fs.cpSync(path.join(root, "data/derived/a"), path.join(root, "data/derived/rehearsal"), { recursive: true });
+    assert.throws(() => main(["--lotes", "rehearsal", "--write"], clean), /rehearsal lote is never written to data\/findings/);
+    const out = path.join(root, "elsewhere");
+    const reh = main(["--lotes", "rehearsal", "--write", "--out", out], clean); // alone and outside data/findings: allowed, marked as not the study
+    assert.equal(reh.files.km.meta.params.test_sample, true);
+    assert.match(reh.files.km.meta.query, /^TEST SAMPLE, NOT THE STUDY/);
+    assert.equal(fs.existsSync(path.join(root, "data/findings")), false);
     assert.throws(() => main(["--lotes", "a,b", "--write", "--out", "data/raw/x"], clean), /under data\/raw/);
     main(["--lotes", "a,b", "--write"], clean);
     assert.deepEqual(fs.readdirSync(path.join(root, "data/findings")).sort(), ["chain.json", "km.json", "naive.json", "signals.json"]);

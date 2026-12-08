@@ -35,6 +35,9 @@ export interface Context {
   code: { commit: string; dirty: boolean };
   generated_at: string;
 }
+/** Lotes that are not the study (the 6-dic test sample, the night-kit rehearsal): never combined, never in data/findings/. */
+export const NOT_STUDY_LOTES: ReadonlySet<string> = new Set(["test", "rehearsal"]);
+
 export interface Findings { km: KmFile; naive: NaiveFile; signals: SignalsFile; chain: ChainFile }
 
 /** Rule parameters every lote must share with the current code (else: re-run derive.ts on that lote). */
@@ -49,8 +52,9 @@ export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): void {
   if (!lotes.length) throw new Error("--lotes: at least one lote");
   const names = lotes.map((l) => l.lote);
   if (new Set(names).size !== names.length) throw new Error(`lote listed twice: ${names.join(",")}`);
-  if (names.includes("test") && names.length > 1)
-    throw new Error("the test lote is never combined with another (its 300 mints are re-downloaded in lote 1)");
+  const notStudy = names.filter((n) => NOT_STUDY_LOTES.has(n));
+  if (notStudy.length && names.length > 1)
+    throw new Error(`the ${notStudy.join(", ")} lote is never combined with another (not the study: its mints are in the study's lotes)`);
   const rule = currentRule();
   for (const l of lotes) {
     const bad = RULE_KEYS.filter((k) => l.params[k] !== rule[k]);
@@ -93,7 +97,7 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const notInCensus = union.filter((t) => (t.status === "dead" || t.status === "censored") && !byMint.has(t.mint)).map((t) => t.mint);
   if (notInCensus.length) throw new Error(`tokens in KM without a census row (run the census first): ${listOf(notInCensus)}`);
   const series = new Map(lotes.flatMap((l) => l.series).map((s) => [s.mint, s]));
-  const isTest = lotes.some((l) => l.lote === "test");
+  const isTest = lotes.some((l) => NOT_STUDY_LOTES.has(l.lote));
   const lotesMeta = lotes.map((l) => ({ lote: l.lote, n: l.tokens.length, cohorts: [...new Set(l.tokens.map((t) => t.cohort))].sort(),
     derived_at: l.derived_at, download: downloadRange(l.tokens) ?? null }));
   const names = lotes.map((l) => l.lote).join(",");
@@ -173,7 +177,8 @@ export function main(argv: string[], deps: MainDeps = {}) {
   const outDir = path.resolve(root, out), findings = path.resolve(root, FINDINGS_DIR);
   const code = (deps.code ?? gitState)(root);
   if (write && code.dirty) throw new Error("--write refuses a dirty working tree (meta.params.code must name a commit that has this code): commit first");
-  if (write && outDir === findings && lotes.includes("test")) throw new Error("the test lote is never written to data/findings/");
+  const notStudy = lotes.filter((l) => NOT_STUDY_LOTES.has(l));
+  if (write && outDir === findings && notStudy.length) throw new Error(`the ${notStudy.join(", ")} lote is never written to data/findings/`);
   const raw = path.join(root, "data/raw");
   if (write && (outDir + path.sep).startsWith(raw + path.sep)) throw new Error(`refusing to write under data/raw/: ${outDir}`);
 
