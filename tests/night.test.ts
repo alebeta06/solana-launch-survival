@@ -15,7 +15,7 @@ const RUN_LOTE = path.join(REPO, "scripts/night/run-lote.sh"), MORNING = path.jo
  * Fake run.ts: a dry-run prints a plan-json (pending from FAKE_PENDING) and exits FAKE_PRE; a real run pops the next exit code
  * from codes.txt, logs one line per call to calls.txt and prints FAKE_PRINT (to test the secrets check).
  */
-function sandbox(codes: number[], o: { pre?: number; pending?: number; print?: string; env?: string } = {}) {
+function sandbox(codes: number[], o: { pre?: number; pending?: number; print?: string; env?: string; extraEnv?: Record<string, string> } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "night-test-"));
   fs.writeFileSync(path.join(root, "codes.txt"), codes.join("\n") + "\n");
   const fake = path.join(root, "fake-run.sh");
@@ -29,7 +29,7 @@ exit "\${code:-1}"
 `);
   fs.chmodSync(fake, 0o755);
   if (o.env !== undefined) fs.writeFileSync(path.join(root, ".env"), o.env);
-  const env = { ...process.env, NIGHT_ROOT: root, NIGHT_RUN: fake, NIGHT_WAIT_S: "0", NIGHT_FOREGROUND: "1", NIGHT_TS: "T" };
+  const env = { ...process.env, NIGHT_ROOT: root, NIGHT_RUN: fake, NIGHT_WAIT_S: "0", NIGHT_FOREGROUND: "1", NIGHT_TS: "T", ...o.extraEnv };
   const run = (...args: string[]) => spawnSync("bash", [RUN_LOTE, ...args], { env, encoding: "utf8" });
   const morning = (lote: string, extra: Record<string, string> = {}) => spawnSync("bash", [MORNING, lote], { env: { ...env, ...extra }, encoding: "utf8" });
   const status = (lote = "1") => Object.fromEntries(fs.readFileSync(path.join(root, `logs/night-${lote}-T.status`), "utf8").trim().split("\n").map((l) => l.split(/=(.*)/s).slice(0, 2)));
@@ -117,4 +117,44 @@ test("morning-check: OK only with exit 0, clean log and 0 pending; FALLO otherwi
     assert.equal(r.status, 1);
     assert.match(r.stdout, /no logs\/night-1-\*\.status/);
   } finally { none.done(); }
+});
+
+// ---- the keys of .env: never in a file, never in an argument ----------------------------------------------------
+const KEY = "CG-fakefakefake123", HKEY = "helius0fake0key0value";
+
+test("secrets_check: after failed runs (error, budget cap, preflight abort, key found) no temporary file is left", () => {
+  for (const [codes, pre, print] of [[[1], 0, "x"], [[2], 0, "x"], [[0], EXIT_OVER_BUDGET, "x"], [[0], 0, `leak ${KEY}`]] as const) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "night-tmpdir-"));
+    const s = sandbox([...codes], { pre, print, env: `COINGECKO_API_KEY=${KEY}\nHELIUS_API_KEY=${HKEY}\n`, extraEnv: { TMPDIR: tmp } });
+    try {
+      s.run("1");
+      assert.deepEqual(fs.readdirSync(tmp), [], `temporary files left after codes ${codes} / preflight ${pre}`);
+      assert.deepEqual(fs.readdirSync(path.join(s.root, "logs")).filter((f) => f.endsWith(".tmp")), []);
+    } finally { s.done(); fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
+});
+
+test("secrets_check: the key values never appear in the arguments of grep, sed or awk (what ps would show)", () => {
+  const shims = fs.mkdtempSync(path.join(os.tmpdir(), "night-shims-"));
+  const argvLog = path.join(shims, "argv.txt");
+  for (const tool of ["grep", "sed", "awk"]) {
+    const real = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" }).stdout.trim();
+    fs.writeFileSync(path.join(shims, tool), `#!/usr/bin/env bash\nprintf '%s\\n' "${tool} $*" >> "${argvLog}"\nexec ${real} "$@"\n`);
+    fs.chmodSync(path.join(shims, tool), 0o755);
+  }
+  const s = sandbox([0], { print: `leak ${KEY}`, env: `COINGECKO_API_KEY="${KEY}"\nHELIUS_API_KEY=${HKEY}\n`, extraEnv: { PATH: `${shims}:${process.env.PATH}` } });
+  try {
+    s.run("1");
+    assert.equal(s.status().secrets_check, "FOUND", "the check still sees the key");
+    const argv = fs.readFileSync(argvLog, "utf8");
+    assert.match(argv, /^grep -qF -f \/dev\/fd\/\d+ /m, "the keys reach grep through a pipe");
+    assert.ok(!argv.includes(KEY) && !argv.includes(HKEY), "a key value in an argument");
+  } finally { s.done(); fs.rmSync(shims, { recursive: true, force: true }); }
+});
+
+test("run-lote.sh / morning-check.sh: no xtrace and no temporary file anywhere", () => {
+  for (const f of [RUN_LOTE, MORNING]) {
+    const src = fs.readFileSync(f, "utf8").split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+    assert.doesNotMatch(src, /set\s+-[a-z]*x|set\s+-o\s+xtrace|bash\s+-x|mktemp/, f);
+  }
 });

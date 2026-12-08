@@ -19,20 +19,22 @@ EXIT_RATE_LIMIT=3
 
 utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# The log must never hold a key or the Helius URL. Literal key values are read from .env here, at run time, and never printed.
+# The log must never hold a key or the Helius URL. The key values are read from .env at run time and go from sed to grep through
+# a pipe (process substitution, /dev/fd/N): never to a file, never into an argument (ps shows only the .env path and the sed/awk
+# programs) and never printed. No `set -x` anywhere in this script.
+key_values() { # stdout: COINGECKO_API_KEY / HELIUS_API_KEY values of .env, ≥ 8 chars each
+  [[ -f "$ROOT/.env" ]] || return 0
+  sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?(COINGECKO_API_KEY|HELIUS_API_KEY)[[:space:]]*=[[:space:]]*["'"'"']?([^"'"'"'[:space:]#]+).*/\3/p' "$ROOT/.env" \
+    | awk 'length($0) >= 8'
+}
 secrets_check() { # <log> → prints "clean" or "FOUND"
-  local log="$1" pats
-  pats="$(mktemp)"
-  if [[ -f "$ROOT/.env" ]]; then
-    sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?(COINGECKO_API_KEY|HELIUS_API_KEY)[[:space:]]*=[[:space:]]*["'"'"']?([^"'"'"'[:space:]#]+).*/\3/p' "$ROOT/.env" \
-      | awk 'length($0) >= 8' > "$pats"
-  fi
-  if grep -qiE 'api-key=|helius-rpc\.com|x-cg-pro-api-key:|x_cg_pro_api_key=' "$log" || { [[ -s "$pats" ]] && grep -qF -f "$pats" "$log"; }; then
+  local log="$1"
+  # an empty pattern list (no .env, no key) matches nothing
+  if grep -qiE 'api-key=|helius-rpc\.com|x-cg-pro-api-key:|x_cg_pro_api_key=' "$log" || grep -qF -f <(key_values) "$log"; then
     echo FOUND
   else
     echo clean
   fi
-  rm -f "$pats"
 }
 
 supervise() { # <lote> <ts> [run args...]; stdout/stderr already go to the log
