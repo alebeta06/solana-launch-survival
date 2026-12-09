@@ -2,6 +2,8 @@
 
 Independent project; not affiliated with or endorsed by CoinGecko or Superteam.
 
+Working notes in docs/ (spike, pilot, chain, plans) are in Spanish; docs/FINDINGS.md will be in English.
+
 A live survival study of tokens launched on six Solana launchpads: what fraction is still traded after 1 h, 6 h, 24 h, 7 d and 14 d,
 and which signals visible at launch predict it — measured with right-censoring, never with a naive "% alive".
 
