@@ -304,7 +304,7 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
       </table></TableWrap>
       <p className="provenance">Slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
       </DataBlock>
-      <DataBlock source="both" className="contrast">
+      <DataBlock source="both" className="contrast" rpcLineAbove>
       <p>CoinGecko vs chain: {kOfN(chain.contrast_b.revoked_onchain, chain.contrast_b.n)} have mint and freeze revoked on-chain;
         CoinGecko reports null for {kOfN(chain.contrast_b.coingecko_null, chain.contrast_b.n)}.</p>
       </DataBlock>

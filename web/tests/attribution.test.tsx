@@ -52,12 +52,19 @@ function checkRule(root: HTMLElement) {
     expect(Object.keys(count)).toContain(src);
     count[src]++;
     const cg = b.querySelectorAll(".attribution").length, rpc = [...b.querySelectorAll(".source-rpc")];
+    // A "both" block right after an "rpc" block shares that block's RPC line (never two RPC lines in a row).
+    const shared = src === "both" && b.hasAttribute("data-rpc-line-above");
+    if (shared) {
+      const prev = b.previousElementSibling as HTMLElement | null;
+      expect(prev?.dataset.source, "rpc-line-above: the block just before is an RPC block").toBe("rpc");
+      expect(prev!.lastElementChild!.className).toBe("source-rpc");
+    }
     expect(cg, `${src} block: CoinGecko attributions`).toBe(src === "rpc" ? 0 : 1);
-    expect(rpc.length, `${src} block: RPC source lines`).toBe(src === "coingecko" ? 0 : 1);
+    expect(rpc.length, `${src} block: RPC source lines`).toBe(src === "coingecko" || shared ? 0 : 1);
     for (const r of rpc) expect(r.textContent).toBe(RPC);
     // The source lines close the block: nothing of the block's data comes after them.
-    const tail = [...b.children].slice(-(src === "both" ? 2 : 1)).map((x) => x.className);
-    expect(tail).toEqual(src === "both" ? ["source-rpc", "attribution"] : [src === "rpc" ? "source-rpc" : "attribution"]);
+    const tail = [...b.children].slice(-(src === "both" && !shared ? 2 : 1)).map((x) => x.className);
+    expect(tail).toEqual(src === "both" ? (shared ? ["attribution"] : ["source-rpc", "attribution"]) : [src === "rpc" ? "source-rpc" : "attribution"]);
   }
   expect(root.querySelectorAll("footer .attribution").length, "attribution in a footer").toBe(0);
   return count;
@@ -106,6 +113,9 @@ describe("blocks present with fixtures (the rule is not vacuous)", () => {
     expect(census.dataset.source).toBe("rpc");
     expect(census.querySelectorAll(".attribution").length).toBe(0);
     expect(census.textContent).not.toMatch(/CoinGecko|GeckoTerminal/);
+    // one "Source: Solana RPC (Helius)" for the census + contrast, right under the chain table's block
+    expect([...container.querySelectorAll(".source-rpc")].length).toBe(1);
+    expect(census.lastElementChild!.className).toBe("source-rpc");
   });
 });
 

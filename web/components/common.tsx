@@ -30,11 +30,13 @@ export const RpcSource = () => <p className="source-rpc">Source: Solana RPC (Hel
 /**
  * One block of data with its source line right below it. source "coingecko" → the CoinGecko attribution; "rpc" → the Helius line;
  * "both" → each line (a block that mixes the two sources). Blocks are never nested.
+ * rpcLineAbove: a "both" block that follows an "rpc" block directly; the RPC line just above covers it, so it is not repeated.
  */
-export const DataBlock = ({ source, children, className }: { source: "coingecko" | "rpc" | "both"; children: ReactNode; className?: string }) => (
-  <section className={className ? `data-block ${className}` : "data-block"} data-source={source}>
+export const DataBlock = ({ source, children, className, rpcLineAbove }:
+  { source: "coingecko" | "rpc" | "both"; children: ReactNode; className?: string; rpcLineAbove?: boolean }) => (
+  <section className={className ? `data-block ${className}` : "data-block"} data-source={source} data-rpc-line-above={rpcLineAbove && source === "both" ? "" : undefined}>
     {children}
-    {source !== "coingecko" && <RpcSource />}
+    {source !== "coingecko" && !(rpcLineAbove && source === "both") && <RpcSource />}
     {source !== "rpc" && <Attribution />}
   </section>
 );
