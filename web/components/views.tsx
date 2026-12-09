@@ -108,6 +108,13 @@ const SIGNAL_COLS = ["Launchpad", "Status", "Precision", "Recall", "n", "n+", "L
 const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Bonferroni", "Why discarded"]);
 const SIGNAL_WRAP = new Set(["Log-rank p", "Page bootstrap CI (ΔS)", "Precision at the 2nd horizon (descriptive)", "Period", "Why discarded"]);
 type SignalRow = SignalsFile["signals"][number];
+/** The "not testable" reason written by derive-signals (signals-out.ts), parsed; null for any other reason (kept as written). */
+const NOT_TESTABLE = /^not testable: (\d+) with the signal and (\d+) without \(minimum (\d+) in each group\)(?:; (\d+) without data)?$/;
+export function notTestableCell(reason: string | null): string | null {
+  const m = reason ? NOT_TESTABLE.exec(reason) : null;
+  if (!m) return null;
+  return [`${num(+m[1]!)} with`, `${num(+m[2]!)} without`, ...(m[4] ? [`${num(+m[4])} without data`] : [])].join(" · ");
+}
 /** Rows grouped by signal (id "<signal>@<launchpad>"), in the order of the file. */
 function bySignal(rows: SignalRow[]): { key: string; label: string; rows: SignalRow[] }[] {
   const groups = new Map<string, { key: string; label: string; rows: SignalRow[] }>();
@@ -119,9 +126,12 @@ function bySignal(rows: SignalRow[]): { key: string; label: string; rows: Signal
   return [...groups.values()];
 }
 /** One group header row per signal (full colspan), then one row per launchpad. Under 720 px: the header is a title, each launchpad a card. */
-function SignalTable({ rows }: { rows: SignalRow[] }) {
+function SignalTable({ rows, minGroup }: { rows: SignalRow[]; minGroup: number | null }) {
   if (!rows.length) return <NoData />;
+  const anyNotTestable = rows.some((s) => notTestableCell(s.discard_reason) !== null);
   return (
+    <>
+    {anyNotTestable && <p className="note" data-not-testable-note>Not testable: fewer than {num(minGroup)} tokens with or without the signal (minimum {num(minGroup)} per group).</p>}
     <TableWrap><table className="stackable signals">
       <thead><tr>{SIGNAL_COLS.map((c) => <th key={c} className={SIGNAL_TEXT.has(c) ? undefined : "num"}>{c}</th>)}</tr></thead>
       {bySignal(rows).map((g) => (
@@ -134,7 +144,8 @@ function SignalTable({ rows }: { rows: SignalRow[] }) {
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
               horizon(s.horizon_h),
               s.secondary_horizon ? `${pct(s.secondary_horizon.precision)} at ${horizon(s.secondary_horizon.horizon_h)}` : "",
-              <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>, s.discard_reason ?? ""];
+              <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>,
+              notTestableCell(s.discard_reason) ?? s.discard_reason ?? ""];
             return (
               <tr key={s.id}>
                 <td>{s.launchpad ? <LaunchpadName name={s.launchpad} /> : num(null)}</td>
@@ -148,6 +159,7 @@ function SignalTable({ rows }: { rows: SignalRow[] }) {
         </tbody>
       ))}
     </table></TableWrap>
+    </>
   );
 }
 
@@ -155,6 +167,7 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
   if (!signals) return <NoData what="Signals" />;
   const m = signals.multiple_testing;
   const landmark = numParam(signals.meta.params, "landmark_h");
+  const minGroup = numParam(signals.meta.params, "min_group"); // MIN_GROUP as written by derive-signals
   return (
     <div className="stack">
       <DataBlock source="coingecko" className="stack">
@@ -163,9 +176,9 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
         <Stat value={num(m.bonferroni_threshold, 5)} label="Bonferroni threshold" sub={`α = ${num(m.alpha, 2)}`} />
       </div>
       <h3>P1 · surviving the first hour (only what is known at creation)</h3>
-      <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} />
+      <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} minGroup={minGroup} />
       <h3>P2 · among tokens alive at the landmark (+{hours(landmark)}), reaching the long horizons</h3>
-      <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} />
+      <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} minGroup={minGroup} />
       </DataBlock>
       <Provenance meta={signals.meta} />
     </div>
