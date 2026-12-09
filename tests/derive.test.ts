@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CgClient } from "../scripts/lib/cg.js";
-import { main, NOT_STUDY_LOTES, outDir } from "../scripts/pipeline/derive.js";
+import { main, naiveLabel, NOT_STUDY_LOTES, notStudyNote, outDir } from "../scripts/pipeline/derive.js";
 import { ALPHA, buildKm, buildNaive, checkSamplingFractions, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
 import { runLote } from "../scripts/pipeline/lib/run-lote.js";
 import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
@@ -72,10 +72,10 @@ test("rehearsal carries the same not-the-study note as test (NOT_STUDY_LOTES); a
   assert.match(r.km.meta.query, /^TEST SAMPLE, NOT THE STUDY: run\/rehearsal/);
   assert.equal(r.km.meta.params.test_sample, true);
   assert.match(r.naive.meta.query, /^TEST SAMPLE, NOT THE STUDY/);
-  assert.match(r.naive.confusion_sets[0]!.label, /no es el estudio/);
+  assert.match(r.naive.confusion_sets[0]!.label, /^Night-kit rehearsal \(not the study\) · curve reserve$/);
   assert.doesNotMatch(one.km.meta.query, /TEST SAMPLE/);
   assert.equal(one.km.meta.params.test_sample, false);
-  assert.match(one.naive.confusion_sets[0]!.label, /^Lote 1 · /);
+  assert.match(one.naive.confusion_sets[0]!.label, /^Batch 1 · curve reserve$/);
 });
 
 test("derive fails (writes nothing) when pump-fun fractions differ > 10 % between captures", async () => {
@@ -173,11 +173,11 @@ test("km: two pump-fun cohorts with different weights → pooled fraction n / Σ
 test("naive: one confusion set per group (lote), each with its own download range and n; never pooled; megafilter t0 in params", () => {
   const g1 = Array.from({ length: 4 }, () => tok({ launchpad: "bags-fm", status: "censored", T: 50, active_now: true, t_ohlcv_first: "2026-12-06T18:29:00.000Z", t_ohlcv_last: "2026-12-06T18:35:00.000Z" }));
   const g2 = Array.from({ length: 6 }, () => tok({ launchpad: "bags-fm", status: "dead", T: 3, t_ohlcv_first: "2026-12-10T09:00:00.000Z", t_ohlcv_last: "2026-12-10T11:00:00.000Z" }));
-  const n = SCHEMAS.naive.parse(buildNaive([{ lote: "1", label: "Lote 1", tokens: g1 }, { lote: "2", label: "Lote 2", tokens: g2 }],
+  const n = SCHEMAS.naive.parse(buildNaive([{ lote: "1", label: "Batch 1", tokens: g1 }, { lote: "2", label: "Batch 2", tokens: g2 }],
     { t0: "2026-12-05T19:01:31.521Z", source: "naive-counts.json", windows: [] }, meta));
   assert.deepEqual(n.confusion_sets.map((s) => [s.label.split(" · ")[0], s.download?.from, s.download?.to, s.rows[0]!.n]), [
-    ["Lote 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4], ["Lote 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4],
-    ["Lote 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6], ["Lote 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6]]);
+    ["Batch 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4], ["Batch 1", "2026-12-06T18:29:00.000Z", "2026-12-06T18:35:00.000Z", 4],
+    ["Batch 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6], ["Batch 2", "2026-12-10T09:00:00.000Z", "2026-12-10T11:00:00.000Z", 6]]);
   assert.deepEqual(n.confusion_sets.map((s) => [s.lote, s.reserve]), [["1", "curve"], ["1", "curve+destination"], ["2", "curve"], ["2", "curve+destination"]]);
   assert.equal(n.confusion_sets[0]!.rows[0]!.active_now.reserve_alive_activity_alive, 4);
   assert.equal(n.confusion_sets[2]!.rows[0]!.active_now.reserve_alive_activity_alive, 0);
@@ -244,4 +244,12 @@ test("km: two variants, main X = 10 and sensitivity X = 100, each from its own d
   assert.deepEqual(km.variants.map((v) => [v.sustain_usd, v.main]), [[10, true], [100, false]]);
   assert.equal(km.variants[0]!.launchpads[0]!.n_dead_T0, 0);
   assert.equal(km.variants[1]!.launchpads[0]!.n_dead_T0, 20);
+});
+
+test("labels and notes the web shows are in English: Batch N, the Dec 6 test sample, the night-kit rehearsal", () => {
+  assert.equal(naiveLabel("1"), "Batch 1");
+  assert.equal(naiveLabel("test"), "Test sample, Dec 6 (50 per launchpad, not the study)");
+  assert.equal(naiveLabel("rehearsal"), "Night-kit rehearsal (not the study)");
+  for (const l of ["1", "test", "rehearsal"])
+    assert.doesNotMatch(`${naiveLabel(l)} ${notStudyNote(l) ?? ""}`, /\b(lote|Lote|reserva|curva|destino|Prueba|Ensayo|dic|no es el estudio)\b/);
 });

@@ -17,10 +17,10 @@ import { deriveLote, MARGIN_H } from "./lib/tokens.js";
 /** Lotes that are not the study (the 6-dic test sample, the night-kit rehearsal): marked as such in every file, and refused by publish.ts. */
 export const NOT_STUDY_LOTES: ReadonlySet<string> = new Set(["test", "rehearsal"]);
 const NOT_STUDY: Record<string, { note: string; sample: string; label: string }> = {
-  test: { note: "TEST SAMPLE, NOT THE STUDY: run/test of 6-dic, 50 random tokens per launchpad from cohort 12-02 (pilots excluded)",
-    sample: "50 random per launchpad (limitPerLaunchpad, seed 20261206)", label: "Prueba 6-dic (50 por launchpad, no es el estudio)" },
+  test: { note: "TEST SAMPLE, NOT THE STUDY: run/test of Dec 6, 50 random tokens per launchpad from cohort 12-02 (pilots excluded)",
+    sample: "50 random per launchpad (limitPerLaunchpad, seed 20261206)", label: "Test sample, Dec 6 (50 per launchpad, not the study)" },
   rehearsal: { note: "TEST SAMPLE, NOT THE STUDY: run/rehearsal, rehearsal of the night kit (a few random tokens per launchpad, see its run-rows.jsonl; pilots excluded)",
-    sample: "rehearsal: --limit per launchpad (limitPerLaunchpad), see run-rows.jsonl", label: "Ensayo del kit de noche (no es el estudio)" },
+    sample: "rehearsal: --limit per launchpad (limitPerLaunchpad), see run-rows.jsonl", label: "Night-kit rehearsal (not the study)" },
 };
 /** The "not the study" note of a lote, or null for a study lote. */
 export const notStudyNote = (lote: string): string | null => (NOT_STUDY_LOTES.has(lote) ? NOT_STUDY[lote]!.note : null);
@@ -33,7 +33,7 @@ export function outDir(root: string, lote: string): string {
   return dir;
 }
 
-export const naiveLabel = (lote: string) => (NOT_STUDY_LOTES.has(lote) ? NOT_STUDY[lote]!.label : `Lote ${lote}`);
+export const naiveLabel = (lote: string) => (NOT_STUDY_LOTES.has(lote) ? NOT_STUDY[lote]!.label : `Batch ${lote}`) // user-visible: English ("lote" stays the internal field);
 
 export const MEGAFILTER_FILE = "data/raw/pipeline/naive/naive-counts.json";
 /** The megafilter-by-age snapshot of naive.ts (one file, never per lote). Missing file → no windows and t0 null ("no data"). */

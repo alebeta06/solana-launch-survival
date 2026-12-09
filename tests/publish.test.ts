@@ -81,8 +81,8 @@ test("b) two lotes give exactly what all their rows give derived together, whate
   assert.deepEqual(results(ab).signals, results(ba).signals);
   // naive: one set per lote (× 2 reserve kinds), with its own download; never one set for the union
   assert.deepEqual(ab.naive.confusion_sets.map((s) => [s.label.split(" · ")[0], s.download]), [
-    ["Lote a", { from: "2026-12-09T10:00:00.000Z", to: "2026-12-09T13:00:00.000Z" }], ["Lote a", { from: "2026-12-09T10:00:00.000Z", to: "2026-12-09T13:00:00.000Z" }],
-    ["Lote b", { from: "2026-12-11T20:00:00.000Z", to: "2026-12-11T22:30:00.000Z" }], ["Lote b", { from: "2026-12-11T20:00:00.000Z", to: "2026-12-11T22:30:00.000Z" }]]);
+    ["Batch a", { from: "2026-12-09T10:00:00.000Z", to: "2026-12-09T13:00:00.000Z" }], ["Batch a", { from: "2026-12-09T10:00:00.000Z", to: "2026-12-09T13:00:00.000Z" }],
+    ["Batch b", { from: "2026-12-11T20:00:00.000Z", to: "2026-12-11T22:30:00.000Z" }], ["Batch b", { from: "2026-12-11T20:00:00.000Z", to: "2026-12-11T22:30:00.000Z" }]]);
   assert.equal(ab.naive.meta.params.megafilter_by_age_t0, "2026-12-05T19:01:31.521Z");
   // pooled fraction over both cohorts, the per-cohort ones in meta
   const pf = ab.km.variants[0]!.launchpads.find((l) => l.launchpad === "pump-fun")!;

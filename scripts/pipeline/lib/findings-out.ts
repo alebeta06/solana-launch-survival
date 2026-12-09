@@ -157,7 +157,7 @@ export function buildNaive(groups: readonly NaiveGroup[], megafilter: Megafilter
     const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
     const usable = usableOf(tokens);
     const download = downloadRange(tokens);
-    return ([["curve", "reserva de la curva"], ["curve+destination", "reserva de curva + destino"]] as const).map(([kind, what]) => ({
+    return ([["curve", "curve reserve"], ["curve+destination", "curve + destination reserve"]] as const).map(([kind, what]) => ({
       population: "cohort" as const,
       label: `${label} · ${what}`,
       lote,
