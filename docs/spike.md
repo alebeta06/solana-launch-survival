@@ -398,11 +398,26 @@ posterior a A, cambiada (O/H/L/C/V, comparación exacta) o desaparecida. Probado
 | [inferido] **Qué margen sugiere**: en la franja de 13 a 87 h después de cada vela, ningún dato cambió, así que esta lectura **no pide margen (0 h) para velas de hasta ~3,6 días**. | Filas anteriores. | — |
 | [inferido] **Por qué con una sola lectura todavía no se puede fijar**: (1) la única vela retroactiva que conocemos (`H2Lh93nG…`, § c recheck) apareció entre **6,7 y 7,7 días** después de que acabara su hora (vacía el 2026-12-02 a las 19:28Z, presente el 2026-12-03 a las 17:52Z; vela de 2026-11-26T01:00Z). La lectura 1 solo llega a 87 h (~3,6 días), así que no cubre ese plazo. (2) Aquella vela apareció cuando el pool ya estaba podado de megafilter (~7 días): si la reindexación va ligada a la poda, solo se verá en lecturas posteriores a los 7 días. (3) Con 0 casos en 40 pools, la cota superior al 95 % (regla del 3) sigue siendo de ~7,5 % de pools afectados. (4) Sin actividad nueva, no se mide el retraso de la indexación reciente. | § c (recheck), `c/2026-12-02T19-28-23-725Z_0021` y `c/2026-12-03T17-52-08-807Z_0006`. | Si el retraso real es de ~7 días, un margen de 7 días se comería buena parte de los horizontes de 7 d y 14 d en las cohortes recientes. Una alternativa es descargar en una pasada final tardía (ver coste, arriba), pero **la decisión es de Alejandro**. |
 
-**Próximas lecturas (mismos 40 pools y mismos parámetros, 40 llamadas cada una; quedan 70 de `h`)**:
-- **Lectura 2, 8-dic**: los pools tendrán entre ~5,75 y ~7,75 días, así que la lectura cruza el punto de poda de ~7 días.
+### Lectura 2 (9-dic; prevista para el 8-dic)
+
+Descarga: `dfh-fetch.ts h pipeline` (scope `pipeline`, pregunta `stability`), misma lista y mismos parámetros que el día 0:
+**40 llamadas, 40 × 200**, de 18:50:01Z a 18:50:13Z del 2026-12-09 (`stability` pasa a 60 de 300 en el ledger del pipeline).
+Índice: `pipeline/stability/index-h-2026-12-09T18-50-13-036Z.json`. Comparación sin red: `h-stability-compare.ts 2026-12-03 2026-12-09`.
+Resultado: `h/stability-2026-12-03T18-10-40-477Z-vs-2026-12-09T18-50-13-036Z.json` (margen 0). Al hacerse un día tarde, los pools
+tienen en la lectura entre **~168 y ~209 h** (7,0–8,7 días desde `pool_created_at`): todos han pasado ya la poda de ~7 días.
+
+| Respuesta | Evidencia | Sin resolver |
+|---|---|---|
+| [medido] **Nada cambió en ninguna vela del día 0.** Frente al día 0: **0 velas retroactivas, 0 con O/H/L/C/V distintos y 0 desaparecidas** en los 40 pools (pump-fun 20, resto 20). Se comparan las mismas 60 velas que en la lectura 1; en la lectura 2 su hora había acabado hace entre **~158 y ~208 h**. | `OH(94ctRhbgBWz1hMNXa4YCtqR4hgovdGsMqZuDLHgUahTr, hour, limit=1000)` → día 0 `h/2026-12-03T18-10-26-261Z_0001`, lectura 2 `pipeline/stability/2026-12-09T18-50-01-563Z_0001` (resto: `…_0001` … `…_0040`); `stability-…json` → `groups`. | — |
+| [medido] **Velas nuevas posteriores al día 0 (`new_after_A`): 4 en 2 pools.** pump-fun `AWMTAB5E…`: 3 velas el 2026-12-05 a las 13:00, 14:00 y 15:00Z ($5,35, $268,53 y $101,95). stonkfun `5Vot6pXa…`: 1 vela el 2026-12-04 a las 18:00Z ($0,008). Ninguna en la hora abierta del día 0. | `stability-…json` → `groups.*.new_after_A`, `rows[].after_A`. | Son horas posteriores al día 0, así que el script no las cuenta como retroactivas. |
+| [medido] **`deathOf`** (margen 0, solo velas del propio pool). **Con la lectura 2 recortada a la ventana del día 0: `death_changed_same_window` = 0 de 40.** Cada lectura con su propia ventana: cambia en **29 de 40** (pump-fun 16, resto 13), y los 29 son censuras que se resuelven al tener más horas: 24 pasan de censurado en T = h\* a muerto en T = h\* + 1, y 5 de `no_info` a muerto en T = 0 (h\* = −1). En los 29, `h*` es el mismo. Los 11 muertos del día 0 no cambian. Día 0: 11 muertos, 24 censurados, 5 `no_info`; lectura 2: 40 muertos. `AWMTAB5E…` (muerto en T = 0) tiene 2 reviviscencias por las velas del 5-dic. | `stability-…json` → `rows[].death` (`A`, `B`, `B_cut_to_A`), `groups.*.death_changed_*`, `death_status_*`. | — |
+| [inferido] **Cota (regla de tres)**: 0 pools con velas retroactivas o cambiadas de 40 → como mucho **~7,5 % de pools afectados** (3/40, 95 %). Son los mismos 40 pools que la lectura 1, así que la cota no mejora al juntar las dos lecturas. | Filas anteriores. | — |
+| [inferido] **Qué dice del margen**: ahora las velas llegan a ~158–208 h tras acabar su hora y todos los pools están ya podados de megafilter, que es el plazo (6,7–7,7 días) y la situación en que apareció la vela retroactiva de `H2Lh93nG…` (§ c). En esta muestra no se repite. Esta lectura no pide margen; el margen provisional sigue en 0 y **la decisión es de Alejandro**. | Filas anteriores; § c (recheck). | La lectura 3 (11-dic) lleva los 40 pools a ≥ 8,75 días. |
+
+**Próxima lectura (mismos 40 pools y mismos parámetros, 40 llamadas)**:
 - **Lectura 3, 11-dic**: entre ~8,75 y ~10,75 días, todos ya podados de megafilter.
 
-En cada una: `dfh-fetch.ts h pipeline` (scope pipeline, pregunta `stability`), y luego `h-stability-compare.ts 2026-12-03 <fecha>` (frente al día 0) y `h-stability-compare.ts <lectura anterior> <fecha>`.
+`dfh-fetch.ts h pipeline` (scope pipeline, pregunta `stability`), y luego `h-stability-compare.ts 2026-12-03 2026-12-11` (frente al día 0) y `h-stability-compare.ts 2026-12-09 2026-12-11` (frente a la lectura 2).
 
 ### Sonda de indexación reciente (día 0, 4-dic; scope pipeline, 10 llamadas de `stability`)
 

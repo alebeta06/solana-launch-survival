@@ -1,4 +1,4 @@
-# STATUS — 2026-12-08 (cierre de la sesión del 7 al 8-dic)
+# STATUS — 2026-12-09 (lectura 2 de estabilidad; sesión del 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -28,6 +28,19 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
 
+## 9-dic: lectura 2 de estabilidad (40 llamadas de `stability`)
+
+Hecha el 9-dic a las 18:50Z (estaba prevista para el 8). Detalle: `docs/spike.md` § h, Lectura 2. Fichero:
+`data/raw/spike/h/stability-2026-12-03T18-10-40-477Z-vs-2026-12-09T18-50-13-036Z.json`.
+- [medido] Frente al día 0: **0 velas retroactivas, 0 cambiadas y 0 desaparecidas** en los 40 pools. Pools de ~168 a ~209 h en la lectura
+  (todos pasados la poda de ~7 d); las 60 velas comparadas habían acabado hace ~158–208 h.
+- [medido] `death_changed_same_window` = **0**. Con su propia ventana cambian 29 de 40, y los 29 son censuras que se resuelven al tener más
+  horas (24 censurados y 5 `no_info` pasan a muertos, mismo h\*). Día 0: 11 muertos, 24 censurados, 5 `no_info`; lectura 2: 40 muertos.
+- [medido] `new_after_A`: **4 velas en 2 pools** (pump-fun `AWMTAB5E…`, 3 el 5-dic; stonkfun `5Vot6pXa…`, 1 el 4-dic).
+- [inferido] Regla de tres: 0 de 40 → **≤ 7,5 % de pools afectados** (95 %). No pide margen: **margen provisional = 0**, a decidir por
+  Alejandro tras la lectura 3 (11-dic).
+- `stability`: 60 de 300 usadas.
+
 ## 7–8-dic: kit de noche y Overview (0 llamadas)
 
 - **Overview**: enseña el conjunto de naive del lote 1 (reserva de la curva), que busca por sus campos `lote` y `reserve`, con su rango de
@@ -44,7 +57,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - `run/2` no tiene `run-rows.jsonl`: la población del lote 2 se rehace el 11 con las cohortes 12-04, 12-07 y 12-11.
 
 **Siguiente (por orden):**
-1. **Lectura 2 de estabilidad (hoy, 8-dic; aún no hecha)**: `dfh-fetch.ts h pipeline` (40 llamadas) y comparar con `h-stability-compare.ts`.
+1. ~~Lectura 2 de estabilidad~~: hecha el 9-dic (ver arriba).
 2. Ensayo: `scripts/night/run-lote.sh rehearsal --cohort 12-02 --limit 2` y `morning-check.sh rehearsal`.
 3. Noche del 10: lote 1, según el runbook.
 
@@ -164,7 +177,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 
 **Siguiente:**
 - Revisión de Alejandro: F3 y F4 (pendientes).
-- ~~Captura 3~~ (hecha el 7-dic, 11.992 pools) y su censo (hecho el 7-dic). **Lectura 2 (8-dic)**: pendiente.
+- ~~Captura 3~~ (hecha el 7-dic, 11.992 pools) y su censo (hecho el 7-dic). ~~Lectura 2~~ (hecha el 9-dic: 0 retroactivas, 0 cambiadas, 0 desaparecidas en 40).
 - Página "comprobar un token" y web completa con datos de prueba.
 
 **Calendario**
@@ -189,7 +202,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Captura 3 el 8-dic (con la lectura 2) y captura 4 el 11-dic (antes del lote 2 de la descarga final).** Motivo: los pools creados
   **después** de la captura 2 (4-dic 18:30Z) empiezan a podarse de megafilter hacia el 11-dic (~7 días). Los de la captura 1 ya están
   guardados. `capture-cohorts.ts run <día> <capturas anteriores, separadas por comas>`.
-- **Lecturas 2 y 3 de estabilidad**: `dfh-fetch.ts h pipeline`. Quedan 280 de `stability`; las lecturas 2 y 3 necesitan 80.
+- **Lectura 3 de estabilidad** (la 2 se hizo el 9-dic): `dfh-fetch.ts h pipeline`. Quedan 240 de `stability`; la lectura 3 necesita 40.
 - **¿Empieza la poda por inactividad antes de los 7 días?** Si es así, las cohortes más antiguas estarían sesgadas al alza.
 - **Contraste (c)**: top holders de CoinGecko frente a `getTokenLargestAccounts`.
 - **Análisis final**: pedir también `/tokens/{mint}/pools`, excluir los 300 tokens del piloto y usar `deathOf` con el margen que se fije.
