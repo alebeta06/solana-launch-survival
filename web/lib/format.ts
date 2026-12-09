@@ -16,6 +16,10 @@ export const pct = (x: Num, digits = 1): string => (missing(x) ? NO_DATA : `${nu
 export const kOfN = (k: Num, n: Num): string => (missing(k) || missing(n) || n === 0 ? NO_DATA : `${num(k)} of ${num(n)}`);
 /** k / n as a percentage, or "no data". */
 export const ratio = (k: Num, n: Num, digits = 1): string => (missing(k) || missing(n) || n === 0 ? NO_DATA : pct(k / n, digits));
+/** A count with its share of n: "61 (0.30%)", "0 (0.0%)". One decimal; two when the share is in (0, 1 %), so small shares keep
+ *  their size (below 0.005 % it reads 0.00%; k says it is not zero). U+00A0 before the bracket. "no data" when k or n is missing or n = 0. */
+export const kPct = (k: Num, n: Num): string =>
+  missing(k) || missing(n) || n === 0 ? NO_DATA : `${num(k)}${NBSP}(${pct(k / n, k > 0 && k / n < 0.01 ? 2 : 1)})`;
 export const usd = (x: Num): string => (missing(x) ? NO_DATA : `$${num(x)}`);
 /** A duration or parameter window, always in hours ("24 h", never "1 d"); the space is U+00A0. */
 export const hours = (h: Num, digits = 0): string => (missing(h) ? NO_DATA : `${num(h, Number.isInteger(h) ? 0 : digits || 2)}${NBSP}h`);

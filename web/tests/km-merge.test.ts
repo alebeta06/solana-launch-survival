@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ciKey, LOG_T0, mergeKm, sKey } from "@/lib/km-merge";
-import { horizon, hours, num, pct, ratio, usd } from "@/lib/format";
+import { horizon, hours, kPct, num, pct, ratio, usd } from "@/lib/format";
 
 const p = (t_h: number, S: number | null, n = 100) =>
   ({ t_h, S, ci_low: S === null ? null : S - 0.1, ci_high: S === null ? null : S + 0.1, n_at_risk: n, no_data: S === null });
@@ -39,5 +39,13 @@ describe("en-US formatting", () => {
     const out = [hours(24), hours(1.5, 1), horizon(1), horizon(168), horizon(336), usd(100), pct(0.12, 0), ratio(3, 25)];
     expect(out).toEqual(["24\u00a0h", "1.5\u00a0h", "1\u00a0h", "7\u00a0d", "14\u00a0d", "$100", "12%", "12.0%"]);
     for (const s of out) expect(s).not.toMatch(/[ \t\n]/); // U+0020 / tab / newline: places where a line can break
+  });
+  it("kPct: count with its share, one decimal (two below 1 %), no-break space, 'no data' when undefined", () => {
+    expect(kPct(61, 20581)).toBe("61\u00a0(0.30%)");
+    expect(kPct(0, 1475)).toBe("0\u00a0(0.0%)");
+    expect(kPct(18108, 20581)).toBe("18,108\u00a0(88.0%)");
+    expect(kPct(1475, 1475)).toBe("1,475\u00a0(100.0%)");
+    expect(kPct(1, 20581)).toBe("1\u00a0(0.00%)"); // below 0.005 % the share rounds to 0.00%; the count shows it is not zero
+    expect([kPct(null, 10), kPct(1, 0), kPct(1, null)]).toEqual(["no data", "no data", "no data"]);
   });
 });

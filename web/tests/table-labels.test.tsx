@@ -61,6 +61,11 @@ describe("data-label on stackable tables", () => {
   it("chain: the on-chain census table", () => {
     const { container } = render(<ChainView chain={SCHEMAS.chain.parse(fx("chain"))} />);
     expect(checkLabels(container)).toBe(1);
+    // every count column has the same format, k (share of n_mints); "Mints" is n itself
+    const counts = [...container.querySelectorAll("table.stackable td[data-label]")].filter((td) => td.getAttribute("data-label") !== "Mints");
+    expect(counts.length).toBeGreaterThan(0);
+    for (const td of counts) expect(td.textContent, td.getAttribute("data-label")!).toMatch(/^\d[\d,]*\u00a0\(\d+\.\d{1,2}%\)$/);
+    for (const td of container.querySelectorAll('td[data-label="Mints"]')) expect(td.textContent).toMatch(/^\d[\d,]*$/);
   });
   it("methodology: the table of signals dropped before testing", () => {
     const { container } = render(<MethodologyView km={SCHEMAS.km.parse(fx("km"))} naive={SCHEMAS.naive.parse(fx("naive"))} signals={SCHEMAS.signals.parse({ ...fx("signals"),

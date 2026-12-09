@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ChainFile, KmFile, NaiveFile, SignalsFile } from "@/lib/schemas";
 import { colorOf } from "@/lib/colors";
-import { horizon, hours, isoDate, isoMinute, kOfN, num, pct, ratio, usd } from "@/lib/format";
+import { horizon, hours, isoDate, isoMinute, kOfN, kPct, num, pct, ratio, usd } from "@/lib/format";
 import type { ReactNode } from "react";
 import { DataBlock, LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
 import { CountChart, KmChart } from "./charts";
@@ -294,8 +294,8 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
       <TableWrap><table className="numeric stackable">
         <thead><tr>{["Launchpad", ...CHAIN_COLS].map((c) => <th key={c}>{c}</th>)}</tr></thead>
         <tbody>{chain.per_launchpad.map((l) => {
-          const cells = [num(l.n_mints), ratio(l.token2022, l.n_mints), num(l.mint_or_freeze_active), ratio(l.transfer_fee_gt0, l.n_mints),
-            num(l.transfer_hook), num(l.permanent_delegate), num(l.mint_close_authority), num(l.default_account_state)];
+          const counts = [l.token2022, l.mint_or_freeze_active, l.transfer_fee_gt0, l.transfer_hook, l.permanent_delegate, l.mint_close_authority, l.default_account_state];
+          const cells = [num(l.n_mints), ...counts.map((k) => kPct(k, l.n_mints))]; // one format for every count: k (share of n_mints)
           return (
             <tr key={l.launchpad}><td><LaunchpadName name={l.launchpad} /></td>
               {cells.map((v, i) => <td key={CHAIN_COLS[i]} className="num" data-label={CHAIN_COLS[i]}>{v}</td>)}</tr>
