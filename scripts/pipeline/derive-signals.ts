@@ -91,8 +91,8 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   const contrastF = JSON.parse(fs.readFileSync(path.join(root, "data/raw/rpc/census-union.summary.json"), "utf8")).contrast_f; // census-analyze.ts
   const chain = SCHEMAS.chain.parse(buildChain(census.rows, contrastF.rows as ContrastFRow[], {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
-    query: `getMultipleAccounts (Helius, jsonParsed) of every mint in the cohort snapshots: ${census.files.join(", ")}; contrast (b): ${contrastF.source} vs the census`,
-    params: { census_files: census.files, contrast_source: contrastF.source, includes_pilot_mints: true },
+    query: `${note}getMultipleAccounts (Helius, jsonParsed) of every mint in the cohort snapshots: ${census.files.join(", ")}; contrast (b): ${contrastF.source} vs the census`,
+    params: { lote, test_sample: isTest, census_files: census.files, contrast_source: contrastF.source, includes_pilot_mints: true },
   }));
   writeJsonAtomic(path.join(dir, "signals.json"), signals);
   writeJsonAtomic(path.join(dir, "chain.json"), chain);

@@ -272,6 +272,30 @@ test("derive-signals fails (writes nothing) when pump-fun fractions differ > 10 
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("derive-signals: a NOT_STUDY lote carries the note in signals.json AND chain.json; a study lote in neither", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "dsig-note-"));
+  try {
+    const w = (f: string, body: string) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), body); };
+    const lote = (name: string) => {
+      const ts = [tok({ launchpad: "bags-fm" }), tok({ launchpad: "bags-fm" })];
+      w(`data/derived/${name}/tokens.jsonl`, ts.map((t) => JSON.stringify(t)).join("\n") + "\n");
+      w(`data/derived/${name}/series.jsonl`, ts.map((t) => JSON.stringify({ mint: t.mint, h0: 1_800_000_000, volumes: [5] })).join("\n") + "\n");
+    };
+    ["test", "rehearsal", "1"].forEach(lote);
+    w("data/raw/rpc/census-2026-12-04.jsonl", JSON.stringify({ mint: "x", exists: true, parsed_type: "mint", program: "spl-token", extensions: [], dex: "bags-fm", slot: 1 }) + "\n");
+    w("data/raw/rpc/census-union.summary.json", JSON.stringify({ contrast_f: { source: "fixture", rows: [] } }));
+    w("data/raw/spike/f/summary.json", JSON.stringify({ per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }));
+    for (const name of ["rehearsal", "test"]) {
+      const r = deriveSignals(["--lote", name], root);
+      for (const f of [r.signals, r.chain]) { assert.match(f.meta.query, /^TEST SAMPLE, NOT THE STUDY: run\//); assert.equal(f.meta.params.test_sample, true); }
+      const disk = SCHEMAS.chain.parse(JSON.parse(fs.readFileSync(path.join(root, "data/derived", name, "chain.json"), "utf8")));
+      assert.match(disk.meta.query, /^TEST SAMPLE, NOT THE STUDY/);
+    }
+    const one = deriveSignals(["--lote", "1"], root);
+    for (const f of [one.signals, one.chain]) { assert.doesNotMatch(f.meta.query, /TEST SAMPLE/); assert.equal(f.meta.params.test_sample, false); }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("Q2 overlap with Q1: counted on the tokens alive at +1 h, same value in both", () => {
   const h0 = 1_800_000_000, at = (min: number) => new Date((h0 + 60 * min) * 1000).toISOString();
   const ts = [
