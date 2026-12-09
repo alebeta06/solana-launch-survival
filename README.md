@@ -1,5 +1,7 @@
 # Solana Launch Survival
 
+Independent project; not affiliated with or endorsed by CoinGecko or Superteam.
+
 A live survival study of tokens launched on six Solana launchpads: what fraction is still traded after 1 h, 6 h, 24 h, 7 d and 14 d,
 and which signals visible at launch predict it — measured with right-censoring, never with a naive "% alive".
 
@@ -62,7 +64,7 @@ All on-chain market data comes from the CoinGecko API (GeckoTerminal on-chain en
     but the plural invites using it as the token's list of pools, which loses the volume of the others. We use `tokens/{mint}/pools`
     ([docs/FINDINGS.md](docs/FINDINGS.md) F3).
   - "Has a pool on another dex" is not graduation: it gives false positives. We use `launchpad_details` ([docs/spike.md](docs/spike.md) § e).
-  - OHLCV can add candles backwards after the fact, so series are downloaded as late as possible ([docs/spike.md](docs/spike.md) § c).
+  - We once saw a candle appear ~7 days after its hour ([docs/spike.md](docs/spike.md) § c). Re-reading 40 pools until they were 7–8.7 days old found no retroactive, changed or missing candle (0 of 40; at most ~7.5 % of pools at 95 %, [docs/spike.md](docs/spike.md) § h). Series are still downloaded as late as the deadline allows.
 
 ## How Solana is used
 
@@ -120,7 +122,7 @@ cp .env.example .env        # then fill in your own keys; .env is git-ignored
 
 `.env` holds `COINGECKO_API_KEY` (CoinGecko Pro API) and `HELIUS_API_KEY` (Solana RPC, only for the on-chain census). Both are needed
 only to run the pipeline. The live check also reads `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `CHECK_ENABLED` (below).
-TODO(12-dic): confirm that `.env.example` lists exactly these five names, with no values.
+`.env.example` lists these five names, with no values.
 
 **The web app runs without any key.** It reads the generated findings in `data/findings/*.json` (or the folder in `FINDINGS_DIR`);
 a missing or invalid file shows as "no data", never as a fallback value (`web/lib/findings.ts`).
