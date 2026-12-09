@@ -132,6 +132,15 @@ td.wrap { white-space: normal; min-width: 14rem; }
 td .ci { display: block; }
 /* stackable tables: headers wrap (they fit a desktop column); under 720 px every row is a card of "column: value" lines (data-label) */
 table.stackable th { white-space: normal; vertical-align: bottom; min-width: 5.5rem; }
+/* signals: 14 columns in one desktop column — narrower secondary columns, text cells wrap */
+table.signals { font-size: 15px; }
+table.signals th, table.signals td { padding: 0.4rem 0.4rem; min-width: 0; white-space: normal; }
+table.signals th { font-size: 13px; hyphens: auto; -webkit-hyphens: auto; }
+table.signals td:first-child { min-width: 7.5rem; }
+table.signals td:last-child { min-width: 8rem; }
+table.signals td .ci { font-size: 13px; }
+table.signals td.num:not(.wrap) { white-space: nowrap; }
+.nowrap { white-space: nowrap; }
 
 /* forms */
 input, button { font: inherit; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--text-primary); }
@@ -164,6 +173,9 @@ main.embed { padding: 1.25rem; }
   table.stackable td::before { content: attr(data-label); color: var(--text-secondary); font-size: 15px; text-align: left; white-space: normal; }
   table.stackable td:first-child { justify-content: flex-start; padding-bottom: 0.4rem; }
   table.stackable td:first-child::before { content: none; }
-  table.stackable td.wrap { display: block; min-width: 0; text-align: left; }
-  table.stackable td.wrap::before { display: block; }
+  table.stackable td.wrap { min-width: 0; }
+  table.stackable td.wrap:not(.num) { display: block; text-align: left; }
+  table.stackable td.wrap:not(.num)::before { display: block; }
+  table.stackable td.num { text-align: right; }
+  table.stackable td:first-child { font-weight: 600; }
 }

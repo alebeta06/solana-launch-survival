@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ChainFile, KmFile, NaiveFile, SignalsFile } from "@/lib/schemas";
 import { colorOf } from "@/lib/colors";
 import { horizon, hours, isoDate, isoMinute, kOfN, num, pct, ratio, usd } from "@/lib/format";
+import type { ReactNode } from "react";
 import { DataBlock, LaunchpadName, Legend, NoData, Provenance, Stat, TableWrap } from "./common";
 import { CountChart, KmChart } from "./charts";
 
@@ -101,26 +102,34 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
 }
 
 // ---- Signals -----------------------------------------------------------------------------------------------------
+const SIGNAL_COLS = ["Signal", "Launchpad", "Status", "Precision", "Recall", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)", "Horizon",
+  "Precision at the 2nd horizon (descriptive)", "Period", "Why discarded"] as const;
+/** Text columns (left-aligned); the rest are numeric. "wrap" cells may break lines so the table fits a desktop column. */
+const SIGNAL_TEXT = new Set(["Signal", "Launchpad", "Status", "Bonferroni", "Why discarded"]);
+const SIGNAL_WRAP = new Set(["Log-rank p", "Page bootstrap CI (ΔS)", "Precision at the 2nd horizon (descriptive)", "Period", "Why discarded"]);
 function SignalTable({ rows }: { rows: SignalsFile["signals"] }) {
   if (!rows.length) return <NoData />;
   return (
-    <TableWrap><table>
-      <thead><tr><th>Signal</th><th>Launchpad</th><th>Status</th><th className="num">Precision</th><th className="num">Recall</th><th className="num">n</th><th className="num">n+</th>
-        <th className="num">Log-rank p</th><th>Bonferroni</th><th className="num">Page bootstrap CI (ΔS)</th><th className="num">Horizon</th>
-        <th className="num">Precision at the 2nd horizon (descriptive)</th><th className="num">Period</th><th>Why discarded</th></tr></thead>
-      <tbody>{rows.map((s) => (
-        <tr key={s.id}>
-          <td>{s.label}</td><td>{s.launchpad ?? ""}</td><td>{s.status}</td><td className="num">{pct(s.precision)}</td><td className="num">{pct(s.recall)}</td>
-          <td className="num">{num(s.n)}</td><td className="num">{num(s.n_positive)}</td>
-          <td className="num">{num(s.logrank.p, 4)}{s.logrank_assumes_independence ? " (assumes independent tokens)" : ""}</td>
-          <td>{s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail"}</td>
-          <td className="num">{s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : ""}</td>
-          <td className="num">{horizon(s.horizon_h)}</td>
-          <td className="num">{s.secondary_horizon ? `${pct(s.secondary_horizon.precision)} at ${horizon(s.secondary_horizon.horizon_h)}` : ""}</td>
-          <td className="num">{isoDate(s.period.from)} – {isoDate(s.period.to)}</td>
-          <td className="wrap">{s.discard_reason ?? ""}</td>
-        </tr>
-      ))}</tbody>
+    <TableWrap><table className="stackable signals">
+      <thead><tr>{SIGNAL_COLS.map((c) => <th key={c} className={SIGNAL_TEXT.has(c) ? undefined : "num"}>{c}</th>)}</tr></thead>
+      <tbody>{rows.map((s) => {
+        const cells: ReactNode[] = [s.launchpad ?? "", s.status, pct(s.precision), pct(s.recall), num(s.n), num(s.n_positive),
+          <span>{num(s.logrank.p, 4)}{s.logrank_assumes_independence && <span className="ci"> (assumes independent tokens)</span>}</span>,
+          s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail",
+          s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
+          horizon(s.horizon_h),
+          s.secondary_horizon ? `${pct(s.secondary_horizon.precision)} at ${horizon(s.secondary_horizon.horizon_h)}` : "",
+          <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>, s.discard_reason ?? ""];
+        return (
+          <tr key={s.id}>
+            <td className="wrap">{s.label}</td>
+            {cells.map((v, i) => {
+              const c = SIGNAL_COLS[i + 1];
+              return <td key={c} data-label={c} className={[SIGNAL_TEXT.has(c) ? "" : "num", SIGNAL_WRAP.has(c) ? "wrap" : ""].filter(Boolean).join(" ") || undefined}>{v}</td>;
+            })}
+          </tr>
+        );
+      })}</tbody>
     </table></TableWrap>
   );
 }

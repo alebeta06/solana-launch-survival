@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { KmView } from "@/components/views";
+import { KmView, SignalsView } from "@/components/views";
 import { SCHEMAS } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -33,5 +33,11 @@ describe("data-label on stackable tables", () => {
     const km = SCHEMAS.km.parse(fx("km"));
     const { container } = render(<KmView km={km} />);
     expect(checkLabels(container)).toBe(2 * km.variants.length);
+  });
+  it("signals: the P1 and P2 tables (14 columns each)", () => {
+    const { container } = render(<SignalsView signals={SCHEMAS.signals.parse(fx("signals"))} />);
+    expect(checkLabels(container)).toBe(container.querySelectorAll("table.signals").length);
+    expect(container.querySelectorAll("table.signals").length).toBeGreaterThan(0);
+    expect(container.querySelector("table.signals thead")!.querySelectorAll("th").length).toBe(14);
   });
 });
