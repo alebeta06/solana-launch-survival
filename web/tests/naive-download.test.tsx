@@ -49,28 +49,28 @@ describe("naive: download range and megafilter t0", () => {
     expect(t.container.querySelectorAll("[data-download]").length).toBe(n.confusion_sets.length);
     expect(t.container.textContent).toContain(TEXT);
   });
-  it("overview: lote 1, curve reserve, found by its fields whatever the order of the array; with its label, its download and 'All lotes →'", () => {
+  it("overview: lote 1, curve reserve, found by its fields whatever the order of the array; with its label, its download and 'All batches →'", () => {
     const base = raw.confusion_sets[0];
-    const set = (lote: string, reserve: string, from: string) => ({ ...base, lote, reserve, label: `Lote ${lote} · ${reserve}`, download: { from, to: from } });
+    const set = (lote: string, reserve: string, from: string) => ({ ...base, lote, reserve, label: `Batch ${lote} · ${reserve}`, download: { from, to: from } });
     const sets = [set("2", "curve", "2026-12-12T01:00:00.000Z"), set("1", "curve+destination", "2026-12-11T02:00:00.000Z"), set("1", "curve", "2026-12-11T03:00:00.000Z")];
     for (const order of [sets, [...sets].reverse()]) {
       const n = SCHEMAS.naive.parse({ ...raw, confusion_sets: order });
       const { container } = render(<OverviewView km={null} naive={n} signals={null} />);
       const text = container.textContent ?? "";
-      expect(text).toContain("Lote 1 · curve");
-      expect(text).not.toContain("Lote 1 · curve+destination");
-      expect(text).not.toContain("Lote 2");
+      expect(text).toContain("Batch 1 · curve");
+      expect(text).not.toContain("Batch 1 · curve+destination");
+      expect(text).not.toContain("Batch 2");
       expect(text).toContain("Downloaded 2026-12-11 03:00–2026-12-11 03:00 UTC");
       const link = container.querySelector("a[data-all-lotes]");
-      expect(link?.textContent).toBe("All lotes →");
+      expect(link?.textContent).toBe("All batches →");
       expect(link?.getAttribute("href")).toBe("/obvious-vs-correct");
       cleanup();
     }
   });
   it("overview: no lote 1 curve set → no data (never another lote in its place)", () => {
-    const n = SCHEMAS.naive.parse({ ...raw, confusion_sets: [{ ...raw.confusion_sets[0], lote: "2", reserve: "curve", label: "Lote 2 · curve" }] });
+    const n = SCHEMAS.naive.parse({ ...raw, confusion_sets: [{ ...raw.confusion_sets[0], lote: "2", reserve: "curve", label: "Batch 2 · curve" }] });
     const { container } = render(<OverviewView km={null} naive={n} signals={null} />);
-    expect(container.textContent).not.toContain("Lote 2");
+    expect(container.textContent).not.toContain("Batch 2");
   });
   it("megafilter by age shows the t0 read from meta.params", () => {
     const { container } = render(<MegafilterByAge naive={withDownload()} />);

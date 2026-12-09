@@ -344,7 +344,7 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
           <DataBlock source="coingecko"><p className="provenance">{cohort.label}</p><Downloaded set={cohort} />
             <div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>
         ) : <NoData />}
-        <Link className="explore" href="/obvious-vs-correct" data-all-lotes>All lotes →</Link>
+        <Link className="explore" href="/obvious-vs-correct" data-all-lotes>All batches →</Link>
       </section>
       <section>
         <h2>Signals that predict anything</h2>
