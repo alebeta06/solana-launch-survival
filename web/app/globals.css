@@ -136,9 +136,9 @@ table.stackable th { white-space: normal; vertical-align: bottom; min-width: 5.5
 table.signals { font-size: 15px; }
 table.signals th, table.signals td { padding: 0.4rem 0.4rem; min-width: 0; white-space: normal; }
 table.signals tr.group th { color: var(--text-primary); font-size: 16px; text-align: left; padding-top: 1.1rem; border-bottom-color: var(--rule); }
-table.signals td:last-child { min-width: 8rem; }
+table.signals td:last-child { min-width: 7rem; }
 table.signals td .ci { font-size: 13px; }
-table.signals td .lp-name { white-space: normal; }
+table.signals td .lp-name { white-space: normal; overflow-wrap: normal; } /* break only at the hyphen, never inside a word */
 table.signals td.num:not(.wrap) { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
 /* methodology, signals dropped before testing: three text columns in the prose column */
