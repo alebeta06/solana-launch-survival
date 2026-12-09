@@ -30,8 +30,9 @@ Los comandos de `powercfg` los escribo de memoria: comprueba el resultado con `p
   ```
 - [ ] **Windows Update:** Configuración → Windows Update → "Pausar actualizaciones" (1 semana). Si no, las "Horas activas" deben cubrir
   toda la noche. Un reinicio de madrugada apaga WSL y corta la descarga.
-- [ ] **No cerrar WSL:** nada de `wsl --shutdown`. Deja abierta la ventana de la terminal de WSL [inferido: si se cierran todas las
-  ventanas, WSL puede pararse aunque el proceso siga en segundo plano].
+- [ ] **No cerrar WSL:** nada de `wsl --shutdown`. [medido 9-dic] Con todas las ventanas de WSL cerradas (Antigravity incluido), un
+  proceso lanzado con `setsid` + `nohup` no sobrevive. **Regla: Windows Terminal abierta toda la noche, minimizada.** Si se cierra, vuelve
+  a lanzar `scripts/night/run-lote.sh` con los mismos argumentos: se reanuda desde los checkpoints.
 - [ ] Copia de `data/raw` hecha (fuera del repo, como siempre).
 - [ ] `git status` limpio.
 
