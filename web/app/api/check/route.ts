@@ -7,7 +7,12 @@ import { upstashFromEnv } from "@/lib/server/store";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE = { "cache-control": "no-store" };
+/** Same answer as handleCheck's first line, given before anything is built: no key read, no CoinGecko client, no store, no findings. */
+const DISABLED = { http: 503, body: { error: "disabled", message: "The live check is disabled." } } as const;
+
 export async function POST(request: Request): Promise<Response> {
+  if (process.env.CHECK_ENABLED !== "1") return Response.json(DISABLED.body, { status: DISABLED.http, headers: NO_STORE });
   let body: unknown = null;
   try { body = await request.json(); } catch { /* handled as an invalid mint */ }
   const key = apiKey();
@@ -22,5 +27,5 @@ export async function POST(request: Request): Promise<Response> {
     now: Date.now,
     log: (l) => console.log(l),
   });
-  return Response.json(out.body, { status: out.http, headers: { ...out.headers, "cache-control": "no-store" } });
+  return Response.json(out.body, { status: out.http, headers: { ...out.headers, ...NO_STORE } });
 }
