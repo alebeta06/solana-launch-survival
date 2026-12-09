@@ -23,14 +23,14 @@ describe("CheckResult", () => {
     expect(t).toContain("Active now (a sustained hour in the last 48 observed hours): no");
     expect(t).toContain("Sustained hours: 3 (first 0, last 7)");
     for (const x of ["> $0", "≥ $100", "≥ $1,000", "now: $1,500"]) expect(t).toContain(x);
-    expect(t).toContain("12.3% lived longer than this one (8 h) (95% CI 10.0%–15.0%, 812 at risk)");
+    expect(t).toContain("12.3% lived longer than this one (8\u00a0h) (95% CI 10.0%–15.0%, 812 at risk)");
     expect(t).toContain("GeckoTerminal");
     expect(t).toContain("3 API calls");
   });
   it("censored: 'alive (censored)', position as 'still alive at'", () => {
     const t = text(200, ok({ active_now: true, status: { value: "censored", withheld_reasons: [], T: 100, h_star: 100, revivals: 0 } }));
-    expect(t).toContain("Alive (censored): it has lived at least 100 h");
-    expect(t).toContain("were still alive at 8 h");
+    expect(t).toContain("Alive (censored): it has lived at least 100\u00a0h");
+    expect(t).toContain("were still alive at 8\u00a0h");
     expect(t).toContain("last 48 observed hours): yes");
   });
   it("withheld status: says why; no position", () => {
