@@ -177,8 +177,8 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
 function MatrixTable({ rows }: { rows: Row[] }) {
   return (
     <TableWrap><table className="numeric">
-      <thead><tr><th>Launchpad</th><th>Reserve</th><th>n</th><th>Alive by reserve</th><th>Alive by rule</th><th>Reserve alive, rule dead</th>
-        <th>Active now</th><th>Reserve alive, inactive now</th><th>Revived</th></tr></thead>
+      <thead><tr><th>Launchpad</th><th>Reserve</th><th>n</th><th>“Alive” by reserve</th><th>Alive by rule</th><th>Reserve “alive”, rule dead</th>
+        <th>Active now</th><th>Reserve “alive”, inactive now</th><th>Revived</th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={`${r.launchpad}-${r.reserve_threshold_usd}`}>
           <td><LaunchpadName name={r.launchpad} /></td><td className="num">{thresholdLabel(r.reserve_threshold_usd)}</td><td className="num">{num(r.n)}</td>
@@ -196,7 +196,7 @@ function ContrastCard({ r, quietH }: { r: Row; quietH: number | null }) {
     <div className="card" data-launchpad-card={r.launchpad}>
       <LaunchpadName name={r.launchpad} />
       <div className="stats pair">
-        <Stat value={ratio(reserveAlive(r.rule), r.n)} label={`Looks alive (reserve ${thresholdLabel(r.reserve_threshold_usd)})`} sub={kOfN(reserveAlive(r.rule), r.n)} />
+        <Stat value={ratio(reserveAlive(r.rule), r.n)} label={`Looks “alive” (reserve ${thresholdLabel(r.reserve_threshold_usd)})`} sub={kOfN(reserveAlive(r.rule), r.n)} />
         <Stat value={ratio(activityAlive(r.active_now), r.n)} label={`Actually active (last ${hours(quietH)})`} sub={kOfN(activityAlive(r.active_now), r.n)} />
       </div>
       <div className="stats pair small">
@@ -292,7 +292,7 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
         <Explore href="/launchpads" />
       </section>
       <section>
-        <h2>Looks alive vs actually active</h2>
+        <h2>Looks “alive” vs actually active</h2>
         {cohort && cohort.rows.length ? (
           <DataBlock source="coingecko"><p className="provenance">{cohort.label}</p><Downloaded set={cohort} />
             <div className="grid cards">{lowestRows(cohort.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div></DataBlock>

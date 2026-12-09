@@ -10,7 +10,7 @@ export default function ObviousVsCorrect() {
         <p>Same tokens, two definitions of "alive": the pool still has reserve, or someone is still trading it.</p>
       </div>
       <section>
-        <h2>"Alive" by reserve vs "alive" by sustained activity</h2>
+        <h2>“Alive” by reserve vs alive by sustained activity</h2>
         <ConfusionTables naive={naive} />
       </section>
       <section>

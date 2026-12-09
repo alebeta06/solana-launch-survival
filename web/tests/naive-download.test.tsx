@@ -24,6 +24,12 @@ describe("naive: download range and megafilter t0", () => {
     const bad = { ...raw, confusion_sets: raw.confusion_sets.map((s: object) => ({ ...s, download: { from: "6-dic", to: "2026-12-06T18:35:03.057Z" } })) };
     expect(SCHEMAS.naive.safeParse(bad).success).toBe(false);
   });
+  it("the naive \"alive\" (by reserve) is always in typographic quotes; the rule's alive never is", () => {
+    const text = render(<ConfusionTables naive={withDownload()} />).container.textContent ?? "";
+    for (const x of ["“Alive” by reserve", "Reserve “alive”, rule dead", "Reserve “alive”, inactive now", "Looks “alive” (reserve"]) expect(text).toContain(x);
+    expect(text).toContain("Alive by rule");
+    expect(text).not.toMatch(/(^|[^“])Alive by reserve|Reserve alive|Looks alive|"alive"|"Alive"/);
+  });
   it("every confusion set shows its download range in the tables", () => {
     const n = withDownload();
     const t = render(<ConfusionTables naive={n} />);

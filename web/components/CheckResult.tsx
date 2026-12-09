@@ -51,7 +51,7 @@ export function CheckResult({ http, body }: { http: number; body: unknown }) {
       <h3>Reserve vs activity (the obvious way vs the correct way)</h3>
       {r ? (
         <table className="numeric">
-          <thead><tr><th>Reserve threshold</th><th>Alive by reserve (now: {usd(r.total_usd)})</th><th>Alive by sustained activity</th></tr></thead>
+          <thead><tr><th>Reserve threshold</th><th>“Alive” by reserve (now: {usd(r.total_usd)})</th><th>Alive by sustained activity</th></tr></thead>
           <tbody>{r.alive_by_reserve.map((x) => (
             <tr key={x.threshold_usd}><td>{x.threshold_usd === 0 ? "> $0" : `≥ ${usd(x.threshold_usd)}`}</td><td>{yesNo(x.alive)}</td><td>{yesNo(r.alive_by_activity)}</td></tr>
           ))}</tbody>
