@@ -1,4 +1,4 @@
-# STATUS — 2026-12-09 (lectura 2 de estabilidad; sesión del 7 al 8-dic, abajo)
+# STATUS — 2026-12-09 (lectura 2 de estabilidad, README y pulido de la web; sesión del 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -15,7 +15,7 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Supervivencia** (`src/survival/`, funciones puras): `km.ts` (Kaplan-Meier, empates muerte antes que censura, IC Greenwood log-log,
   "sin dato" con < 30 en riesgo, pesos de frecuencia y de muestreo), `logrank.ts` (k grupos), `landmark.ts` (P2, L = 1 h) y
   `signals.ts` (precisión, recall, n, KM por grupo, log-rank y nº de señales probadas; nunca un promedio).
-- **`npm test`: 159 de 159** y **web 115 de 115** (6-dic), sin red. Mutaciones de hoy: 24 de 24 en señales/chain/derive, 3 de 3 en la web, 24 de 24 en `/api/check`.
+- **`npm test`: 194 de 194** y **web 155 de 155** (9-dic), sin red. Antes (6-dic): 159 y 115. Mutaciones de hoy: 24 de 24 en señales/chain/derive, 3 de 3 en la web, 24 de 24 en `/api/check`.
 - (Día 4: `npm test` 76 de 76, `deathOf` 21, `cg` 29, `helius` 12, supervivencia 14.) Mutaciones detectadas: 11 de 11 en `deathOf`,
   8 de 8 en supervivencia, 7 de 7 en scopes, 5 de 5 en Helius y 2 de 2 en el test de concurrencia.
 - **Cohortes**: captura 1 `data/raw/snapshots/cohorts-2026-12-02.jsonl` (29.241 pools; 28.770 en el análisis) y **captura 2**
@@ -41,10 +41,36 @@ Hecha el 9-dic a las 18:50Z (estaba prevista para el 8). Detalle: `docs/spike.md
   Alejandro tras la lectura 3 (11-dic).
 - `stability`: 60 de 300 usadas.
 
+## 9-dic: README, web y etiquetas en inglés (0 llamadas; sin push)
+
+- **README** en inglés, con marcas TODO(12-dic) donde faltan cifras de los lotes 1 y 2. Debajo de la línea de independencia, una nota: las
+  notas de `docs/` están en español y `docs/FINDINGS.md` irá en inglés.
+- **Web, maquetación:**
+  - espacio duro entre cifra y unidad ("24 h") y comillas tipográficas en el “alive” de la reserva;
+  - el eje de la KM ya no oculta la marca de 7 d;
+  - todas las tablas usan `table.stackable`: caben a 1280 px y bajo 720 px son tarjetas con `data-label`;
+  - las señales van agrupadas por señal; "not testable" se ve como "43 with · 7 without", con una nota cuyo mínimo sale de `min_group`;
+  - la tabla de cadena usa "k (x.x%)" en todas las columnas de recuento, y hay una sola línea "Source: Solana RPC (Helius)".
+  - [medido] Detector Playwright (scratchpad): 0 desbordes, 0 solapes de marcas y 0 tablas con scroll en las 6 páginas, a 375 y a 1280 px,
+    con `run/test` y con los fixtures. Capturas en `C:\Users\Usuario\Pictures\sls-shots\` (las de señales, con el sufijo -v2).
+- **Texto visible en inglés:**
+  - `naiveLabel` da "Batch N"; los conjuntos son "curve reserve" / "curve + destination reserve";
+  - `test` es "Test sample, Dec 6 (50 per launchpad, not the study)" y `rehearsal` "Night-kit rehearsal (not the study)";
+  - el enlace es "All batches →". El campo interno `lote` no cambia.
+  - Test nuevo, `web/tests/english-ui.test.tsx`: falla si aparece una palabra en español en las 6 páginas.
+  - `data/derived/{test,rehearsal}` regenerados con derive y derive-signals (0 llamadas): solo cambian textos y campos de esquema que faltaban
+    (`lote`, `reserve`, `download` en naive y la nota de prueba en chain). **Ninguna cifra cambia**; `sampling_fraction` cambia en el
+    17.º dígito (redondeo).
+- **Overview:** si falta el horizonte de la KM, el título dice "Dead in the first hours". "no data" ya no aparece en ningún título.
+- **`/api/check`:**
+  - con `CHECK_ENABLED` sin definir, POST da **503** `{"error":"disabled","message":"The live check is disabled."}` antes de leer la clave
+    o de crear el cliente de CoinGecko o el store (test con espías);
+  - [medido en `next dev`] GET (con o sin `?mint=`) da **405**, con el cuerpo vacío.
+
 ## 7–8-dic: kit de noche y Overview (0 llamadas)
 
 - **Overview**: enseña el conjunto de naive del lote 1 (reserva de la curva), que busca por sus campos `lote` y `reserve`, con su rango de
-  descarga y el enlace "All lotes →". Si no hay lote 1: "no data".
+  descarga y el enlace "All lotes →" (desde el 9-dic, "All batches →"). Si no hay lote 1: "no data".
 - **`run.ts --dry-run`** imprime una línea `plan-json:`; con `--check-budget`, sale con 4 si las pendientes (escenario alto) no caben.
 - **`scripts/night/run-lote.sh`** (preflight, supervisor con `setsid` + `nohup`, reintentos tras un 429, `.status`, comprobación de secretos en el log
   sin ficheros temporales ni claves en argv) y **`scripts/night/morning-check.sh`** (OK/FALLO). Tests con un `run.ts` simulado, en `tests/night.test.ts`.
