@@ -23,6 +23,7 @@ const lowestRows = (rows: Row[]) => {
 };
 
 // ---- Kaplan-Meier ------------------------------------------------------------------------------------------------
+const KM_COUNT_COLS = ["Tokens", "In KM", "No info", "Dead at T = 0"] as const;
 function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
   const hs = ticksOf(lps);
   if (!hs.length) return <NoData what="Horizons" />;
@@ -30,23 +31,23 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
   return (
     <>
       <h3>Survival S(t) with its {pct(ci, 0)} CI</h3>
-      <TableWrap><table className="numeric">
-        <thead><tr><th>Launchpad</th><th>Tokens</th><th>In KM</th><th>No info</th><th>Dead at T = 0</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
+      <TableWrap><table className="numeric stackable">
+        <thead><tr>{["Launchpad", ...KM_COUNT_COLS].map((c) => <th key={c}>{c}</th>)}{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
         <tbody>{lps.map((lp) => (
           <tr key={lp.launchpad}>
-            <td><LaunchpadName name={lp.launchpad} /></td><td className="num">{num(lp.n_tokens)}</td><td className="num">{num(lp.n_in_km)}</td>
-            <td className="num">{num(lp.n_no_info)}</td><td className="num">{num(lp.n_dead_T0)}</td>
+            <td><LaunchpadName name={lp.launchpad} /></td>
+            {[lp.n_tokens, lp.n_in_km, lp.n_no_info, lp.n_dead_T0].map((v, i) => <td key={KM_COUNT_COLS[i]} className="num" data-label={KM_COUNT_COLS[i]}>{num(v)}</td>)}
             {hs.map((h) => { const p = at(lp, h); return (
-              <td key={h} className="num">{pct(p?.S)}{p && !p.no_data && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</td>
+              <td key={h} className="num" data-label={horizon(h)}><span>{pct(p?.S)}{p && !p.no_data && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</span></td>
             ); })}
           </tr>
         ))}</tbody>
       </table></TableWrap>
       <h3>At risk</h3>
-      <TableWrap><table className="numeric">
+      <TableWrap><table className="numeric stackable">
         <thead><tr><th>Launchpad</th>{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
         <tbody>{lps.map((lp) => (
-          <tr key={lp.launchpad}><td><LaunchpadName name={lp.launchpad} /></td>{hs.map((h) => <td key={h} className="num">{num(at(lp, h)?.n_at_risk)}</td>)}</tr>
+          <tr key={lp.launchpad}><td><LaunchpadName name={lp.launchpad} /></td>{hs.map((h) => <td key={h} className="num" data-label={horizon(h)}>{num(at(lp, h)?.n_at_risk)}</td>)}</tr>
         ))}</tbody>
       </table></TableWrap>
     </>
