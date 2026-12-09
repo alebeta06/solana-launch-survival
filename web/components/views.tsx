@@ -179,7 +179,7 @@ const MATRIX_COLS = ["Launchpad", "Reserve", "n", "“Alive” by reserve", "Ali
 /** Headers wrap so the matrix fits a desktop column; under 720 px each row stacks as a card, every cell with its column name (data-label). */
 function MatrixTable({ rows }: { rows: Row[] }) {
   return (
-    <TableWrap><table className="numeric matrix">
+    <TableWrap><table className="numeric matrix stackable">
       <thead><tr>{MATRIX_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
       <tbody>{rows.map((r) => {
         const cells = [thresholdLabel(r.reserve_threshold_usd), num(r.n), kOfN(reserveAlive(r.rule), r.n), kOfN(activityAlive(r.rule), r.n),
