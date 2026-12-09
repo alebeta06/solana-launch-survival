@@ -65,10 +65,11 @@ captura 4 una **hora límite**, así que primero la lectura 3 y después la capt
 node --import tsx scripts/spike/dfh-fetch.ts h pipeline
 # 0 llamadas: comparar con el día 0 y con la lectura 2
 node --import tsx scripts/spike/h-stability-compare.ts 2026-12-03 2026-12-11
-node --import tsx scripts/spike/h-stability-compare.ts 2026-12-08 2026-12-11
+node --import tsx scripts/spike/h-stability-compare.ts 2026-12-09 2026-12-11
 ```
-La segunda comparación necesita la lectura 2 (8-dic). Hoy, 8-dic a las 05:33Z, todavía no está: en `data/raw/pipeline/stability/`
-solo hay las dos de la sonda reciente.
+La lectura 2 se hizo el 9-dic a las 18:50Z (índice `data/raw/pipeline/stability/index-h-2026-12-09T18-50-13-036Z.json`), así que la
+segunda comparación es contra `2026-12-09`. El script busca `index-h-<fecha>*` en `data/raw/spike/h/` y `data/raw/pipeline/stability/`, y falla
+si no encuentra exactamente uno.
 
 **1. Captura 4, a mediodía** (17:00Z), después de la lectura 3. Tiene que acabar antes de las ~23Z, porque el script aborta si espera más de 1.000 llamadas.
 ```bash
