@@ -251,6 +251,7 @@ const censusDates = (params: Record<string, unknown>): string[] => {
   return Array.isArray(f) ? f.flatMap((x) => (typeof x === "string" ? (/census-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(x)?.[1] ?? []) : [])) : [];
 };
 
+const CHAIN_COLS = ["Mints", "Token-2022", "Mint/freeze active", "Transfer fee > 0", "Transfer hook", "Perm. delegate", "Close auth.", "Default state"] as const;
 export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: number | null }) {
   if (!chain) return <NoData what="On-chain census" />;
   const dates = censusDates(chain.meta.params);
@@ -260,15 +261,16 @@ export function ChainView({ chain, kmN }: { chain: ChainFile | null; kmN?: numbe
       <p className="population">Population: the on-chain census of {dates.length ? dates.join(", ") : num(null)} —{" "}
         {num(chain.meta.n)} mints, every mint in the captured cohorts (pilot tokens included). It is not the survival population
         (Kaplan-Meier: {kmN === undefined || kmN === null ? num(null) : `${num(kmN)} tokens`}).</p>
-      <TableWrap><table className="numeric">
-        <thead><tr><th>Launchpad</th><th>Mints</th><th>Token-2022</th><th>Mint/freeze active</th><th>Transfer fee &gt; 0</th>
-          <th>Transfer hook</th><th>Perm. delegate</th><th>Close auth.</th><th>Default state</th></tr></thead>
-        <tbody>{chain.per_launchpad.map((l) => (
-          <tr key={l.launchpad}><td><LaunchpadName name={l.launchpad} /></td><td className="num">{num(l.n_mints)}</td>
-            <td className="num">{ratio(l.token2022, l.n_mints)}</td><td className="num">{num(l.mint_or_freeze_active)}</td>
-            <td className="num">{ratio(l.transfer_fee_gt0, l.n_mints)}</td><td className="num">{num(l.transfer_hook)}</td>
-            <td className="num">{num(l.permanent_delegate)}</td><td className="num">{num(l.mint_close_authority)}</td><td className="num">{num(l.default_account_state)}</td></tr>
-        ))}</tbody>
+      <TableWrap><table className="numeric stackable">
+        <thead><tr>{["Launchpad", ...CHAIN_COLS].map((c) => <th key={c}>{c}</th>)}</tr></thead>
+        <tbody>{chain.per_launchpad.map((l) => {
+          const cells = [num(l.n_mints), ratio(l.token2022, l.n_mints), num(l.mint_or_freeze_active), ratio(l.transfer_fee_gt0, l.n_mints),
+            num(l.transfer_hook), num(l.permanent_delegate), num(l.mint_close_authority), num(l.default_account_state)];
+          return (
+            <tr key={l.launchpad}><td><LaunchpadName name={l.launchpad} /></td>
+              {cells.map((v, i) => <td key={CHAIN_COLS[i]} className="num" data-label={CHAIN_COLS[i]}>{v}</td>)}</tr>
+          );
+        })}</tbody>
       </table></TableWrap>
       <p className="provenance">Slots {num(chain.slot_range.from)}–{num(chain.slot_range.to)}.</p>
       </DataBlock>

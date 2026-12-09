@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { KmView, SignalsView } from "@/components/views";
+import { ChainView, KmView, SignalsView } from "@/components/views";
 import { SCHEMAS } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -39,5 +39,9 @@ describe("data-label on stackable tables", () => {
     expect(checkLabels(container)).toBe(container.querySelectorAll("table.signals").length);
     expect(container.querySelectorAll("table.signals").length).toBeGreaterThan(0);
     expect(container.querySelector("table.signals thead")!.querySelectorAll("th").length).toBe(14);
+  });
+  it("chain: the on-chain census table", () => {
+    const { container } = render(<ChainView chain={SCHEMAS.chain.parse(fx("chain"))} />);
+    expect(checkLabels(container)).toBe(1);
   });
 });
