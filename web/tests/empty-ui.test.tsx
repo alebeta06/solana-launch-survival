@@ -7,6 +7,7 @@ import { cleanup, render } from "@testing-library/react";
 import { ChainView, ConfusionTables, KmView, MegafilterByAge, MethodologyView, OverviewView, SignalsView } from "@/components/views";
 import { datasetState, loadFinding } from "@/lib/findings";
 import { NO_DATA } from "@/lib/strings";
+import { SCHEMAS } from "@/lib/schemas";
 
 afterEach(cleanup);
 
@@ -27,7 +28,20 @@ describe("UI with no findings shows 'no data'", () => {
       // No figure may appear when there is no data (digits only come from findings).
       // The only allowed digits are the listing's own question ("30-day survival"), which is not a result.
       expect((container.textContent ?? "").replace('"30-day survival"', "")).not.toMatch(/\d/);
+      // "no data" only in data blocks: never inside a heading ("Dead within the first no data").
+      for (const hd of container.querySelectorAll("h1,h2,h3,h4")) expect(hd.textContent, name).not.toContain(NO_DATA);
     });
+  it("Overview with no KM: the title drops the figure, 'no data' stays in the data block", () => {
+    const { container } = render(<OverviewView km={null} naive={null} signals={null} />);
+    const lead = container.querySelector("section.lead")!;
+    expect(lead.querySelector("h2")!.textContent).toBe("Dead in the first hours");
+    expect(lead.textContent).toContain(NO_DATA);
+  });
+  it("Overview with KM: the title carries the first horizon", () => {
+    const km = SCHEMAS.km.parse(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "km.json"), "utf8")));
+    const { container } = render(<OverviewView km={km} naive={null} signals={null} />);
+    expect(container.querySelector("section.lead h2")!.textContent).toBe("Dead within the first 1\u00a0h");
+  });
 });
 
 describe("loader with an empty findings directory", () => {

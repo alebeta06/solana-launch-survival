@@ -328,7 +328,8 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
   return (
     <div className="sections-stack">
       <section className="lead">
-        <h2>Dead within the first {horizon(h1)}</h2>
+        {/* The figure goes in the title only when it exists; "no data" belongs to the data block, never to a heading. */}
+        <h2>{h1 !== null ? `Dead within the first ${horizon(h1)}` : "Dead in the first hours"}</h2>
         {v && h1 !== null ? (
           <DataBlock source="coingecko"><div className="stats hero-stats">{v.launchpads.map((lp) => {
             const p = lp.horizons.find((x) => x.horizon_h === h1);
