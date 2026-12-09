@@ -1,6 +1,7 @@
 "use client";
 // Client charts (Recharts). They only draw what they receive; every value comes from a validated findings file.
 // Colors come from lib/colors (one fixed color per launchpad). Legends are HTML (components/common.tsx → Legend).
+import { useState } from "react";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, LabelList, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { colorOf } from "@/lib/colors";
 import { horizon, num, pct } from "@/lib/format";
@@ -28,18 +29,29 @@ function KmTip({ active, payload, names }: { active?: boolean; payload?: Array<{
   );
 }
 
-/** Kaplan-Meier curves, overlaid or single; log x axis in hours with ticks at the published horizons. */
+/** Below this chart width the horizon ticks alternate between two rows: on a log axis 7 d and 14 d sit ~25 px apart on a phone. */
+export const STAGGER_BELOW_PX = 560;
+const STAGGER_DY = 18;
+export function StaggerTick({ x, y, payload, index }: { x?: number; y?: number; payload?: { value: number }; index?: number }) {
+  if (x === undefined || y === undefined || !payload) return null;
+  return <text x={x} y={y + ((index ?? 0) % 2 ? STAGGER_DY : 0)} dy="0.71em" textAnchor="middle" {...axis}>{tLabel(payload.value)}</text>;
+}
+
+/** Kaplan-Meier curves, overlaid or single; log x axis in hours with ticks at the published horizons (never hidden: interval 0). */
 export function KmChart({ series, ticks, height = 440, label }: { series: KmSeries[]; ticks: number[]; height?: number; label: string }) {
+  const [width, setWidth] = useState(0);
+  const narrow = width > 0 && width < STAGGER_BELOW_PX;
   const data = mergeKm(series);
   const names = series.map((s) => s.launchpad);
   const maxT = Math.max(LOG_T0 * 2, ...data.map((r) => r.t));
   return (
     <figure className="chart" aria-label={label}>
-      <ResponsiveContainer width="100%" height={height}>
+      <ResponsiveContainer width="100%" height={height} onResize={(w) => setWidth(w)}>
         <ComposedChart data={data} margin={{ top: 12, right: 24, bottom: 8, left: 4 }}>
           <CartesianGrid stroke="var(--grid)" vertical={false} />
           <XAxis stroke="var(--rule)" dataKey="t" type="number" scale="log" domain={[LOG_T0, maxT]} allowDataOverflow ticks={ticks.filter((t) => t <= maxT)}
-            tickFormatter={tLabel} tick={axis} label={{ value: "hours since creation (log scale)", position: "insideBottom", offset: -4, fill: "var(--text-secondary)", fontSize: 15 }} height={48} />
+            interval={0} tickFormatter={tLabel} tick={narrow ? <StaggerTick /> : axis}
+            label={{ value: "hours since creation (log scale)", position: "insideBottom", offset: -4, fill: "var(--text-secondary)", fontSize: 15 }} height={narrow ? 48 + STAGGER_DY : 48} />
           <YAxis stroke="var(--rule)" domain={[0, 1]} tickFormatter={(s: number) => pct(s, 0)} tick={axis} width={52} />
           <Tooltip content={<KmTip names={names} />} />
           {names.map((lp) => (
