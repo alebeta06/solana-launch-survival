@@ -41,17 +41,20 @@ All on-chain market data comes from the CoinGecko API (GeckoTerminal on-chain en
 | Endpoint | What for | Calls |
 |---|---|---|
 | `GET /onchain/pools/megafilter?networks=solana&dexes=<launchpad>&sort=pool_created_at_desc` | Capture each day's cohort of new pools (addresses) **before** megafilter prunes them; pump-fun by a random sample of pages, the other launchpads in full | 1 per page of 20 pools · total TODO(12-dic) |
-| `GET /onchain/networks/solana/pools/multi/{addresses}` | `launchpad_details` (graduated, `completed_at`, destination pool) — the only graduation criterion we use — and `reserve_in_usd` for the "obvious way" | 1 per 50 pools (curves, then destinations) · total TODO(12-dic) |
-| `GET /onchain/networks/solana/tokens/{mint}/pools` | Every other pool where the token is the base, so its volume counts too | 1 per token · total TODO(12-dic) |
-| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly volume series from creation: the input of the "alive" rule (`ohlcv/day` was used only in the feasibility spike) | 1 per pool · total TODO(12-dic) |
-| `GET /onchain/networks/solana/tokens/{mint}/info` | Launch metadata for the at-creation signals (sample only) | 1 per sampled token · total TODO(12-dic) |
-| `GET /key` | Plan and rate limit check before running | a handful |
+| `GET /onchain/networks/solana/pools/multi/{addresses}` | `launchpad_details` (graduated, `completed_at`, destination pool) — the only graduation criterion we use — and `reserve_in_usd` for the "obvious way" | 1 per block of up to 50 pools (curves, then destinations) · total TODO(12-dic) |
+| `GET /onchain/networks/solana/tokens/{mint}/pools?include_inactive_source=true` | Every other pool where the token is the base, so its volume counts too. `include_inactive_source` because the pools of dead tokens are exactly the ones we need | 1 per token, plus one per extra page of 20 (at most 10) · total TODO(12-dic) |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour?limit=1000` | Hourly volume series from creation: the input of the "alive" rule (`ohlcv/day` was used only in the feasibility spike) | 1 per pool, more if it has over 1,000 candles (at most 5 pages) · total TODO(12-dic) |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | CoinGecko's `mint_authority` and `freeze_authority`, contrasted with the chain on a 120-token sample ([docs/spike.md](docs/spike.md) § f, F1). The pipeline can store a token-info sample (`run.ts --tokeninfo N`), but no published figure uses it: its fields are excluded as signals (read days after creation: leakage) | 1 per sampled token · total TODO(12-dic) |
+| `GET /key` | Monthly calls used and remaining, read before spending (`scripts/spike-key.ts`) | total TODO(12-dic) |
 
+- **Authentication.** Only through the `x-cg-pro-api-key` header (`scripts/lib/cg.ts`, `web/lib/server/coingecko.ts`); the key is never
+  put in a URL and is redacted from everything written to disk.
 - **Budget and ledger.** Every request goes through a client with a rate limiter (450 RPM, under the plan's 500), retries with backoff,
-  and an append-only ledger per scope (`data/raw/<scope>/ledger.jsonl`, one line per attempt). Each scope has a hard cap and
-  per-question sub-budgets (`scripts/lib/cg.ts`); a run stops before crossing them. Calls spent: TODO(12-dic).
-- **Attribution.** Every block of CoinGecko data in the app carries "On-chain data provided by GeckoTerminal · Powered by CoinGecko API",
-  right below it, following CoinGecko's attribution guide. Data from the Solana RPC carries its own source line instead.
+  and an append-only ledger per scope (`data/raw/<scope>/ledger.jsonl`, one line per attempt, retries included). Each scope has a hard
+  cap and per-question sub-budgets (`scripts/lib/cg.ts`, `scripts/lib/budget.ts`); a request that would cross them is refused before it
+  is sent. Calls spent: TODO(12-dic).
+- **Attribution.** CoinGecko data is attributed right next to each block of data that shows it, following CoinGecko's official
+  attribution guide (`web/components/common.tsx`, checked by `web/tests/attribution.test.tsx`).
 - **Traps we measured, so a reader does not fall into them:**
   - Megafilter prunes: most pools stop being listed after about 7 days, so cohorts must be captured forward, not reconstructed backwards
     ([docs/spike.md](docs/spike.md) § b).
@@ -64,10 +67,18 @@ All on-chain market data comes from the CoinGecko API (GeckoTerminal on-chain en
 ## How Solana is used
 
 - **Tokens from six Solana launchpads:** pump-fun, meteora-dbc, raydium-launchlab, letsbonk-fun, bags-fm and stonkfun.
-- **On-chain census with the Solana RPC (Helius).** For every mint in the captured cohorts, `getMultipleAccounts` (100 accounts per call)
-  reads the mint account: SPL Token or Token-2022, and the Token-2022 extensions that give powers beyond mint and freeze authority —
-  `transferFeeConfig`, `transferHook`, `permanentDelegate`, `mintCloseAuthority`, `defaultAccountState`
-  ([docs/chain.md](docs/chain.md), [docs/FINDINGS.md](docs/FINDINGS.md) F1). Figures: TODO(12-dic)
+- **On-chain census with the Solana RPC (Helius).** For every mint in the captured cohorts, `getMultipleAccounts` with
+  `encoding: "jsonParsed"`, 100 accounts per call, checked position by position (a missing account comes back as `null` in its slot)
+  (`scripts/rpc/census.ts`). It reads the mint account: SPL Token or Token-2022, mint and freeze authority, and the Token-2022
+  extensions that give powers beyond them — `transferFeeConfig`, `transferHook`, `permanentDelegate`, `mintCloseAuthority`,
+  `defaultAccountState` (`scripts/rpc/lib/census-lib.ts`, `scripts/rpc/census-analyze.ts`;
+  [docs/chain.md](docs/chain.md), [docs/FINDINGS.md](docs/FINDINGS.md) F1). Figures: TODO(12-dic)
+- **Who holds those powers: PDA or wallet.** The transfer-fee config and withdraw authorities and the transfer-hook authority are
+  classified as `pda` (off the ed25519 curve: no private key exists) or `wallet` (on the curve), with the same point-decompression
+  test as `PublicKey.isOnCurve`, written with BigInt and no dependencies (`src/chain/ed25519.ts`).
+- **Contrast with CoinGecko's token info (F1).** The token info has no field for transfer fees, extensions or hooks; of the
+  authorities it gives only `mint_authority` and `freeze_authority`. Those two are compared with the chain on the 120-token sample of
+  the spike (`contrast_f` in `data/raw/rpc/census-union.summary.json`; [docs/FINDINGS.md](docs/FINDINGS.md) F1). Figures: TODO(12-dic)
 - **Why the RPC is needed:** the token program and its extensions are read from the mint account itself, and CoinGecko's mint and
   freeze authority fields are checked against the chain (where CoinGecko answers `null`, the chain says what the authorities really
   are). The contrast is published either way, agreement included. The RPC client has its own
@@ -108,9 +119,12 @@ cp .env.example .env        # then fill in your own keys; .env is git-ignored
 ```
 
 `.env` holds `COINGECKO_API_KEY` (CoinGecko Pro API) and `HELIUS_API_KEY` (Solana RPC, only for the on-chain census). Both are needed
-only to run the pipeline.
+only to run the pipeline. The live check also reads `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `CHECK_ENABLED` (below).
+TODO(12-dic): confirm that `.env.example` lists exactly these five names, with no values.
 
-**The web app runs without any key.** It reads the generated findings committed to the repo (`data/findings/*.json`):
+**The web app runs without any key.** It reads the generated findings in `data/findings/*.json` (or the folder in `FINDINGS_DIR`);
+a missing or invalid file shows as "no data", never as a fallback value (`web/lib/findings.ts`).
+TODO(12-dic): `data/findings/` is committed after the final lotes; until then the app shows "no data" everywhere.
 
 ```bash
 cd web && npm run dev       # http://localhost:3000
@@ -125,24 +139,44 @@ disabled; the rest of the app is unaffected. Design, call budget and key protect
 npm test && npm run typecheck
 (cd web && npm test && npm run typecheck)
 
-# pipeline (needs the key); always dry-run first: it reads checkpoints and the ledger and makes no call
-node --import tsx scripts/pipeline/population.ts --lote <name> --cohort 2026-12-02
-node --import tsx scripts/pipeline/run.ts --lote <name> --dry-run
-node --import tsx scripts/pipeline/run.ts --lote <name>
-
-# derive (no network): series, survival, signals
-node --import tsx scripts/pipeline/derive.ts --lote <name>
-node --import tsx scripts/pipeline/derive-signals.ts --lote <name>
-
-# web app locally, reading a findings folder
+# web app locally, reading another findings folder
 cd web && FINDINGS_DIR=../data/derived/<name> npm run dev
 ```
 
-TODO(12-dic): the final command sequence (lotes 1 and 2) and how `data/findings/` is produced from them.
+**Reproducing the pipeline** (needs the keys). Steps marked 💸 spend calls; each has a `plan` or `--dry-run` that makes none.
+The night runbook ([docs/night-runbook.md](docs/night-runbook.md)) has the exact commands we ran.
 
-## Built during the build window
+```bash
+# 1. capture: the day's cohort of new pools from megafilter, before it prunes them (💸 run)
+node --import tsx scripts/pipeline/capture-cohorts.ts plan <day> <previous cohorts.jsonl,...>
+node --import tsx scripts/pipeline/capture-cohorts.ts run  <day> <previous cohorts.jsonl,...>
 
-The first commit of this repository is from **2026-12-02** (`git log --reverse`). All code was written during the build window.
+# 2. census: every new mint on-chain with Helius (💸 run), then its summary (no network)
+node --import tsx scripts/rpc/census.ts plan <day> <cohorts.jsonl,...>
+node --import tsx scripts/rpc/census.ts run  <day> <cohorts.jsonl,...>
+node --import tsx scripts/rpc/census-analyze.ts
+
+# 3. population of a lote (no network), then the download (💸): run-lote.sh repeats the dry-run and aborts if it does not fit
+#    the budget, then runs detached and resumes from its checkpoints if relaunched
+node --import tsx scripts/pipeline/population.ts --lote <name> --cohort <day> [--cohort <day>]...
+scripts/night/run-lote.sh <name> --cohort <day> [--cohort <day>]...
+scripts/night/morning-check.sh <name>          # RESULT: OK or RESULT: FALLO (no network)
+
+# 4. derive (no network): series, survival, naive, then signals and chain
+node --import tsx scripts/pipeline/derive.ts --lote <name>
+node --import tsx scripts/pipeline/derive-signals.ts --lote <name>
+
+# 5. publish (no network): combines the lotes over their joined rows; dry-run by default, --write needs a clean tree
+node --import tsx scripts/pipeline/publish.ts --lotes <a,b>
+node --import tsx scripts/pipeline/publish.ts --lotes <a,b> --write     # writes data/findings/
+```
+
+TODO(12-dic): the lotes and cohorts of the final run.
+
+## What was built during the hackathon
+
+The whole repository was created during the build window (from 1 December 2026): its first commit is `dc48860`, on
+**2026-12-02 13:06 −05:00** (`git log --reverse`).
 No code was reused from earlier projects: the methodology of a previous project of the author
 (solana-rug-radar) is cited where it applies — e.g. "liquidity left in a bonding curve after graduation is not tradable" — but no file
 or code from it is in this repository.
@@ -161,6 +195,7 @@ or code from it is in this repository.
 
 ```
 src/survival/     pure functions: death rule, Kaplan-Meier, log-rank, landmark, signals, page bootstrap
+src/chain/        ed25519 on-curve test (PDA or wallet), no dependencies
 scripts/lib/      budgeted API clients (CoinGecko, Helius) and the ledger
 scripts/spike/    day-1 feasibility spike (docs/spike.md)
 scripts/pilot/    pilot that fixed the definition of "alive" (docs/pilot.md)
