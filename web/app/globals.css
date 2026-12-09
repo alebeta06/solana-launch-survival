@@ -130,6 +130,8 @@ table.numeric th:not(:first-child), td.num, th.num { text-align: right; font-var
 td.wrap { white-space: normal; min-width: 14rem; }
 .ci { color: var(--text-secondary); font-size: 15px; }
 td .ci { display: block; }
+/* confusion matrix: headers wrap (it fits a desktop column); under 720 px every row is a card of "column: value" lines */
+table.matrix th { white-space: normal; vertical-align: bottom; min-width: 5.5rem; }
 
 /* forms */
 input, button { font: inherit; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--text-primary); }
@@ -154,4 +156,12 @@ main.embed { padding: 1.25rem; }
   nav.site .brand { margin-right: 0.25rem; white-space: nowrap; }
   nav.site a { white-space: nowrap; }
   input { width: 100%; }
+  table.matrix, table.matrix tbody, table.matrix tr, table.matrix td { display: block; width: 100%; }
+  table.matrix thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.matrix tr { border: 1px solid var(--border); border-radius: 12px; padding: 0.6rem 0.9rem; margin-bottom: 0.75rem; }
+  table.matrix td { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-bottom: none; padding: 0.2rem 0; white-space: normal; }
+  table.matrix td.num { white-space: nowrap; }
+  table.matrix td::before { content: attr(data-label); color: var(--text-secondary); font-size: 15px; text-align: left; white-space: normal; }
+  table.matrix td:first-child { justify-content: flex-start; padding-bottom: 0.4rem; }
+  table.matrix td:first-child::before { content: none; }
 }

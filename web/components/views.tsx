@@ -174,19 +174,24 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
 }
 
 /** Rule and "active now" (with revivals) always together: the schema makes both required per row. */
+const MATRIX_COLS = ["Launchpad", "Reserve", "n", "“Alive” by reserve", "Alive by rule", "Reserve “alive”, rule dead", "Active now",
+  "Reserve “alive”, inactive now", "Revived"] as const;
+/** Headers wrap so the matrix fits a desktop column; under 720 px each row stacks as a card, every cell with its column name (data-label). */
 function MatrixTable({ rows }: { rows: Row[] }) {
   return (
-    <TableWrap><table className="numeric">
-      <thead><tr><th>Launchpad</th><th>Reserve</th><th>n</th><th>“Alive” by reserve</th><th>Alive by rule</th><th>Reserve “alive”, rule dead</th>
-        <th>Active now</th><th>Reserve “alive”, inactive now</th><th>Revived</th></tr></thead>
-      <tbody>{rows.map((r) => (
-        <tr key={`${r.launchpad}-${r.reserve_threshold_usd}`}>
-          <td><LaunchpadName name={r.launchpad} /></td><td className="num">{thresholdLabel(r.reserve_threshold_usd)}</td><td className="num">{num(r.n)}</td>
-          <td className="num">{kOfN(reserveAlive(r.rule), r.n)}</td><td className="num">{kOfN(activityAlive(r.rule), r.n)}</td>
-          <td className="num">{kOfN(r.rule.reserve_alive_activity_dead, r.n)}</td><td className="num">{kOfN(activityAlive(r.active_now), r.n)}</td>
-          <td className="num">{kOfN(r.active_now.reserve_alive_activity_dead, r.n)}</td><td className="num">{kOfN(r.revivals.k, r.revivals.n)}</td>
-        </tr>
-      ))}</tbody>
+    <TableWrap><table className="numeric matrix">
+      <thead><tr>{MATRIX_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{rows.map((r) => {
+        const cells = [thresholdLabel(r.reserve_threshold_usd), num(r.n), kOfN(reserveAlive(r.rule), r.n), kOfN(activityAlive(r.rule), r.n),
+          kOfN(r.rule.reserve_alive_activity_dead, r.n), kOfN(activityAlive(r.active_now), r.n), kOfN(r.active_now.reserve_alive_activity_dead, r.n),
+          kOfN(r.revivals.k, r.revivals.n)];
+        return (
+          <tr key={`${r.launchpad}-${r.reserve_threshold_usd}`}>
+            <td><LaunchpadName name={r.launchpad} /></td>
+            {cells.map((v, i) => <td key={MATRIX_COLS[i + 1]} className="num" data-label={MATRIX_COLS[i + 1]}>{v}</td>)}
+          </tr>
+        );
+      })}</tbody>
     </table></TableWrap>
   );
 }

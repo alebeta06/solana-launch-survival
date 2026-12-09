@@ -30,6 +30,19 @@ describe("naive: download range and megafilter t0", () => {
     expect(text).toContain("Alive by rule");
     expect(text).not.toMatch(/(^|[^“])Alive by reserve|Reserve alive|Looks alive|"alive"|"Alive"/);
   });
+  it("matrix: every value cell carries its column name (data-label), so the mobile card layout labels it", () => {
+    const { container } = render(<ConfusionTables naive={withDownload()} />);
+    const table = container.querySelector("table.matrix")!;
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent);
+    const rows = [...table.querySelectorAll("tbody tr")];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const tr of rows) {
+      const tds = [...tr.querySelectorAll("td")];
+      expect(tds.length).toBe(heads.length);
+      expect(tds[0]!.hasAttribute("data-label")).toBe(false); // the launchpad is the card title
+      tds.slice(1).forEach((td, i) => expect(td.getAttribute("data-label")).toBe(heads[i + 1]));
+    }
+  });
   it("every confusion set shows its download range in the tables", () => {
     const n = withDownload();
     const t = render(<ConfusionTables naive={n} />);
