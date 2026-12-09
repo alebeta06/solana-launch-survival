@@ -16,7 +16,7 @@ export function checkLabels(root: HTMLElement): number {
   const tables = [...root.querySelectorAll("table.stackable")];
   for (const t of tables) {
     const heads = [...t.querySelectorAll("thead th")].map((th) => th.textContent);
-    const rows = [...t.querySelectorAll("tbody tr")];
+    const rows = [...t.querySelectorAll("tbody tr:not(.group)")]; // group header rows (one th, full colspan) are not cards
     expect(rows.length).toBeGreaterThan(0);
     for (const tr of rows) {
       const tds = [...tr.querySelectorAll(":scope > td")];
@@ -34,11 +34,29 @@ describe("data-label on stackable tables", () => {
     const { container } = render(<KmView km={km} />);
     expect(checkLabels(container)).toBe(2 * km.variants.length);
   });
-  it("signals: the P1 and P2 tables (14 columns each)", () => {
-    const { container } = render(<SignalsView signals={SCHEMAS.signals.parse(fx("signals"))} />);
-    expect(checkLabels(container)).toBe(container.querySelectorAll("table.signals").length);
-    expect(container.querySelectorAll("table.signals").length).toBeGreaterThan(0);
-    expect(container.querySelector("table.signals thead")!.querySelectorAll("th").length).toBe(14);
+  it("signals: P1 and P2 tables grouped by signal — one full-width group header per signal, then one labelled row per launchpad", () => {
+    const signals = SCHEMAS.signals.parse(fx("signals"));
+    const { container } = render(<SignalsView signals={signals} />);
+    const tables = [...container.querySelectorAll("table.signals")];
+    expect(tables.length).toBeGreaterThan(0);
+    expect(checkLabels(container)).toBe(tables.length);
+    let rowsSeen = 0;
+    for (const t of tables) {
+      const cols = t.querySelectorAll("thead th").length;
+      expect(cols).toBe(13);
+      expect([...t.querySelectorAll("thead th")].map((th) => th.textContent)).not.toContain("Signal");
+      for (const tb of t.querySelectorAll("tbody")) {
+        const groups = tb.querySelectorAll("tr.group");
+        expect(groups.length).toBe(1);
+        expect(groups[0]!.querySelector("th")!.getAttribute("colspan")).toBe(String(cols));
+        rowsSeen += tb.querySelectorAll("tr:not(.group)").length;
+      }
+      const ids = [...t.querySelectorAll("tr.group th")].map((th) => th.textContent);
+      expect(new Set(ids).size).toBe(ids.length); // one header per signal
+    }
+    expect(rowsSeen).toBe(signals.signals.length);
+    const keys = new Set(signals.signals.map((s) => s.id.split("@")[0]));
+    expect(container.querySelectorAll("tr.group").length).toBe(keys.size);
   });
   it("chain: the on-chain census table", () => {
     const { container } = render(<ChainView chain={SCHEMAS.chain.parse(fx("chain"))} />);
