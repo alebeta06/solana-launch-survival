@@ -359,10 +359,11 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
       <h2>Signals dropped before any test</h2>
       <p>They do not count in the number of tests (the Bonferroni denominator): each one is out for the reason given, with its datum.</p>
       {signals?.excluded_before_testing?.length ? (
-        <DataBlock source="both"><TableWrap><table>
+        <DataBlock source="both"><TableWrap><table className="stackable excluded">
           <thead><tr><th>Candidate</th><th>Why it is out</th><th>Datum</th></tr></thead>
           <tbody>{signals.excluded_before_testing.map((x) => (
-            <tr key={x.id}><td>{x.label}</td><td className="wrap">{x.reason}</td><td className="wrap">{x.datum || num(null)}</td></tr>
+            <tr key={x.id}><td>{x.label}</td><td className="wrap" data-label="Why it is out">{x.reason}</td>
+              <td className="wrap" data-label="Datum">{x.datum || num(null)}</td></tr>
           ))}</tbody>
         </table></TableWrap></DataBlock>
       ) : <NoData />}

@@ -141,6 +141,10 @@ table.signals td:last-child { min-width: 8rem; }
 table.signals td .ci { font-size: 13px; }
 table.signals td.num:not(.wrap) { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
+/* methodology, signals dropped before testing: three text columns in the prose column */
+table.excluded td { white-space: normal; overflow-wrap: anywhere; }
+table.excluded td:first-child { min-width: 9rem; }
+table.excluded td.wrap { min-width: 10rem; }
 
 /* forms */
 input, button { font: inherit; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--text-primary); }

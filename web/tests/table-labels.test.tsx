@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { ChainView, KmView, SignalsView } from "@/components/views";
+import { ChainView, KmView, MethodologyView, SignalsView } from "@/components/views";
 import { SCHEMAS } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -42,6 +42,12 @@ describe("data-label on stackable tables", () => {
   });
   it("chain: the on-chain census table", () => {
     const { container } = render(<ChainView chain={SCHEMAS.chain.parse(fx("chain"))} />);
+    expect(checkLabels(container)).toBe(1);
+  });
+  it("methodology: the table of signals dropped before testing", () => {
+    const { container } = render(<MethodologyView km={SCHEMAS.km.parse(fx("km"))} naive={SCHEMAS.naive.parse(fx("naive"))} signals={SCHEMAS.signals.parse({ ...fx("signals"),
+      excluded_before_testing: [{ id: "a", label: "Candidate A", reason: "why A", datum: "1 of 2" }, { id: "b", label: "Candidate B", reason: "why B", datum: "" }] })} />);
+    expect(container.querySelectorAll("table.excluded").length).toBe(1);
     expect(checkLabels(container)).toBe(1);
   });
 });
