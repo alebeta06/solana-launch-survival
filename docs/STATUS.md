@@ -1,4 +1,4 @@
-# STATUS — 2026-12-09 (lectura 2 de estabilidad, README y pulido de la web; sesión del 7 al 8-dic, abajo)
+# STATUS — 2026-12-11 (robustez de la descarga nocturna tras las caídas del lote 1; sesiones del 9 y del 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,33 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 11-dic: robustez de la descarga nocturna (0 llamadas)
+
+**Lote 1 (cohorte 12-02): sin terminar al cerrar la sesión.** Se cayó varias veces:
+- 08:08Z y 08:11Z: 4 respuestas 500 seguidas a una petición (esperas de 1, 2 y 4 s) → exit 1 → el supervisor para (`logs/night-1-2026121*.log`).
+- Bucle manual (`logs/night-1-loop.log`): el proceso murió hacia las 08:58Z (bloque 188/570, sin línea de error) por una actualización de
+  Windows, y dejó `data/raw/pipeline/.lock` con un pid muerto. Los 150 relanzamientos siguientes fallaron por el candado hasta las 14:04Z.
+- Relanzado a las 14:25Z (pid 4415) con el código anterior a estos cambios. Volvió a caer: `ohlcv/hour … failed after 3 retries (last status 0)`.
+  Según Alejandro, el ledger tiene 32 status 0 y 2 status 408. **Estado actual del lote: comprobar mañana** (pendientes = 0 con el dry-run).
+
+Cambios, con tests y mutaciones; ninguno afecta a las cifras:
+- `cg.ts`: **5xx, 408 y errores de red (status 0)** → 5 intentos con esperas de 2 · 15 · 60 · 120 s (±20 %, `Retry-After` si es mayor) y un
+  contador compartido. Si se agotan, `ServerErrorStopError`. El 429 sigue igual (1 · 2 · 4 s; exit 3). Cada intento es una línea del ledger.
+- `run.ts`/`runner.ts`: **exit 5** (`server_error`). `run-lote.sh` lo trata como el 3: espera 10 min y reanuda, hasta 6 veces (contador propio).
+  El 1 y el 2 siguen parando.
+- **Candado huérfano:** `run.ts` libera el `.lock` de un pid muerto y lo escribe en el log (`stale lock from pid X released`); con el pid vivo
+  falla como antes. Lo hace bajo un guard atómico (`.lock.reclaim`). Los demás scripts siguen exigiendo borrarlo a mano.
+- Runbook: pausar Windows Update es obligatorio, lanzar siempre desde Windows Terminal (nunca desde Antigravity), comprobar a los 2 min
+  que avanza, y tabla de códigos de salida.
+- Commits: `d51cc92`, `b47232f`, `a12baf6`, `7f00a61`, `d894a64` (sin push).
+
+**Pendiente para mañana:**
+- Terminar el lote 1 con `scripts/night/run-lote.sh 1 --cohort 12-02` (ya usa el código nuevo) y hacer la comprobación final a mano:
+  `morning-check.sh 1` leería el `.status` viejo de las 08:11Z (exit 1). Comandos propuestos en la conversación del 11-dic: línea
+  `run 1: done`, dry-run con `"pending":0` y grep de secretos (solo recuentos) sobre `logs/night-1-*.log`. Opción a decidir: `--log` en `morning-check.sh`.
+- `npm test`: **214 de 215**. Falla `signals-out` ("chain on the real census…") porque existe `census-2026-12-11.jsonl` pero
+  `census-union.summary.json` es del 7-dic. Falta `node --import tsx scripts/rpc/census-analyze.ts` (0 llamadas). Ya fallaba antes de estos cambios.
 
 ## 9-dic: lectura 2 de estabilidad (40 llamadas de `stability`)
 
