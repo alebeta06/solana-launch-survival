@@ -7,8 +7,22 @@ Scripts:
 - `scripts/night/run-lote.sh <lote> [args de run.ts]`:
   1. hace un dry-run con `--check-budget` (0 llamadas) y aborta si las llamadas pendientes no caben en lo que queda;
   2. lanza el supervisor con `setsid` + `nohup` y devuelve la terminal;
-  3. el supervisor reintenta tras un 429 (espera 10 min; como máximo 3 reintentos) y para con 1 y con 2;
+  3. el supervisor actúa según el código de salida de `run.ts` (tabla de abajo): con 3 (429) y con 5 (5xx) espera 10 min y reanuda
+     (como máximo 3 y 6 reintentos, con contadores separados); con 1 y con 2 para;
   4. escribe `logs/night-<lote>-<ts>.log` y `logs/night-<lote>-<ts>.status`.
+- Códigos de salida de `run.ts`:
+
+  | Código | Qué pasó | Qué hace el supervisor |
+  |---|---|---|
+  | 0 | terminado | fin |
+  | 1 | error de verdad (un bug, 401/403, red caída tras 3 reintentos, Ctrl+C) | para, sin reintentar |
+  | 2 | tope de presupuesto | para, sin reintentar |
+  | 3 | más de 3 respuestas 429 seguidas | espera 10 min y reanuda, hasta 3 veces |
+  | 5 | **nuevo (11-dic).** Una petición recibió 5xx en sus 5 intentos (`cg.ts` espera ~2 s, 15 s, 60 s y 120 s, ±20 %, entre uno y otro: ~3 min) | espera 10 min y reanuda, hasta 6 veces |
+
+  Un 5xx suelto ya no para el lote: se reintenta dentro de `cg.ts`. Cada intento es una línea del ledger y cuenta en el presupuesto.
+- **Candado huérfano.** Si `data/raw/pipeline/.lock` es de un pid muerto (el proceso murió sin cerrar), `run.ts` lo libera solo y escribe
+  `stale lock from pid X released` en el log. Si el pid está vivo, sigue fallando: hay otro `run.ts` corriendo, no lo borres.
 - `scripts/night/morning-check.sh <lote>` (0 llamadas): lee el último `.status`, hace un dry-run (debe dar 0 pendientes) y resume el
   ledger. Termina con **RESULT: OK** o **RESULT: FALLO**, con los motivos.
 
@@ -28,13 +42,26 @@ Los comandos de `powercfg` los escribo de memoria: comprueba el resultado con `p
   powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
   powercfg /setactive SCHEME_CURRENT
   ```
-- [ ] **Windows Update:** Configuración → Windows Update → "Pausar actualizaciones" (1 semana). Si no, las "Horas activas" deben cubrir
-  toda la noche. Un reinicio de madrugada apaga WSL y corta la descarga.
-- [ ] **No cerrar WSL:** nada de `wsl --shutdown`. [medido 9-dic] Con todas las ventanas de WSL cerradas (Antigravity incluido), un
-  proceso lanzado con `setsid` + `nohup` no sobrevive. **Regla: Windows Terminal abierta toda la noche, minimizada.** Si se cierra, vuelve
-  a lanzar `scripts/night/run-lote.sh` con los mismos argumentos: se reanuda desde los checkpoints.
+- [ ] **Windows Update en pausa: OBLIGATORIO.** Configuración → Windows Update → "Pausar actualizaciones" (1 semana). Las "Horas activas"
+  no bastan: la noche del 10 al 11 Windows se actualizó, mató la descarga del lote 1 y dejó el candado huérfano. Comprueba que la
+  pantalla dice "Actualizaciones en pausa hasta …".
+- [ ] **Lanzar SIEMPRE desde Windows Terminal (pestaña de WSL). Nunca desde la terminal de Antigravity:** Antigravity se actualiza y se
+  cierra solo, y con él se cierra la sesión de WSL que cuelga de él.
+- [ ] **No cerrar WSL:** nada de `wsl --shutdown`. [medido 9-dic] Con todas las ventanas de WSL cerradas, un proceso lanzado con
+  `setsid` + `nohup` no sobrevive. **Regla: Windows Terminal abierta toda la noche, minimizada.** Si se cierra, vuelve a lanzar
+  `scripts/night/run-lote.sh` con los mismos argumentos: se reanuda desde los checkpoints.
 - [ ] Copia de `data/raw` hecha (fuera del repo, como siempre).
 - [ ] `git status` limpio.
+
+## A los 2 minutos de lanzar: ¿avanza?
+
+Obligatorio después de cada `run-lote.sh`. Espera 2 minutos (0 llamadas):
+```bash
+tail -5 logs/night-<lote>-*.log                       # debe haber líneas GET y al menos un "[progress …]" (sale cada 60 s)
+wc -l data/raw/pipeline/ledger.jsonl; sleep 30; wc -l data/raw/pipeline/ledger.jsonl   # debe crecer (~200 líneas en 30 s)
+ps -ef | grep "run.ts --lote" | grep -v grep          # un solo proceso
+```
+Si el log acaba en `run.ts exit …` o el ledger no crece, no te vayas a dormir: mira el final del log con la tabla de códigos.
 
 ## Noche del 10: lote 1 (cohorte 12-02, 28.470 tokens)
 
@@ -116,8 +143,9 @@ node --import tsx scripts/spike-key.ts   # 💸 1 llamada a /key (scope spike): 
 | Resultado | Qué hacer |
 |---|---|
 | **OK** | `node --import tsx scripts/pipeline/derive.ts --lote <n>` y `node --import tsx scripts/pipeline/derive-signals.ts --lote <n>` (0 llamadas). Después de los dos lotes: `node --import tsx scripts/pipeline/publish.ts --lotes 1,2` (dry-run) y lo revisamos antes de `--write`. |
+| `exit_code=5` tras 6 reintentos | CoinGecko lleva más de una hora devolviendo 5xx en la misma zona. Mira su status page, espera y relanza **el mismo comando**: reanuda. |
 | `exit_code=3` tras 3 reintentos | 429 persistente. Espera un rato y relanza **el mismo comando** (`run-lote.sh` con los mismos argumentos): reanuda donde iba. |
-| `exit_code=1` | Error. Mira el final del log (`tail -50 logs/night-<n>-*.log`) y relanza **el mismo comando**, que reanuda. Si se repite, me lo pasas. |
+| `exit_code=1` | Error de verdad (ya no se usa para los 5xx). Mira el final del log (`tail -50 logs/night-<n>-*.log`) y relanza **el mismo comando**, que reanuda. Si se repite, me lo pasas. |
 | `exit_code=2` | Tope de presupuesto. **No relances.** Lo decidimos (plan B). |
 | `secrets_check=FOUND` | No compartas el log. Avísame; habrá que ver qué línea es y, si la clave ha salido, rotarla. |
 | No hay `.status` | El supervisor no terminó: el equipo se suspendió, WSL se cerró o Windows se reinició. Mira `ps -ef \| grep run-lote` y el final del log. Si no está corriendo, relanza el mismo comando. |
