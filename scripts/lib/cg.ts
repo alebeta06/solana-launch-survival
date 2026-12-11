@@ -8,6 +8,9 @@
 //   ledger and checked against the global cap and the per-question sub-budget
 //   BEFORE it is sent.
 // - 401/403 stop immediately; more than 3 consecutive 429 stop the run.
+// - 5xx: patient retries (SERVER_ERROR_WAITS_MS, ±20 % jitter, Retry-After honoured if longer); after the last one,
+//   ServerErrorStopError (run.ts → exit 5, the night supervisor waits and resumes). Network errors (status 0) and 429
+//   keep the short schedule (MAX_RETRIES, 1 s · 2 s · 4 s).
 // - A lockfile prevents two processes of the same budget scope from running at once.
 // - Budget SCOPES (spike, pipeline) are independent: each one has its own ledger, cap,
 //   sub-budgets, lock and raw-file folder (the folder of its ledger). The scope, budget,
@@ -57,6 +60,10 @@ export type Question = SpikeQuestion | PipelineQuestion;
 export const RPM = 450;
 export const MAX_RETRIES = 3;
 export const MAX_CONSECUTIVE_429 = 3;
+/** Waits before each retry of a 5xx answer: 5 attempts in all, ~197 s worst case before giving up. */
+export const SERVER_ERROR_WAITS_MS = [2_000, 15_000, 60_000, 120_000] as const;
+/** Each 5xx wait is multiplied by a factor in [1 − J, 1 + J). */
+export const SERVER_ERROR_JITTER = 0.2;
 
 export const DEFAULT_DATA_DIR = path.join(REPO_ROOT, "data/raw/spike");
 
@@ -77,6 +84,13 @@ export const SCOPES: Readonly<Record<string, BudgetScope>> = { spike: SPIKE_SCOP
 /** Non-retryable HTTP error (e.g. 400/404/422). `body` is already key-redacted. */
 export class HttpError extends Error {
   constructor(message: string, readonly status: number, readonly body: string) {
+    super(message);
+  }
+}
+
+/** Every attempt of one request answered 5xx (1 + SERVER_ERROR_WAITS_MS.length attempts): the run must stop. */
+export class ServerErrorStopError extends Error {
+  constructor(message: string, readonly status: number) {
     super(message);
   }
 }
@@ -102,6 +116,8 @@ export interface ClientOptions {
   log?: (line: string) => void;
   rpm?: number;
   timeoutMs?: number;
+  /** Jitter source for the 5xx waits, in [0, 1) (tests). Default Math.random. */
+  random?: () => number;
 }
 
 type QueryValue = string | number | boolean | undefined;
@@ -118,6 +134,7 @@ export class CgClient {
   private readonly now: () => number;
   private readonly logFn: (line: string) => void;
   private readonly timeoutMs: number;
+  private readonly random: () => number;
   private consecutive429 = 0;
 
   constructor(opts: ClientOptions) {
@@ -128,6 +145,7 @@ export class CgClient {
     this.now = opts.now ?? Date.now;
     this.logFn = opts.log ?? ((l) => process.stderr.write(l + "\n"));
     this.timeoutMs = opts.timeoutMs ?? 30_000;
+    this.random = opts.random ?? Math.random;
     this.throttle = new Throttle(Math.ceil(60_000 / (opts.rpm ?? RPM)), this.now, this.sleep); // whole ms, rounded up: never above the limit
     this.store = new BudgetStore({ scope: opts.scope ?? SPIKE_SCOPE, dataDir: opts.dataDir, secret: this.apiKey, now: this.now });
     this.scope = this.store.scope;
@@ -154,7 +172,9 @@ export class CgClient {
     this.store.assertQuestion(question);
     const pathQuery = buildPathQuery(endpoint, query);
 
-    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    let retries = 0; // network errors and 429 (short schedule)
+    let serverErrors = 0; // 5xx answers (patient schedule)
+    for (let attempt = 0; ; attempt++) {
       // Check + reserve happen in the same synchronous step: no await in between,
       // so concurrent calls cannot all pass the check against the same ledger sum.
       const release = this.store.reserve(question);
@@ -214,12 +234,25 @@ export class CgClient {
       if (!retryable) {
         throw new HttpError(`HTTP ${status} on GET ${pathQuery}`, status, this.redact(truncate(body, 1000)));
       }
-      if (attempt === MAX_RETRIES) {
+      if (status >= 500) {
+        if (serverErrors === SERVER_ERROR_WAITS_MS.length) {
+          throw new ServerErrorStopError(
+            `GET ${pathQuery}: HTTP ${status}; ${serverErrors + 1} attempts answered 5xx ` +
+              `(waits ${SERVER_ERROR_WAITS_MS.map((w) => w / 1000).join(" · ")} s ±${SERVER_ERROR_JITTER * 100} %); stopping`,
+            status,
+          );
+        }
+        const base = SERVER_ERROR_WAITS_MS[serverErrors++]!;
+        const wait = Math.round(base * (1 - SERVER_ERROR_JITTER + 2 * SERVER_ERROR_JITTER * this.random()));
+        this.log(`HTTP ${status}: waiting ${(Math.max(wait, retryAfterMs ?? 0) / 1000).toFixed(1)} s before retry (5xx ${serverErrors} of ${SERVER_ERROR_WAITS_MS.length})`);
+        await this.sleep(Math.max(wait, retryAfterMs ?? 0));
+        continue;
+      }
+      if (retries === MAX_RETRIES) {
         throw new Error(`GET ${pathQuery} failed after ${MAX_RETRIES} retries (last status ${status})`);
       }
-      await this.sleep(retryAfterMs ?? 1000 * 2 ** attempt);
+      await this.sleep(retryAfterMs ?? 1000 * 2 ** retries++);
     }
-    throw new Error("unreachable");
   }
 
   /** Sum of the persistent ledger: total and per question. */

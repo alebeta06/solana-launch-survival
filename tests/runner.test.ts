@@ -189,6 +189,18 @@ test("consecutive 429 → exit 3 (rate_limit), nothing written as done", async (
   assert.equal(JSON.parse(fs.readFileSync(progressFile(), "utf8")).status, "rate_limit");
 });
 
+test("a 500 that recovers on the 4th attempt does not stop the stage: exit 0, every task ok, the 4 attempts in the ledger", async () => {
+  const clock = new VClock();
+  let n002 = 0;
+  const f = fakeFetch(clock, (u) => (u.includes("pool002") && ++n002 <= 3 ? 500 : 200));
+  const c = client(clock, f.impl, undefined, { random: () => 0.5 });
+  const r = await run(clock, c, tasks(c, 5));
+  assert.equal(r.exitCode, EXIT.done);
+  assert.equal(r.ok, 5);
+  assert.ok(cpLines().every((l) => l.status === "ok"));
+  assert.equal(ledgerLines().filter((l) => l.includes("pool002")).length, 4);
+});
+
 test("non-retryable 404 is a terminal 'error' line, not a stop; skipped on relaunch", async () => {
   const clock = new VClock();
   const f = fakeFetch(clock, (u) => (u.includes("pool002") ? 404 : 200));

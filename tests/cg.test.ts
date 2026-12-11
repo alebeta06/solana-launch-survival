@@ -12,6 +12,8 @@ import {
   RateLimitStopError,
   LockError,
   HttpError,
+  ServerErrorStopError,
+  SERVER_ERROR_WAITS_MS,
   TOTAL_CAP,
   RPM,
   SUB_BUDGETS,
@@ -21,6 +23,7 @@ import {
   type ClientOptions,
   type LedgerEntry,
 } from "../scripts/lib/cg.js";
+import { VClock } from "./helpers.js";
 
 const FAKE_KEY = "FAKE-test-key-not-real-42";
 
@@ -114,10 +117,71 @@ test("retries consume the sub-budget and stop mid-request", async () => {
   assert.equal(calls.length, 2);
 });
 
-test("at most 3 retries per request", async () => {
-  const c = client(fakeFetch([500]));
-  await assert.rejects(c.get("/key", {}, "meta"), /after 3 retries/);
+test("network errors: at most 3 retries per request (short schedule)", async () => {
+  const waits: number[] = [];
+  const failing = (async () => { calls.push({ url: "", headers: {} }); throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
+  const c = client(failing, { sleep: async (ms) => { waits.push(ms); } });
+  await assert.rejects(c.get("/key", {}, "meta"), /after 3 retries \(last status 0\)/);
   assert.equal(calls.length, 4);
+  assert.deepEqual(waits.filter((w) => w >= 1000), [1000, 2000, 4000]);
+});
+
+// ---- 5xx: patient retries (simulated clock) ------------------------------------------------------------------------
+/** Client on a virtual clock; random() = 0.5 → each 5xx wait is exactly its nominal value. */
+function clocked(statuses: number[], random = () => 0.5) {
+  const clock = new VClock(Date.parse("2026-12-11T00:00:00Z"));
+  const sends: number[] = [];
+  const f = fakeFetch(statuses);
+  const fetchImpl = (async (u: string, i?: RequestInit) => { sends.push(clock.now()); return f(u, i); }) as typeof fetch;
+  const c = client(fetchImpl, { now: clock.now, sleep: clock.sleep, random });
+  return { c, clock, sends };
+}
+
+test("5xx: a 500 that recovers on the 4th attempt is not an error; waits 2 s, 15 s, 60 s; every attempt in the ledger", async () => {
+  const { c, clock, sends } = clocked([500, 503, 500, 200]);
+  const r = await clock.drive(c.get<{ ok: boolean }>("/key", {}, "meta"));
+  assert.deepEqual(r, { ok: true });
+  const gaps = sends.slice(1).map((t, i) => t - sends[i]!);
+  assert.deepEqual(gaps, [2_000, 15_000, 60_000]);
+  assert.deepEqual(ledger().map((e) => e.status), [500, 503, 500, 200]);
+  assert.equal(c.usage().byQuestion.meta, 4, "each attempt counts against the sub-budget");
+});
+
+test("5xx: a persistent 500 stops with ServerErrorStopError after 5 attempts (~197 s), with a clear message", async () => {
+  const { c, clock, sends } = clocked([500]);
+  const t0 = clock.now();
+  const err = await clock.drive(c.get("/key", {}, "meta")).then(() => null, (e) => e);
+  assert.ok(err instanceof ServerErrorStopError, String(err));
+  assert.equal(err.status, 500);
+  assert.match(err.message, /^GET \/key: HTTP 500; 5 attempts answered 5xx \(waits 2 · 15 · 60 · 120 s ±20 %\); stopping$/);
+  assert.equal(sends.length, 1 + SERVER_ERROR_WAITS_MS.length);
+  assert.equal(clock.now() - t0, 197_000);
+  assert.equal(ledger().length, 5);
+  assert.ok(!err.message.includes(FAKE_KEY));
+});
+
+test("5xx: jitter stays within ±20 % of each wait", async () => {
+  for (const [rnd, factor] of [[0, 0.8], [0.999999, 1.2]] as const) {
+    const { c, clock, sends } = clocked([502, 502, 502, 502, 200], () => rnd);
+    await clock.drive(c.get("/key", {}, "meta"));
+    const gaps = sends.slice(1).map((t, i) => t - sends[i]!);
+    gaps.forEach((g, i) => assert.ok(Math.abs(g - SERVER_ERROR_WAITS_MS[i]! * factor) <= 1, `gap ${i}: ${g}`));
+    c.close();
+    fs.rmSync(path.join(dir, "ledger.jsonl"));
+  }
+});
+
+test("5xx: a Retry-After longer than the scheduled wait is honoured", async () => {
+  const clock = new VClock(0);
+  const sends: number[] = [];
+  let i = 0;
+  const fetchImpl = (async () => {
+    sends.push(clock.now());
+    return i++ ? new Response("{}", { status: 200 }) : new Response("x", { status: 503, headers: { "retry-after": "30" } });
+  }) as unknown as typeof fetch;
+  const c = client(fetchImpl, { now: clock.now, sleep: clock.sleep, random: () => 0.5 });
+  await clock.drive(c.get("/key", {}, "meta"));
+  assert.equal(sends[1]! - sends[0]!, 30_000);
 });
 
 test("401/403 stop immediately without retry", async () => {
