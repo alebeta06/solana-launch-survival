@@ -11,7 +11,8 @@
 // - 5xx: patient retries (SERVER_ERROR_WAITS_MS, ±20 % jitter, Retry-After honoured if longer); after the last one,
 //   ServerErrorStopError (run.ts → exit 5, the night supervisor waits and resumes). Network errors (status 0) and 429
 //   keep the short schedule (MAX_RETRIES, 1 s · 2 s · 4 s).
-// - A lockfile prevents two processes of the same budget scope from running at once.
+// - A lockfile prevents two processes of the same budget scope from running at once. A lock left by a dead pid is
+//   released automatically only with `reclaimStaleLock` (run.ts); everywhere else it still has to be deleted by hand.
 // - Budget SCOPES (spike, pipeline) are independent: each one has its own ledger, cap,
 //   sub-budgets, lock and raw-file folder (the folder of its ledger). The scope, budget,
 //   ledger, lock, raw-file and rate-limit machinery is shared with helius.ts (budget.ts).
@@ -119,6 +120,8 @@ export interface ClientOptions {
   timeoutMs?: number;
   /** Jitter source for the 5xx waits, in [0, 1) (tests). Default Math.random. */
   random?: () => number;
+  /** If the scope's lock is held by a dead pid, release it (logged: "stale lock from pid X released") instead of failing. Only run.ts sets it. */
+  reclaimStaleLock?: boolean;
 }
 
 type QueryValue = string | number | boolean | undefined;
@@ -148,7 +151,10 @@ export class CgClient {
     this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.random = opts.random ?? Math.random;
     this.throttle = new Throttle(Math.ceil(60_000 / (opts.rpm ?? RPM)), this.now, this.sleep); // whole ms, rounded up: never above the limit
-    this.store = new BudgetStore({ scope: opts.scope ?? SPIKE_SCOPE, dataDir: opts.dataDir, secret: this.apiKey, now: this.now });
+    this.store = new BudgetStore({
+      scope: opts.scope ?? SPIKE_SCOPE, dataDir: opts.dataDir, secret: this.apiKey, now: this.now,
+      reclaimStaleLock: opts.reclaimStaleLock, log: this.logFn, // the lock line holds a path and a pid, no secret
+    });
     this.scope = this.store.scope;
     this.dataDir = this.store.dataDir;
     this.ledgerPath = this.store.ledgerPath;

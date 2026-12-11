@@ -35,6 +35,9 @@ export interface BudgetStoreOptions {
   /** The secret to redact from everything written. */
   secret: string;
   now: () => number;
+  /** If the lock is held by a dead pid, release it and take it (logged through `log`). Default false: fail as always. */
+  reclaimStaleLock?: boolean;
+  log?: (line: string) => void;
 }
 
 /** Ledger + budget reservation + lock + raw files for one scope. */
@@ -45,6 +48,8 @@ export class BudgetStore {
   private readonly lockPath: string;
   private readonly secret: string;
   private readonly now: () => number;
+  private readonly reclaimStaleLock: boolean;
+  private readonly log: (line: string) => void;
   // Calls reserved but not yet written to the ledger (in flight in this process).
   private pendingTotal = 0;
   private readonly pending = new Map<string, number>();
@@ -57,6 +62,8 @@ export class BudgetStore {
     this.scope = opts.scope;
     this.secret = opts.secret;
     this.now = opts.now;
+    this.reclaimStaleLock = opts.reclaimStaleLock ?? false;
+    this.log = opts.log ?? ((l) => process.stderr.write(l + "\n"));
     this.dataDir = opts.dataDir ?? path.dirname(this.scope.ledgerPath);
     this.ledgerPath = opts.dataDir ? path.join(opts.dataDir, "ledger.jsonl") : this.scope.ledgerPath;
     this.lockPath = path.join(path.dirname(this.ledgerPath), ".lock"); // one lock per ledger = per scope
@@ -150,25 +157,63 @@ export class BudgetStore {
   }
 
   // Atomic create: open(O_CREAT|O_EXCL) via flag "wx"; exactly one process wins.
-  // A stale lock (dead owner) is NOT removed automatically: "check pid, then
-  // delete, then create" would let two processes both reclaim it. Delete by hand.
+  // A stale lock (dead owner) is removed only with reclaimStaleLock, and only under a second atomic lock
+  // (<lock>.reclaim): a bare "check pid, then delete, then create" would let two reclaimers both delete — the second one
+  // deleting the lock the first had just taken. Under the guard, the pid is read again right before the unlink; the only
+  // process that can replace a lock held by a dead pid is another reclaimer, and there is at most one. The final create
+  // is the same atomic "wx": a plain acquirer that slips in between unlink and create wins, and the reclaimer gets LockError.
   private acquireLock(): void {
-    let fd: number;
-    try {
-      fd = fs.openSync(this.lockPath, "wx");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    let fd = this.tryCreateLock();
+    if (fd === undefined) {
       const pid = readLockPid(this.lockPath);
-      const state = pid === undefined ? "unreadable" : isAlive(pid) ? "alive" : "dead (stale lock)";
-      throw new LockError(
-        `lock ${this.lockPath} is held by pid ${pid ?? "?"} [${state}]; ` +
-          `if no ${this.scope.name} process is running, delete the lock file by hand`,
-      );
+      const alive = pid !== undefined && isAlive(pid);
+      if (this.reclaimStaleLock && pid !== undefined && !alive && this.releaseStale(pid)) {
+        this.log(`stale lock from pid ${pid} released (${this.lockPath})`);
+        fd = this.tryCreateLock();
+      }
+      if (fd === undefined) {
+        const now = readLockPid(this.lockPath);
+        const state = now === undefined ? "unreadable" : isAlive(now) ? "alive" : "dead (stale lock)";
+        throw new LockError(
+          `lock ${this.lockPath} is held by pid ${now ?? "?"} [${state}]; ` +
+            `if no ${this.scope.name} process is running, delete the lock file by hand`,
+        );
+      }
     }
     try {
       fs.writeSync(fd, String(process.pid));
     } finally {
       fs.closeSync(fd);
+    }
+  }
+
+  /** fd of the newly created lock, or undefined if it already exists. */
+  private tryCreateLock(): number | undefined {
+    try {
+      return fs.openSync(this.lockPath, "wx");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      return undefined;
+    }
+  }
+
+  /** Deletes the lock if it still holds `deadPid`, under the <lock>.reclaim guard. false = someone else is on it. */
+  private releaseStale(deadPid: number): boolean {
+    const guard = `${this.lockPath}.reclaim`;
+    let gfd: number;
+    try {
+      gfd = fs.openSync(guard, "wx");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+      return false;
+    }
+    try {
+      if (readLockPid(this.lockPath) !== deadPid) return false;
+      fs.unlinkSync(this.lockPath);
+      return true;
+    } finally {
+      fs.closeSync(gfd);
+      fs.unlinkSync(guard);
     }
   }
 }

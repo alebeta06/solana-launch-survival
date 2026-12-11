@@ -168,6 +168,18 @@ test("run.ts fixes a lote's selection: same rows → ok, other rows → refused"
   assert.throws(() => lockSelection(runDir(), w.rows.slice(1)), /another selection/);
 });
 
+test("run.ts (real run) creates the client with reclaimStaleLock on the pipeline scope", async () => {
+  const w = world(6);
+  const root = path.join(dir, "root");
+  const lote = path.join(root, "data/raw/pipeline/run/t");
+  fs.mkdirSync(lote, { recursive: true });
+  fs.writeFileSync(path.join(lote, "population.jsonl"), w.rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  let got: Record<string, unknown> | undefined;
+  await assert.rejects(main(["--lote", "t"], { root, out: () => {}, err: () => {}, createClient: (o) => { got = o as Record<string, unknown>; throw new Error("stop here"); } }), /stop here/);
+  assert.equal(got?.reclaimStaleLock, true);
+  assert.equal((got?.scope as BudgetScope).name, "pipeline");
+});
+
 test("run.ts defaults: 4 in flight, stage 2 tp; tm refused", async () => {
   const { parseArgs } = await import("../scripts/pipeline/run.js");
   assert.equal(parseArgs(["--lote", "x"]).concurrency, 4);

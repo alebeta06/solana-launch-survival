@@ -1,5 +1,5 @@
 // Network-free tests for scripts/lib/cg.ts (fetch is simulated).
-import { test, beforeEach, afterEach } from "node:test";
+import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -247,6 +247,96 @@ test("lock held by another live process blocks; stale lock also blocks (no auto-
   assert.throws(() => client(fakeFetch([200])), /stale lock/);
   fs.rmSync(path.join(dir, ".lock")); // manual removal, as the error says
   client(fakeFetch([200]));
+});
+
+/** pid of a process that has already exited. */
+async function deadPid(): Promise<number> {
+  const child = spawn(process.execPath, ["-e", "0"]);
+  await new Promise((r) => child.once("exit", r));
+  return child.pid!;
+}
+
+test("reclaimStaleLock: a lock held by a dead pid is released, logged, and taken", async () => {
+  const pid = await deadPid();
+  const lock = path.join(dir, ".lock");
+  fs.writeFileSync(lock, String(pid));
+  const c = client(fakeFetch([200]), { reclaimStaleLock: true });
+  assert.ok(logs.includes(`stale lock from pid ${pid} released (${lock})`), logs.join("\n"));
+  assert.equal(fs.readFileSync(lock, "utf8"), String(process.pid));
+  assert.equal(fs.existsSync(`${lock}.reclaim`), false, "the guard is removed");
+  await c.get("/key", {}, "meta");
+  c.close();
+  assert.equal(fs.existsSync(lock), false, "and released normally on close");
+});
+
+test("reclaimStaleLock: a lock held by a live pid is not touched (LockError, file unchanged, nothing logged)", async () => {
+  const child = spawn(process.execPath, ["-e", "setTimeout(()=>{},10000)"]);
+  const lock = path.join(dir, ".lock");
+  try {
+    fs.writeFileSync(lock, String(child.pid));
+    assert.throws(() => client(fakeFetch([200]), { reclaimStaleLock: true }), /\[alive\]/);
+    assert.equal(fs.readFileSync(lock, "utf8"), String(child.pid));
+    assert.ok(!logs.some((l) => l.includes("stale lock")));
+  } finally {
+    child.kill();
+    await new Promise((r) => child.once("exit", r));
+  }
+});
+
+test("reclaimStaleLock: an unreadable lock, or one whose .reclaim guard is taken, is not touched", async () => {
+  const lock = path.join(dir, ".lock");
+  fs.writeFileSync(lock, "garbage");
+  assert.throws(() => client(fakeFetch([200]), { reclaimStaleLock: true }), /\[unreadable\]/);
+  assert.equal(fs.readFileSync(lock, "utf8"), "garbage");
+  const pid = await deadPid();
+  fs.writeFileSync(lock, String(pid));
+  fs.writeFileSync(`${lock}.reclaim`, "1");
+  assert.throws(() => client(fakeFetch([200]), { reclaimStaleLock: true }), /stale lock/);
+  assert.equal(fs.readFileSync(lock, "utf8"), String(pid));
+});
+
+test("reclaimStaleLock: if the lock changed hands before the guard was taken, it is not deleted", async () => {
+  // Simulates the narrow race: this process read the dead pid; meanwhile another reclaimer finished and took the lock.
+  const lock = path.join(dir, ".lock");
+  fs.writeFileSync(lock, String(await deadPid()));
+  const other = spawn(process.execPath, ["-e", "setTimeout(()=>{},10000)"]);
+  const original = fs.openSync as (...a: unknown[]) => number;
+  const spy = mock.method(fs, "openSync", (p: fs.PathLike, ...rest: unknown[]) => {
+    if (String(p).endsWith(".lock.reclaim")) fs.writeFileSync(lock, String(other.pid)); // the other process won meanwhile
+    return original(p, ...rest);
+  });
+  try {
+    assert.throws(() => client(fakeFetch([200]), { reclaimStaleLock: true }), /\[alive\]/);
+    assert.equal(fs.readFileSync(lock, "utf8"), String(other.pid), "the live lock is still there");
+    assert.ok(!logs.some((l) => l.includes("released")));
+  } finally {
+    spy.mock.restore();
+    other.kill();
+    await new Promise((r) => other.once("exit", r));
+  }
+});
+
+test("reclaimStaleLock: of 8 processes racing to reclaim the same stale lock, exactly one wins", async () => {
+  fs.writeFileSync(path.join(dir, ".lock"), String(await deadPid()));
+  const lib = new URL("../scripts/lib/cg.ts", import.meta.url).href;
+  const code = `
+    const { CgClient } = await import(${JSON.stringify(lib)});
+    const startAt = Number(process.argv[2]);
+    while (Date.now() < startAt) {}
+    try { new CgClient({ apiKey: "x", dataDir: process.argv[1], log() {}, reclaimStaleLock: true }); console.log("WON");
+          await new Promise((r) => setTimeout(r, 4000)); }
+    catch (e) { console.log(e.constructor.name); }`;
+  const startAt = Date.now() + 3000;
+  const outs = await Promise.all(
+    Array.from({ length: 8 }, () => new Promise<string>((resolve) => {
+      const p = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code, dir, String(startAt)]);
+      let out = "";
+      p.stdout.on("data", (d) => (out += d));
+      p.on("exit", () => resolve(out.trim()));
+    })),
+  );
+  assert.equal(outs.filter((o) => o === "WON").length, 1, outs.join(","));
+  assert.equal(outs.filter((o) => o === "LockError").length, 7, outs.join(","));
 });
 
 test("lock contention: of 8 processes racing for the lock, exactly one wins", async () => {

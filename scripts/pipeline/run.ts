@@ -172,7 +172,8 @@ export async function main(argv: string[], deps: Deps): Promise<number> {
     return 0;
   }
   lockSelection(dir, rows);
-  const client = deps.createClient({ scope: PIPELINE_SCOPE, log: deps.err });
+  // A lock left by a dead run.ts (killed by a Windows update, a closed terminal…) is released and logged; a live one still fails.
+  const client = deps.createClient({ scope: PIPELINE_SCOPE, log: deps.err, reclaimStaleLock: true });
   let interrupts = 0;
   const onSig = () => { interrupts++; if (interrupts > 1) process.exit(1); deps.err("signal: stopping after the calls in flight (again = exit now)"); };
   process.on("SIGINT", onSig); process.on("SIGTERM", onSig);
