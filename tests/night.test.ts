@@ -43,6 +43,10 @@ const cases: [string, number[], number, number][] = [
   ["2 (budget cap) → stops, no retry", [2, 0], 2, 1],
   ["1 (error) → stops, no retry", [1, 0], 1, 1],
   ["3, 3, 3, 3 → three retries at most, ends 3", [3, 3, 3, 3, 0], 3, 4],
+  ["5, 5, 0 → resumes twice after the 5xx stops and ends 0", [5, 5, 0], 0, 3],
+  ["5 ×7 → six retries at most, ends 5", [5, 5, 5, 5, 5, 5, 5, 0], 5, 7],
+  ["5 and 3 keep separate counters: 3, 5 ×6, 3, 0 → ends 0", [3, 5, 5, 5, 5, 5, 5, 3, 0], 0, 9],
+  ["5 then 1 → the 1 still stops, no retry", [5, 1, 0], 1, 2],
 ];
 for (const [name, codes, exit, attempts] of cases) {
   test(`run-lote: ${name}`, () => {

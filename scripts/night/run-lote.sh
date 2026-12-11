@@ -5,9 +5,10 @@
 #    and aborts if the pending calls of the worst scenario do not fit in what is left.
 # 2. Starts a supervisor detached from the terminal (setsid + nohup), log in logs/night-<lote>-<ts>.log, and returns.
 #    The supervisor runs run.ts and acts on its exit code: 0 → done; 3 (429) → wait 10 min and resume, at most 3 times;
-#    2 (budget cap) and 1 (error) → stop, no retry.
+#    5 (5xx after cg.ts's patient retries) → wait 10 min and resume, at most 6 times (own counter);
+#    2 (budget cap) and 1 (error: a real bug) → stop, no retry.
 # 3. At the end: checks that the log has no API key and no Helius URL, and writes logs/night-<lote>-<ts>.status.
-# Test hooks (env): NIGHT_ROOT (repo root), NIGHT_RUN (the run.ts command), NIGHT_WAIT_S (wait after a 429),
+# Test hooks (env): NIGHT_ROOT (repo root), NIGHT_RUN (the run.ts command), NIGHT_WAIT_S (wait after a 429 or a 5),
 # NIGHT_FOREGROUND=1 (supervise in this process), NIGHT_TS (timestamp of the file names).
 set -uo pipefail
 
@@ -16,6 +17,8 @@ RUN="${NIGHT_RUN:-node --import tsx scripts/pipeline/run.ts}"
 WAIT_S="${NIGHT_WAIT_S:-600}"
 MAX_RETRIES=3
 EXIT_RATE_LIMIT=3
+MAX_SERVER_RETRIES=6
+EXIT_SERVER_ERROR=5
 
 utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -40,7 +43,7 @@ secrets_check() { # <log> → prints "clean" or "FOUND"
 supervise() { # <lote> <ts> [run args...]; stdout/stderr already go to the log
   local lote="$1" ts="$2"; shift 2
   local log="$ROOT/logs/night-$lote-$ts.log" status="$ROOT/logs/night-$lote-$ts.status"
-  local start code attempts=0 retries=0
+  local start code attempts=0 retries=0 server_retries=0
   start="$(utc)"
   cd "$ROOT" || exit 1
   while :; do
@@ -52,6 +55,12 @@ supervise() { # <lote> <ts> [run args...]; stdout/stderr already go to the log
     if [[ $code -eq $EXIT_RATE_LIMIT && $retries -lt $MAX_RETRIES ]]; then
       retries=$((retries + 1))
       echo "[night $(utc)] 429: waiting ${WAIT_S} s, then resuming (retry $retries of $MAX_RETRIES)"
+      sleep "$WAIT_S"
+      continue
+    fi
+    if [[ $code -eq $EXIT_SERVER_ERROR && $server_retries -lt $MAX_SERVER_RETRIES ]]; then
+      server_retries=$((server_retries + 1))
+      echo "[night $(utc)] 5xx: waiting ${WAIT_S} s, then resuming (retry $server_retries of $MAX_SERVER_RETRIES)"
       sleep "$WAIT_S"
       continue
     fi

@@ -90,6 +90,7 @@ export class HttpError extends Error {
 
 /** Every attempt of one request answered 5xx (1 + SERVER_ERROR_WAITS_MS.length attempts): the run must stop. */
 export class ServerErrorStopError extends Error {
+  override name = "ServerErrorStopError";
   constructor(message: string, readonly status: number) {
     super(message);
   }

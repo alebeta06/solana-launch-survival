@@ -23,7 +23,7 @@ else
   cat "$status"
   get() { sed -n "s/^$1=//p" "$status"; }
   args="$(get args)"
-  [[ "$(get exit_code)" == "0" ]] || fail+=("exit_code=$(get exit_code) (2 = budget cap, 1 = error, 3 = 429 after 3 retries)")
+  [[ "$(get exit_code)" == "0" ]] || fail+=("exit_code=$(get exit_code) (2 = budget cap, 1 = error, 3 = 429 after 3 retries, 5 = 5xx after 6 retries)")
   [[ "$(get secrets_check)" == "clean" ]] || fail+=("secrets_check=$(get secrets_check): the log holds a key or the Helius URL; do not share it")
 fi
 

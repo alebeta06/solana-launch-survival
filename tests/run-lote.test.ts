@@ -70,12 +70,13 @@ test("pagination: tokens/{mint}/pools asks page 2 on a full page; OHLCV asks bef
   assert.ok(w.urls.some((u) => u.url === `/pools/C11/ohlcv/hour?limit=1000&before_timestamp=${T_FAKE + 3 * 3600}`));
 });
 
-test("failure mid-OHLCV → exit 1 → relaunch → done, and no successful call is ever repeated", async () => {
+test("persistent 500 mid-OHLCV → exit 5 (not 1) → relaunch → done, and no successful call is ever repeated", async () => {
   const w = world(60);
   const clock = new VClock(Date.parse("2026-12-06T10:00:00Z"));
   w.setFail(/^\/pools\/C5\/ohlcv/);
   const r1 = await go(clock, client(clock, w.fetchImpl), w.rows);
-  assert.equal(r1.exitCode, 1);
+  assert.equal(r1.exitCode, 5);
+  assert.equal(r1.reason, "server_error");
   open.pop()!.close();
   w.setFail(null);
   const r2 = await go(clock, client(clock, w.fetchImpl), w.rows);

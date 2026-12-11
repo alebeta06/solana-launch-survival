@@ -201,6 +201,19 @@ test("a 500 that recovers on the 4th attempt does not stop the stage: exit 0, ev
   assert.equal(ledgerLines().filter((l) => l.includes("pool002")).length, 4);
 });
 
+test("a persistent 500 → exit 5 (server_error), not 1; the other tasks' lines are written, the failing one is not", async () => {
+  const clock = new VClock();
+  const f = fakeFetch(clock, (u) => (u.includes("pool001") ? 500 : 200));
+  const c = client(clock, f.impl, undefined, { random: () => 0.5 });
+  const r = await run(clock, c, tasks(c, 3));
+  assert.equal(r.exitCode, EXIT.serverError);
+  assert.equal(r.exitCode, 5);
+  assert.equal(r.reason, "server_error");
+  assert.match(r.stopMessage!, /^ServerErrorStopError: GET .*pool001.*HTTP 500; 5 attempts answered 5xx/);
+  assert.ok(!cpLines().some((l) => l.key === "pool001"), "the failing task is retried on relaunch");
+  assert.equal(JSON.parse(fs.readFileSync(progressFile(), "utf8")).status, "server_error");
+});
+
 test("non-retryable 404 is a terminal 'error' line, not a stop; skipped on relaunch", async () => {
   const clock = new VClock();
   const f = fakeFetch(clock, (u) => (u.includes("pool002") ? 404 : 200));

@@ -3,15 +3,17 @@
 //   throttle (cg.ts, RPM) and its budget reservation apply to all workers together.
 // - A task's checkpoint line is written only after the task resolved, i.e. after the client wrote ledger + raw.
 // - Stop conditions (no new task starts; in-flight tasks finish and write their lines; progress.json is written):
-//     BudgetExceededError → exit 2 · RateLimitStopError (cg.ts: consecutive 429s) → exit 3 · anything else → exit 1.
+//     BudgetExceededError → exit 2 · RateLimitStopError (cg.ts: consecutive 429s) → exit 3 ·
+//     ServerErrorStopError (cg.ts: 5xx on every patient retry) → exit 5 · anything else → exit 1.
 //   A non-retryable HTTP answer (HttpError: 400/404/422…) is NOT a stop: it is recorded as status "error" and skipped
 //   on resume. AuthError (401/403) stops with exit 1.
-import { BudgetExceededError, HttpError, RateLimitStopError } from "../../lib/cg.js";
+import { BudgetExceededError, HttpError, RateLimitStopError, ServerErrorStopError } from "../../lib/cg.js";
 import { Checkpoint, writeJsonAtomic, type CheckpointLine } from "./checkpoint.js";
 
-export const EXIT = { done: 0, error: 1, budget: 2, rateLimit: 3 } as const;
-export type StopReason = "done" | "error" | "budget" | "rate_limit";
-const CODE: Record<StopReason, number> = { done: EXIT.done, error: EXIT.error, budget: EXIT.budget, rate_limit: EXIT.rateLimit };
+/** 4 is taken by run.ts --dry-run --check-budget (EXIT_OVER_BUDGET). */
+export const EXIT = { done: 0, error: 1, budget: 2, rateLimit: 3, serverError: 5 } as const;
+export type StopReason = "done" | "error" | "budget" | "rate_limit" | "server_error";
+const CODE: Record<StopReason, number> = { done: EXIT.done, error: EXIT.error, budget: EXIT.budget, rate_limit: EXIT.rateLimit, server_error: EXIT.serverError };
 
 export interface Task<D extends Record<string, unknown> = Record<string, unknown>> {
   key: string;
@@ -103,6 +105,7 @@ export async function runStage(opts: RunOptions): Promise<RunResult> {
           res.errors++;
         } else if (err instanceof BudgetExceededError) stop("budget", err);
         else if (err instanceof RateLimitStopError) stop("rate_limit", err);
+        else if (err instanceof ServerErrorStopError) stop("server_error", err);
         else stop("error", err); // AuthError, exhausted retries, bugs
       } finally {
         inFlight--;
