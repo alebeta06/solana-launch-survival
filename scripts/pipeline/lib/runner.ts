@@ -4,7 +4,7 @@
 // - A task's checkpoint line is written only after the task resolved, i.e. after the client wrote ledger + raw.
 // - Stop conditions (no new task starts; in-flight tasks finish and write their lines; progress.json is written):
 //     BudgetExceededError → exit 2 · RateLimitStopError (cg.ts: consecutive 429s) → exit 3 ·
-//     ServerErrorStopError (cg.ts: 5xx on every patient retry) → exit 5 · anything else → exit 1.
+//     ServerErrorStopError (cg.ts: 5xx/408/network error on every patient retry) → exit 5 · anything else → exit 1.
 //   A non-retryable HTTP answer (HttpError: 400/404/422…) is NOT a stop: it is recorded as status "error" and skipped
 //   on resume. AuthError (401/403) stops with exit 1.
 import { BudgetExceededError, HttpError, RateLimitStopError, ServerErrorStopError } from "../../lib/cg.js";

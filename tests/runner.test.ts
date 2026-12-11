@@ -30,6 +30,7 @@ function fakeFetch(clock: VClock, reply: Reply = 200, latencyMs = 0) {
     if (latencyMs) await clock.sleep(latencyMs);
     inFlight--;
     const status = typeof reply === "function" ? reply(url) : reply;
+    if (status === 0) throw new TypeError("fetch failed"); // 0 = network error
     const body = JSON.stringify({ url: url.replace(/^.*\/api\/v3/, ""), ok: status === 200 });
     return { status, text: async () => body, headers: { get: () => null } } as unknown as Response;
   }) as typeof fetch;
@@ -201,6 +202,28 @@ test("a 500 that recovers on the 4th attempt does not stop the stage: exit 0, ev
   assert.equal(ledgerLines().filter((l) => l.includes("pool002")).length, 4);
 });
 
+test("a network error (status 0) that recovers on the 4th attempt does not stop the stage: exit 0, every task ok", async () => {
+  const clock = new VClock();
+  let n = 0;
+  const f = fakeFetch(clock, (u) => (u.includes("pool002") && ++n <= 3 ? 0 : 200));
+  const c = client(clock, f.impl, undefined, { random: () => 0.5 });
+  const r = await run(clock, c, tasks(c, 5));
+  assert.equal(r.exitCode, EXIT.done);
+  assert.equal(r.ok, 5);
+  assert.equal(ledgerLines().filter((l) => l.includes("pool002")).length, 4);
+});
+
+test("a persistent network error (status 0) → exit 5 (server_error), not 1", async () => {
+  const clock = new VClock();
+  const f = fakeFetch(clock, (u) => (u.includes("pool001") ? 0 : 200));
+  const c = client(clock, f.impl, undefined, { random: () => 0.5 });
+  const r = await run(clock, c, tasks(c, 3));
+  assert.equal(r.exitCode, 5);
+  assert.equal(r.reason, "server_error");
+  assert.match(r.stopMessage!, /^ServerErrorStopError: GET .*pool001.*network error \(status 0\); 5 attempts failed/);
+  assert.ok(!cpLines().some((l) => l.key === "pool001"));
+});
+
 test("a persistent 500 → exit 5 (server_error), not 1; the other tasks' lines are written, the failing one is not", async () => {
   const clock = new VClock();
   const f = fakeFetch(clock, (u) => (u.includes("pool001") ? 500 : 200));
@@ -209,7 +232,7 @@ test("a persistent 500 → exit 5 (server_error), not 1; the other tasks' lines 
   assert.equal(r.exitCode, EXIT.serverError);
   assert.equal(r.exitCode, 5);
   assert.equal(r.reason, "server_error");
-  assert.match(r.stopMessage!, /^ServerErrorStopError: GET .*pool001.*HTTP 500; 5 attempts answered 5xx/);
+  assert.match(r.stopMessage!, /^ServerErrorStopError: GET .*pool001.*HTTP 500; 5 attempts failed/);
   assert.ok(!cpLines().some((l) => l.key === "pool001"), "the failing task is retried on relaunch");
   assert.equal(JSON.parse(fs.readFileSync(progressFile(), "utf8")).status, "server_error");
 });

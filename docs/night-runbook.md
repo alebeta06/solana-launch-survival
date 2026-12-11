@@ -15,12 +15,13 @@ Scripts:
   | Código | Qué pasó | Qué hace el supervisor |
   |---|---|---|
   | 0 | terminado | fin |
-  | 1 | error de verdad (un bug, 401/403, red caída tras 3 reintentos, Ctrl+C) | para, sin reintentar |
+  | 1 | error de verdad (un bug, 401/403, Ctrl+C) | para, sin reintentar |
   | 2 | tope de presupuesto | para, sin reintentar |
   | 3 | más de 3 respuestas 429 seguidas | espera 10 min y reanuda, hasta 3 veces |
-  | 5 | **nuevo (11-dic).** Una petición recibió 5xx en sus 5 intentos (`cg.ts` espera ~2 s, 15 s, 60 s y 120 s, ±20 %, entre uno y otro: ~3 min) | espera 10 min y reanuda, hasta 6 veces |
+  | 5 | **nuevo (11-dic).** Una petición falló en sus 5 intentos por un error transitorio: 5xx, 408 o error de red/timeout (status 0 en el ledger). `cg.ts` espera ~2 s, 15 s, 60 s y 120 s (±20 %) entre uno y otro: ~3 min | espera 10 min y reanuda, hasta 6 veces |
 
-  Un 5xx suelto ya no para el lote: se reintenta dentro de `cg.ts`. Cada intento es una línea del ledger y cuenta en el presupuesto.
+  Un 5xx, un 408 o un corte de red sueltos ya no paran el lote: se reintentan dentro de `cg.ts`. El 429 sigue con su mecanismo (código 3).
+  Cada intento es una línea del ledger y cuenta en el presupuesto.
 - **Candado huérfano.** Si `data/raw/pipeline/.lock` es de un pid muerto (el proceso murió sin cerrar), `run.ts` lo libera solo y escribe
   `stale lock from pid X released` en el log. Si el pid está vivo, sigue fallando: hay otro `run.ts` corriendo, no lo borres.
 - `scripts/night/morning-check.sh <lote>` (0 llamadas): lee el último `.status`, hace un dry-run (debe dar 0 pendientes) y resume el
@@ -143,9 +144,9 @@ node --import tsx scripts/spike-key.ts   # 💸 1 llamada a /key (scope spike): 
 | Resultado | Qué hacer |
 |---|---|
 | **OK** | `node --import tsx scripts/pipeline/derive.ts --lote <n>` y `node --import tsx scripts/pipeline/derive-signals.ts --lote <n>` (0 llamadas). Después de los dos lotes: `node --import tsx scripts/pipeline/publish.ts --lotes 1,2` (dry-run) y lo revisamos antes de `--write`. |
-| `exit_code=5` tras 6 reintentos | CoinGecko lleva más de una hora devolviendo 5xx en la misma zona. Mira su status page, espera y relanza **el mismo comando**: reanuda. |
+| `exit_code=5` tras 6 reintentos | Más de una hora con 5xx, 408 o la red caída. Comprueba la conexión (`curl -sI https://pro-api.coingecko.com` no gasta créditos) y la status page de CoinGecko, espera y relanza **el mismo comando**: reanuda. |
 | `exit_code=3` tras 3 reintentos | 429 persistente. Espera un rato y relanza **el mismo comando** (`run-lote.sh` con los mismos argumentos): reanuda donde iba. |
-| `exit_code=1` | Error de verdad (ya no se usa para los 5xx). Mira el final del log (`tail -50 logs/night-<n>-*.log`) y relanza **el mismo comando**, que reanuda. Si se repite, me lo pasas. |
+| `exit_code=1` | Error de verdad (ya no se usa para 5xx, 408 ni errores de red). Mira el final del log (`tail -50 logs/night-<n>-*.log`) y relanza **el mismo comando**, que reanuda. Si se repite, me lo pasas. |
 | `exit_code=2` | Tope de presupuesto. **No relances.** Lo decidimos (plan B). |
 | `secrets_check=FOUND` | No compartas el log. Avísame; habrá que ver qué línea es y, si la clave ha salido, rotarla. |
 | No hay `.status` | El supervisor no terminó: el equipo se suspendió, WSL se cerró o Windows se reinició. Mira `ps -ef \| grep run-lote` y el final del log. Si no está corriendo, relanza el mismo comando. |

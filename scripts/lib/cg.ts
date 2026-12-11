@@ -8,9 +8,9 @@
 //   ledger and checked against the global cap and the per-question sub-budget
 //   BEFORE it is sent.
 // - 401/403 stop immediately; more than 3 consecutive 429 stop the run.
-// - 5xx: patient retries (SERVER_ERROR_WAITS_MS, ±20 % jitter, Retry-After honoured if longer); after the last one,
-//   ServerErrorStopError (run.ts → exit 5, the night supervisor waits and resumes). Network errors (status 0) and 429
-//   keep the short schedule (MAX_RETRIES, 1 s · 2 s · 4 s).
+// - Transient failures — 5xx, 408 and network errors/timeouts (status 0) — get patient retries (SERVER_ERROR_WAITS_MS,
+//   ±20 % jitter, Retry-After honoured if longer); after the last one, ServerErrorStopError (run.ts → exit 5, the night
+//   supervisor waits and resumes). 429 keeps its own mechanism (short schedule 1 s · 2 s · 4 s, RateLimitStopError).
 // - A lockfile prevents two processes of the same budget scope from running at once. A lock left by a dead pid is
 //   released automatically only with `reclaimStaleLock` (run.ts); everywhere else it still has to be deleted by hand.
 // - Budget SCOPES (spike, pipeline) are independent: each one has its own ledger, cap,
@@ -89,7 +89,7 @@ export class HttpError extends Error {
   }
 }
 
-/** Every attempt of one request answered 5xx (1 + SERVER_ERROR_WAITS_MS.length attempts): the run must stop. */
+/** Every attempt of one request failed transiently — 5xx, 408 or network error (1 + SERVER_ERROR_WAITS_MS.length attempts): the run must stop. */
 export class ServerErrorStopError extends Error {
   override name = "ServerErrorStopError";
   constructor(message: string, readonly status: number) {
@@ -179,8 +179,8 @@ export class CgClient {
     this.store.assertQuestion(question);
     const pathQuery = buildPathQuery(endpoint, query);
 
-    let retries = 0; // network errors and 429 (short schedule)
-    let serverErrors = 0; // 5xx answers (patient schedule)
+    let retries = 0; // 429 (short schedule)
+    let serverErrors = 0; // 5xx, 408 and network errors (patient schedule)
     for (let attempt = 0; ; attempt++) {
       // Check + reserve happen in the same synchronous step: no await in between,
       // so concurrent calls cannot all pass the check against the same ledger sum.
@@ -237,21 +237,22 @@ export class CgClient {
         this.consecutive429 = 0;
       }
 
-      const retryable = status === 0 || status === 429 || status >= 500;
-      if (!retryable) {
+      const transient = status === 0 || status === 408 || status >= 500;
+      if (!transient && status !== 429) {
         throw new HttpError(`HTTP ${status} on GET ${pathQuery}`, status, this.redact(truncate(body, 1000)));
       }
-      if (status >= 500) {
+      if (transient) {
+        const what = status === 0 ? "network error (status 0)" : `HTTP ${status}`;
         if (serverErrors === SERVER_ERROR_WAITS_MS.length) {
           throw new ServerErrorStopError(
-            `GET ${pathQuery}: HTTP ${status}; ${serverErrors + 1} attempts answered 5xx ` +
+            `GET ${pathQuery}: ${what}; ${serverErrors + 1} attempts failed (5xx, 408 or network error) ` +
               `(waits ${SERVER_ERROR_WAITS_MS.map((w) => w / 1000).join(" · ")} s ±${SERVER_ERROR_JITTER * 100} %); stopping`,
             status,
           );
         }
         const base = SERVER_ERROR_WAITS_MS[serverErrors++]!;
         const wait = Math.round(base * (1 - SERVER_ERROR_JITTER + 2 * SERVER_ERROR_JITTER * this.random()));
-        this.log(`HTTP ${status}: waiting ${(Math.max(wait, retryAfterMs ?? 0) / 1000).toFixed(1)} s before retry (5xx ${serverErrors} of ${SERVER_ERROR_WAITS_MS.length})`);
+        this.log(`${what}: waiting ${(Math.max(wait, retryAfterMs ?? 0) / 1000).toFixed(1)} s before retry (transient ${serverErrors} of ${SERVER_ERROR_WAITS_MS.length})`);
         await this.sleep(Math.max(wait, retryAfterMs ?? 0));
         continue;
       }

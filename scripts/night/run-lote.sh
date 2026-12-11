@@ -5,7 +5,7 @@
 #    and aborts if the pending calls of the worst scenario do not fit in what is left.
 # 2. Starts a supervisor detached from the terminal (setsid + nohup), log in logs/night-<lote>-<ts>.log, and returns.
 #    The supervisor runs run.ts and acts on its exit code: 0 → done; 3 (429) → wait 10 min and resume, at most 3 times;
-#    5 (5xx after cg.ts's patient retries) → wait 10 min and resume, at most 6 times (own counter);
+#    5 (5xx, 408 or network error after cg.ts's patient retries) → wait 10 min and resume, at most 6 times (own counter);
 #    2 (budget cap) and 1 (error: a real bug) → stop, no retry.
 # 3. At the end: checks that the log has no API key and no Helius URL, and writes logs/night-<lote>-<ts>.status.
 # Test hooks (env): NIGHT_ROOT (repo root), NIGHT_RUN (the run.ts command), NIGHT_WAIT_S (wait after a 429 or a 5),
@@ -60,7 +60,7 @@ supervise() { # <lote> <ts> [run args...]; stdout/stderr already go to the log
     fi
     if [[ $code -eq $EXIT_SERVER_ERROR && $server_retries -lt $MAX_SERVER_RETRIES ]]; then
       server_retries=$((server_retries + 1))
-      echo "[night $(utc)] 5xx: waiting ${WAIT_S} s, then resuming (retry $server_retries of $MAX_SERVER_RETRIES)"
+      echo "[night $(utc)] exit 5 (5xx/408/network): waiting ${WAIT_S} s, then resuming (retry $server_retries of $MAX_SERVER_RETRIES)"
       sleep "$WAIT_S"
       continue
     fi

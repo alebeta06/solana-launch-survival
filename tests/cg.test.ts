@@ -117,13 +117,55 @@ test("retries consume the sub-budget and stop mid-request", async () => {
   assert.equal(calls.length, 2);
 });
 
-test("network errors: at most 3 retries per request (short schedule)", async () => {
+test("429 keeps the short schedule (1 s · 2 s · 4 s), not the patient one", async () => {
   const waits: number[] = [];
-  const failing = (async () => { calls.push({ url: "", headers: {} }); throw new TypeError("fetch failed"); }) as unknown as typeof fetch;
-  const c = client(failing, { sleep: async (ms) => { waits.push(ms); } });
-  await assert.rejects(c.get("/key", {}, "meta"), /after 3 retries \(last status 0\)/);
-  assert.equal(calls.length, 4);
+  const c = client(fakeFetch([429, 429, 429, 200]), { sleep: async (ms) => { waits.push(ms); } });
+  await c.get("/key", {}, "meta");
   assert.deepEqual(waits.filter((w) => w >= 1000), [1000, 2000, 4000]);
+});
+
+// ---- network errors (status 0) and 408: same patient schedule as 5xx (simulated clock) ------------------------------
+/** Fetch on a virtual clock that, per attempt, throws a network error ("net"), or answers the given status. */
+function clockedSeq(seq: ("net" | number)[]) {
+  const clock = new VClock(0);
+  const sends: number[] = [];
+  let i = 0;
+  const fetchImpl = (async () => {
+    sends.push(clock.now());
+    const s = seq[Math.min(i++, seq.length - 1)]!;
+    if (s === "net") throw new TypeError("fetch failed");
+    return new Response(s === 200 ? '{"ok":true}' : "x", { status: s });
+  }) as unknown as typeof fetch;
+  const c = client(fetchImpl, { now: clock.now, sleep: clock.sleep, random: () => 0.5 });
+  return { c, clock, sends, gaps: () => sends.slice(1).map((t, k) => t - sends[k]!) };
+}
+
+test("network error (status 0) that recovers on the 4th attempt: waits 2 s, 15 s, 60 s; status 0 in the ledger", async () => {
+  const x = clockedSeq(["net", "net", "net", 200]);
+  assert.deepEqual(await x.clock.drive(x.c.get("/key", {}, "meta")), { ok: true });
+  assert.deepEqual(x.gaps(), [2_000, 15_000, 60_000]);
+  assert.deepEqual(ledger().map((e) => e.status), [0, 0, 0, 200]);
+});
+
+test("persistent network error → ServerErrorStopError after 5 attempts (~197 s), with a clear message", async () => {
+  const x = clockedSeq(["net"]);
+  const err = await x.clock.drive(x.c.get("/key", {}, "meta")).then(() => null, (e) => e);
+  assert.ok(err instanceof ServerErrorStopError, String(err));
+  assert.equal(err.status, 0);
+  assert.match(err.message, /^GET \/key: network error \(status 0\); 5 attempts failed \(5xx, 408 or network error\)/);
+  assert.deepEqual(x.gaps(), [2_000, 15_000, 60_000, 120_000]);
+});
+
+test("408 is retried on the patient schedule (not a terminal HttpError); mixed 0/408/5xx share one counter of 5", async () => {
+  const ok = clockedSeq([408, 408, 200]);
+  await ok.clock.drive(ok.c.get("/key", {}, "meta"));
+  assert.deepEqual(ok.gaps(), [2_000, 15_000]);
+  ok.c.close();
+  fs.rmSync(path.join(dir, "ledger.jsonl"));
+  const mixed = clockedSeq(["net", 408, 502, "net", 408, 200]);
+  const err = await mixed.clock.drive(mixed.c.get("/key", {}, "meta")).then(() => null, (e) => e);
+  assert.ok(err instanceof ServerErrorStopError, String(err));
+  assert.equal(mixed.sends.length, 5);
 });
 
 // ---- 5xx: patient retries (simulated clock) ------------------------------------------------------------------------
@@ -153,7 +195,7 @@ test("5xx: a persistent 500 stops with ServerErrorStopError after 5 attempts (~1
   const err = await clock.drive(c.get("/key", {}, "meta")).then(() => null, (e) => e);
   assert.ok(err instanceof ServerErrorStopError, String(err));
   assert.equal(err.status, 500);
-  assert.match(err.message, /^GET \/key: HTTP 500; 5 attempts answered 5xx \(waits 2 · 15 · 60 · 120 s ±20 %\); stopping$/);
+  assert.match(err.message, /^GET \/key: HTTP 500; 5 attempts failed \(5xx, 408 or network error\) \(waits 2 · 15 · 60 · 120 s ±20 %\); stopping$/);
   assert.equal(sends.length, 1 + SERVER_ERROR_WAITS_MS.length);
   assert.equal(clock.now() - t0, 197_000);
   assert.equal(ledger().length, 5);

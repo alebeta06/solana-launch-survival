@@ -5,7 +5,7 @@
 // both = tp + tokens/multi (only to feed htm-compare.ts). tokens/multi alone (tm) is not offered here.
 // Input: data/raw/pipeline/run/<lote>/population.jsonl (scripts/pipeline/population.ts). Output: checkpoints in the same folder.
 // --dry-run reads the checkpoints and the ledger only: it never creates the HTTP client.
-// Exit codes: 0 done · 1 error/interrupted · 2 budget cap · 3 consecutive 429 · 5 5xx after the patient retries (cg.ts)
+// Exit codes: 0 done · 1 error/interrupted · 2 budget cap · 3 consecutive 429 · 5 5xx/408/network error after the patient retries (cg.ts)
 // (4 = --dry-run --check-budget over budget). Ctrl+C once = stop launching (in-flight calls
 // finish and are recorded); twice = immediate exit (≤ concurrency calls repeat on relaunch).
 import fs from "node:fs";
