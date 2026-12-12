@@ -64,6 +64,16 @@ describe("signals table columns", () => {
     const { container } = render(<SignalsView signals={parse(sig)} />);
     expect(cellsOf(container, "Log-rank p")[2]).toMatch(/^< 0\.0001/);
   });
+  it("375 px: every '(complete cases, …)' note sits in a cell that wraps, and the stacked (≤ 720 px) style lets it break lines", () => {
+    const { container } = render(<SignalsView signals={parse(raw)} />);
+    const notes = [...container.querySelectorAll("td .ci")].filter((e) => /complete cases/.test(e.textContent!));
+    expect(notes.length).toBeGreaterThan(0);
+    for (const n of notes) expect(n.closest("td")!.classList.contains("wrap")).toBe(true);
+    const css = fs.readFileSync(path.join(import.meta.dirname, "..", "app", "globals.css"), "utf8");
+    const mobile = css.slice(css.indexOf("@media (max-width: 720px)"));
+    expect(mobile).toMatch(/table\.stackable td\.wrap \.ci \{[^}]*white-space: normal/);
+    expect(mobile).toMatch(/table\.stackable td\.wrap > span \{[^}]*min-width: 0/);
+  });
   it("2nd horizon: S with / without (with the same rule) and the precision with its complete-case k", () => {
     const sig = { ...raw, signals: raw.signals.map((s: { id: string }) => (s.id === "s3"
       ? { ...s, secondary_horizon: { horizon_h: 336, n: 500, precision: 0.1, recall: 1, excluded_censored: 478, km: { with: null, without: null }, km_at_risk: { with: 2, without: 0 } } }

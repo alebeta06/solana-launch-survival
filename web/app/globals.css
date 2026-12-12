@@ -180,6 +180,9 @@ main.embed { padding: 1.25rem; }
   table.stackable tr.group { border: none; padding: 0; margin: 1.5rem 0 0.6rem; }
   table.stackable tr.group th { display: block; padding: 0; border: none; font-size: 1.1rem; }
   table.stackable td.wrap { min-width: 0; }
+  /* the "(complete cases, …)" note breaks lines inside cells that already allow it (it inherits nowrap from td.num otherwise) */
+  table.stackable td.wrap > span { min-width: 0; }
+  table.stackable td.wrap .ci { white-space: normal; overflow-wrap: anywhere; }
   table.stackable td.wrap:not(.num) { display: block; text-align: left; }
   table.stackable td.wrap:not(.num)::before { display: block; }
   table.stackable td.num { text-align: right; }
