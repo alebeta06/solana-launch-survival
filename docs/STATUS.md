@@ -47,9 +47,20 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   dice en la celda del efecto, con la fuente (log-rank o page bootstrap ΔS).
 - **Motivos de `excluded_before_testing`** de transfer_hook y mint/freeze: la decisión (6-dic, censo del 4-dic: 56 hooks, 0 activas) y la
   unión (186 y 19 de 68.613), contados desde los ficheros. **Nota de `by_lote`**: vol_h0_high usa la mediana de cada lote.
-- **Dry-run** `publish.ts --lotes 1,2`: pasa todas las comprobaciones (commit `237dbd7`, árbol limpio). **Pendiente: tu aprobación
-  para `--write`.**
-- `npm test` **230 de 230**; web **167 de 167**. Mutaciones del cruce 8 + 5 (web), motivos 8, nota 2: todas detectadas. Mutaciones: 5 + 1 (pool), 8 (señales), 6 + 2 (tabla web), 5 (KM web), 6 (`by_lote`),
+- **`data/findings/` publicado por primera vez** (commit `d7bb249`): `publish.ts --lotes 1,2 --write` sobre `164a70d`, árbol limpio,
+  0 llamadas. km 67.842 tokens · naive 67.510 · signals 12 tests y 7 se mantienen (cruces: vol_h0_high@meteora-dbc +39 h,
+  vol_h0_high@bags-fm +8 h) · chain 68.613 mints · 1 pool compartido. `meta.params.code` = commit con `dirty: false` en los 4.
+  El primer intento lo paró gitleaks (`generic-api-key` en `base_token`/`other_token`, que son mints públicos): renombrados a
+  `base_mint`/`other_mint`, sin tocar el escáner ni usar `--no-verify`.
+- **Web**: p < 0.0001 se muestra "< 0.0001" en las dos tablas (un solo formateador); Precision / recall en una columna (15 columnas);
+  "Why discarded" después de precision / recall, y 2nd horizon y Period al final. A 375 px: la barra de navegación parte línea y el
+  texto de las celdas `.wrap` ya no desborda las tarjetas (la causa era el `nowrap` heredado de `td.num`, no el `thead` oculto).
+  Test de layout real con Chromium headless por CDP (`web/tests/browser.ts`, sin dependencias nuevas; se salta sin binario, o
+  `CHROME_BIN`).
+- **Medidas finales**: a 1280 px la página no desborda; las tablas de señales (1.287 y 1.262 px en 1.158) dejan fuera, con scroll,
+  Period y parte de 2nd horizon (aceptado). A 375 px no desborda nada (página, tarjetas ni barra).
+- **Siguiente**: push (lo hace Alejandro), revisar F2 y las cifras del censo en F1 (pendientes de revisión).
+- `npm test` **230 de 230**; web **171 de 171**. Mutaciones del cruce 8 + 5 (web), motivos 8, nota 2: todas detectadas. Mutaciones: 5 + 1 (pool), 8 (señales), 6 + 2 (tabla web), 5 (KM web), 6 (`by_lote`),
   6 (Métodos), todas detectadas tras añadir los tests que faltaban.
 
 ## 11-dic: robustez de la descarga nocturna (0 llamadas)
