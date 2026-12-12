@@ -48,7 +48,7 @@ const listOf = (xs: readonly string[]) => `${xs.length} (${xs.slice(0, 10).join(
 const poolsOf = (t: TokenRow) => [t.curve, ...(t.destination ? [t.destination] : []), ...t.extra_pools];
 
 /** A pool held by two study tokens: the extra pool of its base token and the curve or destination of the other leg. */
-export interface SharedPool { pool: string; base_token: string; other_token: string; other_role: "curve" | "destination" }
+export interface SharedPool { pool: string; base_mint: string; other_mint: string; other_role: "curve" | "destination" }
 
 /**
  * Every check that does not need the census. Throws on the first failure, with counts and the first examples.
@@ -93,7 +93,7 @@ export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): { share
     if (hs.length < 2) continue;
     const base = hs.filter((h) => h.role === "extra"), other = hs.filter((h) => h.role !== "extra");
     if (hs.length === 2 && base.length === 1 && other.length === 1)
-      shared_pools.push({ pool: p, base_token: base[0]!.mint, other_token: other[0]!.mint, other_role: other[0]!.role as "curve" | "destination" });
+      shared_pools.push({ pool: p, base_mint: base[0]!.mint, other_mint: other[0]!.mint, other_role: other[0]!.role as "curve" | "destination" });
     else dupPools.push(`${p} (${hs.map((h) => `${h.mint} as ${h.role}`).join(", ")})`);
   }
   if (dupMints.length) throw new Error(`duplicate mints: ${listOf(dupMints)}`);

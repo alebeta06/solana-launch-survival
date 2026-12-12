@@ -61,8 +61,8 @@ test("a) a pool in two study tokens (extra of its base token, curve or destinati
   b.tokens[0] = { ...b.tokens[0]!, extra_pools: [a.tokens[3]!.curve, dest.destination!] };
   const { files, report } = combine([strip(a), strip(b)], ctxOf(a, b));
   const expected = [
-    { pool: a.tokens[3]!.curve, base_token: b.tokens[0]!.mint, other_token: a.tokens[3]!.mint, other_role: "curve" },
-    { pool: dest.destination!, base_token: b.tokens[0]!.mint, other_token: dest.mint, other_role: "destination" },
+    { pool: a.tokens[3]!.curve, base_mint: b.tokens[0]!.mint, other_mint: a.tokens[3]!.mint, other_role: "curve" },
+    { pool: dest.destination!, base_mint: b.tokens[0]!.mint, other_mint: dest.mint, other_role: "destination" },
   ].sort((x, y) => (x.pool < y.pool ? -1 : 1));
   for (const f of [files.km, files.naive, files.signals]) {
     const sp = f.meta.params.shared_pools as { n: number; pools: unknown[] };
