@@ -21,6 +21,8 @@ describe("signals table columns", () => {
     expect(heads.slice(0, 5)).toEqual(["Launchpad", "Status", "S with", "S without", "Effect"]);
     expect(heads.indexOf("Precision / recall (complete cases)")).toBeGreaterThan(heads.indexOf("Effect"));
     expect(heads).not.toContain("Recall (complete cases)");
+    // why a pair is discarded comes right after precision / recall; the descriptive 2nd horizon and the period close the table
+    expect(heads.slice(-4)).toEqual(["Precision / recall (complete cases)", "Why discarded", "2nd horizon (descriptive)", "Period"]);
     expect(heads).not.toContain("Precision (complete cases)");
   });
   it("cells: S as a percentage; a withheld S says 'fewer than <min> at risk (k)' with min from the file; effect; complete cases with k", () => {

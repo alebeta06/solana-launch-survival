@@ -117,7 +117,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
 // Main reading: S with and S without the signal (KM at the horizon) and the direction of the effect. Precision and recall are
 // secondary: they are complete cases (the tokens censored before the horizon are left out), so they say how many.
 const SIGNAL_COLS = ["Launchpad", "Status", "S with", "S without", "Effect", "Horizon", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)",
-  "Precision / recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"] as const;
+  "Precision / recall (complete cases)", "Why discarded", "2nd horizon (descriptive)", "Period"] as const;
 /** Text columns (left-aligned); the rest are numeric. "wrap" cells may break lines so the table fits a desktop column. */
 const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Effect", "Bonferroni", "Why discarded"]);
 const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision / recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"]);
@@ -176,10 +176,10 @@ function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGrou
               s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail",
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
               <span>{pct(s.precision)} / {pct(s.recall)}{cc && <span className="ci"> ({cc})</span>}</span>,
+              notTestableCell(s.discard_reason) ?? s.discard_reason ?? "",
               sec ? <span>At {horizon(sec.horizon_h)}: S with {sCell(sec.km.with, sec.km_at_risk?.with, minAtRisk)} · S without {sCell(sec.km.without, sec.km_at_risk?.without, minAtRisk)}
                 {" "}· precision {pct(sec.precision)}{secCc && <span className="ci"> ({secCc})</span>}</span> : "",
-              <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>,
-              notTestableCell(s.discard_reason) ?? s.discard_reason ?? ""];
+              <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>];
             return (
               <tr key={s.id}>
                 <td>{s.launchpad ? <LaunchpadName name={s.launchpad} /> : num(null)}</td>
