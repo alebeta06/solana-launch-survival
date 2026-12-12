@@ -88,6 +88,13 @@ serie horaria (`series.jsonl`), y el `pools/multi` del bloque (`completed_at`).
 > **7-dic:** con la unión de los censos (51.700 mints), mint/freeze activas = 0 y transferHook = 61 (0,30 %); las conclusiones de
 > descarte no cambian. (Fuente: `data/raw/rpc/census-union.summary.json`. Las líneas de arriba se dejan como se fijaron antes de ver los datos.)
 
+> **12-dic:** con la unión de los tres censos (68.613 mints, incluido el del 11-dic): **mint/freeze activas = 19 (0,03 %)**, todas de
+> meteora-dbc y todas con mint authority (freeze: 0), todas del censo del 11-dic; **transferHook = 186 (0,27 % del censo; 0,67 % de
+> meteora-dbc)**, 109 de ellos con un programa nuevo (`Aj9c…`). Con 186, transferHook ya pasaría de 30 por grupo en meteora-dbc, pero se
+> descartó el 6-dic con los datos de entonces y **sigue fuera de los tests** (decisión del 12-dic: solo descriptivo, sin análisis de
+> supervivencia; m = 12 sin cambios). Mint/freeze sigue sin variación útil para un test (19 de 68.613). Fuente:
+> `data/raw/rpc/census-union.summary.json`; detalle en `docs/chain.md` y `docs/FINDINGS.md` F1.
+
 ## 3. Comparaciones y Bonferroni
 
 - **Unidad de test = (señal, launchpad):** un log-rank por par. Los launchpads no se agregan nunca (`CLAUDE.md`), y el esquema de la
