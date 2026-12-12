@@ -25,7 +25,17 @@ const lowestRows = (rows: Row[]) => {
 
 // ---- Kaplan-Meier ------------------------------------------------------------------------------------------------
 const KM_COUNT_COLS = ["Tokens", "In KM", "No info", "Dead at T = 0"] as const;
-function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
+type HorizonPoint = Lp["horizons"][number];
+/**
+ * A withheld point (fewer than min_at_risk at risk after the horizon) says why, from the file's counts: how many are still at risk
+ * out of the tokens in KM, how many died and how many left follow-up (censored) before the horizon. Separates "few survivors" from
+ * "not followed long enough". "no data" when the file lacks a count.
+ */
+export function withheldCell(p: HorizonPoint, nInKm: number, minAtRisk: number | null): string {
+  if (minAtRisk === null) return num(null);
+  return `fewer than ${num(minAtRisk)} at risk (${kOfN(p.n_at_risk, nInKm)}) · ${num(p.events)} died, ${num(p.censored)} left follow-up before ${horizon(p.horizon_h)}`;
+}
+function HorizonTables({ lps, ci, minAtRisk }: { lps: Lp[]; ci: number | null; minAtRisk: number | null }) {
   const hs = ticksOf(lps);
   if (!hs.length) return <NoData what="Horizons" />;
   const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
@@ -39,7 +49,8 @@ function HorizonTables({ lps, ci }: { lps: Lp[]; ci: number | null }) {
             <td><LaunchpadName name={lp.launchpad} /></td>
             {[lp.n_tokens, lp.n_in_km, lp.n_no_info, lp.n_dead_T0].map((v, i) => <td key={KM_COUNT_COLS[i]} className="num" data-label={KM_COUNT_COLS[i]}>{num(v)}</td>)}
             {hs.map((h) => { const p = at(lp, h); return (
-              <td key={h} className="num" data-label={horizon(h)}><span>{pct(p?.S)}{p && !p.no_data && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</span></td>
+              <td key={h} className={p?.no_data ? "num wrap" : "num"} data-label={horizon(h)}>{p?.no_data ? <span className="withheld">{withheldCell(p, lp.n_in_km, minAtRisk)}</span>
+                : <span>{pct(p?.S)}{p && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</span>}</td>
             ); })}
           </tr>
         ))}</tbody>
@@ -62,6 +73,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
   if (!km || !v) return <NoData what="Survival curves" />;
   const sens = km.variants.filter((x) => !x.main);
   const ci = numParam(km.meta.params, "ci_level");
+  const minAtRisk = numParam(km.meta.params, "min_at_risk");
   const names = v.launchpads.map((l) => l.launchpad);
   return (
     <div className="stack">
@@ -71,7 +83,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
       <DataBlock source="coingecko" className="stack">
         <Legend names={names} />
         <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
-        <HorizonTables lps={v.launchpads} ci={ci} />
+        <HorizonTables lps={v.launchpads} ci={ci} minAtRisk={minAtRisk} />
       </DataBlock>
       {!compact && (
         <details>
@@ -92,7 +104,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
           <DataBlock source="coingecko" className="stack">
             <Legend names={s.launchpads.map((l) => l.launchpad)} />
             <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
-            <HorizonTables lps={s.launchpads} ci={ci} />
+            <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} />
           </DataBlock>
         </details>
       ))}
@@ -399,7 +411,8 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
         <li>Censoring: a token whose quiet window is not fully observed is censored at its last sustained hour (stability margin:
           {" "}{hours(p("margin_h"))}). Tokens without enough data ("no info") stay out of the curves and are counted apart.</li>
         <li>Published horizons: {hs.length ? hs.map(horizon).join(" · ") : num(null)}. With fewer than {num(p("min_at_risk"))} tokens at risk,
-          a point is published as "no data".</li>
+          a point is withheld: the table says how many are still at risk and how many died or left follow-up before the horizon, to tell
+          "few survivors" from "not followed long enough".</li>
       </ul>
       <h2>Why there is no "30-day survival"</h2>
       <p>Megafilter stops listing most pools after a few days: what it still lists at large ages is not the cohort, it is what the API keeps.</p>
@@ -427,7 +440,7 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
         <li>Signals in the pump-fun sample: the log-rank test assumes independent tokens, which a page sample is not, so a signal is
           kept only if a bootstrap that resamples whole pages gives an interval for the survival difference (with minus without) that
           excludes zero, at the Bonferroni-adjusted level. That decision uses each group's survival estimate without the minimum at
-          risk, so that a group where almost every token dies still counts; the survival values shown keep the "no data" rule.</li>
+          risk, so that a group where almost every token dies still counts; the survival values shown keep the minimum at risk.</li>
         <li>Where the usual confidence interval is undefined (no death yet, or every token dead), the interval is the exact binomial
           one on the tokens still at risk.</li>
         <li>A few pump-fun pages of the first capture were dropped for low density; the sampling fraction counts only the pages kept.
