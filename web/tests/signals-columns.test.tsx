@@ -19,16 +19,18 @@ describe("signals table columns", () => {
     const { container } = render(<SignalsView signals={parse(raw)} />);
     const heads = [...container.querySelector("table.signals")!.querySelectorAll("thead th")].map((th) => th.textContent);
     expect(heads.slice(0, 5)).toEqual(["Launchpad", "Status", "S with", "S without", "Effect"]);
-    expect(heads.indexOf("Precision (complete cases)")).toBeGreaterThan(heads.indexOf("Effect"));
-    expect(heads).toContain("Recall (complete cases)");
-    expect(heads).not.toContain("Precision");
+    expect(heads.indexOf("Precision / recall (complete cases)")).toBeGreaterThan(heads.indexOf("Effect"));
+    expect(heads).not.toContain("Recall (complete cases)");
+    expect(heads).not.toContain("Precision (complete cases)");
   });
   it("cells: S as a percentage; a withheld S says 'fewer than <min> at risk (k)' with min from the file; effect; complete cases with k", () => {
     const { container } = render(<SignalsView signals={parse(raw)} />);
     expect(cellsOf(container, "S with")).toEqual(["60.0%", "no data", "fewer than 30 at risk (29)"]);
     expect(cellsOf(container, "S without")).toEqual(["40.0%", "no data", "2.0%"]);
     expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal (log-rank)", "no data", "↓ lower with the signal (log-rank)"]);
-    expect(cellsOf(container, "Precision (complete cases)")).toEqual(["70.0% (complete cases, 12 censored excluded)", "no data", "55.0% (complete cases, 457 censored excluded)"]);
+    // one column, the k label once: "precision / recall (complete cases, k censored excluded)"
+    expect(cellsOf(container, "Precision / recall (complete cases)")).toEqual(["70.0% / 30.0% (complete cases, 12 censored excluded)", "no data / no data", "55.0% / 40.0% (complete cases, 457 censored excluded)"]);
+    for (const c of cellsOf(container, "Precision / recall (complete cases)")) expect(c.match(/complete cases/g)?.length ?? 0).toBeLessThanOrEqual(1);
   });
   it("the minimum follows the file (25 → 25); without it, or without the count, the cell is 'no data'", () => {
     expect(sCell(null, 29, 25)).toBe("fewer than 25 at risk (29)");

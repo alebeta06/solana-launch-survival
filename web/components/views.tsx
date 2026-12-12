@@ -117,10 +117,10 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
 // Main reading: S with and S without the signal (KM at the horizon) and the direction of the effect. Precision and recall are
 // secondary: they are complete cases (the tokens censored before the horizon are left out), so they say how many.
 const SIGNAL_COLS = ["Launchpad", "Status", "S with", "S without", "Effect", "Horizon", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)",
-  "Precision (complete cases)", "Recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"] as const;
+  "Precision / recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"] as const;
 /** Text columns (left-aligned); the rest are numeric. "wrap" cells may break lines so the table fits a desktop column. */
 const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Effect", "Bonferroni", "Why discarded"]);
-const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"]);
+const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision / recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"]);
 type SignalRow = SignalsFile["signals"][number];
 /** S of one group, or "fewer than <min> at risk (k)" when the file withholds it; "no data" when the file lacks the count. */
 export function sCell(S: number | null | undefined, atRisk: number | undefined, minAtRisk: number | null): string {
@@ -175,8 +175,7 @@ function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGrou
               <span>{pValue(s.logrank.p)}{s.logrank_assumes_independence && <span className="ci"> (assumes independent tokens)</span>}</span>,
               s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail",
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
-              <span>{pct(s.precision)}{cc && <span className="ci"> ({cc})</span>}</span>,
-              pct(s.recall),
+              <span>{pct(s.precision)} / {pct(s.recall)}{cc && <span className="ci"> ({cc})</span>}</span>,
               sec ? <span>At {horizon(sec.horizon_h)}: S with {sCell(sec.km.with, sec.km_at_risk?.with, minAtRisk)} · S without {sCell(sec.km.without, sec.km_at_risk?.without, minAtRisk)}
                 {" "}· precision {pct(sec.precision)}{secCc && <span className="ci"> ({secCc})</span>}</span> : "",
               <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>,

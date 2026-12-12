@@ -43,7 +43,7 @@ describe("data-label on stackable tables", () => {
     let rowsSeen = 0;
     for (const t of tables) {
       const cols = t.querySelectorAll("thead th").length;
-      expect(cols).toBe(16);
+      expect(cols).toBe(15);
       expect([...t.querySelectorAll("thead th")].map((th) => th.textContent)).not.toContain("Signal");
       for (const tb of t.querySelectorAll("tbody")) {
         const groups = tb.querySelectorAll("tr.group");
