@@ -1,5 +1,5 @@
 // Real layout at 375 px (headless Chromium): the nav wraps instead of hiding links in a scroll, and a stacked signals table does not
-// let its card scroll sideways into empty space (the visually-hidden header must not widen it).
+// let its card scroll sideways (text in cells that wrap, e.g. "no data / no data" or the 2nd-horizon sentence, breaks lines).
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -27,6 +27,20 @@ describe.skipIf(!BIN)(`layout at 375 px (chromium: ${BIN ?? "not found, skipped"
       expect(r.links.length).toBe(7);
       for (const l of r.links) { expect(l.left, l.text).toBeGreaterThanOrEqual(0); expect(l.right, l.text).toBeLessThanOrEqual(r.vw); }
       expect(r.navScroll).toBeLessThanOrEqual(r.navClient);
+      expect(r.doc).toBeLessThanOrEqual(r.vw);
+    } finally { p.close(); }
+  }, 30_000);
+
+  it("signals: no stacked table card scrolls sideways (text in wrapping cells breaks lines)", async () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "signals.json"), "utf8"));
+    const html = renderToStaticMarkup(<main style={{ padding: "0 20px" }}><SignalsView signals={SCHEMAS.signals.parse(raw)} /></main>);
+    const p = await openPage(BIN!, page(html), 375);
+    try {
+      const r = await p.evaluate<{ wraps: { scroll: number; client: number }[]; doc: number; vw: number }>(`(() => ({ vw: innerWidth,
+        doc: document.documentElement.scrollWidth,
+        wraps: [...document.querySelectorAll("table.stackable")].map((t) => ({ scroll: t.parentElement.scrollWidth, client: t.parentElement.clientWidth })) }))()`);
+      expect(r.wraps.length).toBeGreaterThan(0);
+      for (const w of r.wraps) expect(w.scroll).toBeLessThanOrEqual(w.client);
       expect(r.doc).toBeLessThanOrEqual(r.vw);
     } finally { p.close(); }
   }, 30_000);
