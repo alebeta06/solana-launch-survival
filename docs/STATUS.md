@@ -42,9 +42,14 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **KM en la web**: un punto retenido dice "fewer than 30 at risk (k of n) · d died, c left follow-up before h" (MIN_AT_RISK sin cambios).
 - **Censo unido** (68.613 mints) en chain.md, F1 y signals-plan; **F2**: reservas imposibles de CoinGecko y el destino de meteora-dbc
   como polvo.
-- **Dry-run** `publish.ts --lotes 1,2`: pasa todas las comprobaciones (commit `51c7bfa`, árbol limpio). **Pendiente: tu aprobación
-  para `--write`** y decidir los dos puntos abiertos (motivos de `excluded_before_testing` y el sentido en vol_h0_high@meteora-dbc).
-- `npm test` **223 de 223**; web **166 de 166**. Mutaciones: 5 + 1 (pool), 8 (señales), 6 + 2 (tabla web), 5 (KM web), 6 (`by_lote`),
+- **Cruce de curvas** (`effect.crosses`): primera hora en (landmark, horizonte] en que S_con − S_sin cambia de signo, solo con ≥ 30 en
+  riesgo en los dos grupos; P1 no cruza nunca. Salen 2 de 12: vol_h0_high@meteora-dbc (+39 h) y vol_h0_high@bags-fm (+8 h). La web lo
+  dice en la celda del efecto, con la fuente (log-rank o page bootstrap ΔS).
+- **Motivos de `excluded_before_testing`** de transfer_hook y mint/freeze: la decisión (6-dic, censo del 4-dic: 56 hooks, 0 activas) y la
+  unión (186 y 19 de 68.613), contados desde los ficheros. **Nota de `by_lote`**: vol_h0_high usa la mediana de cada lote.
+- **Dry-run** `publish.ts --lotes 1,2`: pasa todas las comprobaciones (commit `237dbd7`, árbol limpio). **Pendiente: tu aprobación
+  para `--write`.**
+- `npm test` **230 de 230**; web **167 de 167**. Mutaciones del cruce 8 + 5 (web), motivos 8, nota 2: todas detectadas. Mutaciones: 5 + 1 (pool), 8 (señales), 6 + 2 (tabla web), 5 (KM web), 6 (`by_lote`),
   6 (Métodos), todas detectadas tras añadir los tests que faltaban.
 
 ## 11-dic: robustez de la descarga nocturna (0 llamadas)
