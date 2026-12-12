@@ -136,12 +136,13 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const km = SCHEMAS.km.parse(buildKm(union, { ...base, query, params: { ...common } }));
   const naive = SCHEMAS.naive.parse(buildNaive(lotes.map((l) => ({ lote: l.lote, label: naiveLabel(l.lote), tokens: canonical(l.tokens) })), ctx.megafilter,
     { ...base, query: `${note}one confusion set per batch (never pooled): data/derived/{${names}}/tokens.jsonl, reserve of the same pass`, params: { ...common } }));
-  const signals = SCHEMAS.signals.parse(buildSignals(union, signalInputs(union, series, byMint),
+  const signalsUnion = buildSignals(union, signalInputs(union, series, byMint),
     excludedBeforeTesting(ctx.census.rows, ctx.census.files, ctx.spikeF, ctx.q2Datum), {
       ...base, query: `${query} + series hour 0 + pools/multi completed_at + on-chain census (${ctx.census.files.join(", ")})`,
       params: { ...common, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H }, min_group: MIN_GROUP, m: M_TESTS,
         page_bootstrap: { ...SIGNAL_BOOTSTRAP, launchpads: ["pump-fun"] }, pairs: SIGNAL_DEFS.map((d) => ({ id: d.id, question: d.question, launchpads: d.launchpads })),
-        plan: "docs/signals-plan.md" } }));
+        plan: "docs/signals-plan.md" } });
+  const signals = SCHEMAS.signals.parse(lotes.length > 1 ? { ...signalsUnion, by_lote: signalsByLote(lotes, signalsUnion, series, byMint) } : signalsUnion);
   const chain = SCHEMAS.chain.parse(buildChain(ctx.census.rows, ctx.contrastF.rows, {
     ...base, query: `getMultipleAccounts (Helius, jsonParsed) of every mint in the cohort snapshots: ${ctx.census.files.join(", ")}; contrast (b): ${ctx.contrastF.source} vs the census`,
     params: { census_files: ctx.census.files, contrast_source: ctx.contrastF.source, includes_pilot_mints: true, code: ctx.code } }));
@@ -160,6 +161,25 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
     chain: { n: chain.meta.n, slot_range: chain.slot_range },
   };
   return { files: { km, naive, signals, chain }, report };
+}
+
+/**
+ * DESCRIPTIVE table of the signals by lote: the same builder on each lote's rows alone (its own landmark median, its own page
+ * bootstrap), then the union's published tests. Shows whether an effect holds across weekly cohorts; never a test (m unchanged).
+ */
+export function signalsByLote(lotes: readonly LoteInput[], union: SignalsFile, series: ReadonlyMap<string, SeriesLine>, byMint: ReadonlyMap<string, CensusRow>) {
+  const meta = { schema_version: 1 as const, generated_at: union.meta.generated_at, generator: union.meta.generator, query: "by lote", params: {} };
+  const sorted = [...lotes].sort((x, y) => x.lote.localeCompare(y.lote)); // the table never depends on the order of --lotes
+  const runs = [...sorted.map((l) => { const ts = canonical(l.tokens); return { lote: l.lote, file: buildSignals(ts, signalInputs(ts, series, byMint), [], meta) }; }),
+    { lote: "union", file: union }];
+  return {
+    note: "descriptive: each lote alone and the union, same builder; the tests are the union's (signals), and these rows do not count in m",
+    lotes: runs.map((r) => r.lote),
+    rows: union.signals.map((s) => ({ id: s.id, per: runs.map((r) => {
+      const e = r.file.signals.find((x) => x.id === s.id)!;
+      return { lote: r.lote, status: e.status, p: e.logrank.p, n: e.n, effect: e.effect?.direction ?? null };
+    }) })),
+  };
 }
 
 // ---- I/O ---------------------------------------------------------------------------------------------------------

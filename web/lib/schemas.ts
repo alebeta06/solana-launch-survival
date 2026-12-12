@@ -109,8 +109,21 @@ export const SignalsFile = z.object({
   signals: z.array(Signal),
   /** Candidates dropped BEFORE any test (no variance, no data, leakage, too rare): methodology, not counted in signals_tested. */
   excluded_before_testing: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), reason: z.string().min(1), datum: z.string() })).optional(),
+  /** DESCRIPTIVE: the same pairs computed on each lote alone and on the union (the tests are the union's, in `signals`). Not tests:
+   *  they do not count in signals_tested. Only when more than one lote is published. */
+  by_lote: z.object({
+    note: z.string().min(1),
+    lotes: z.array(z.string().min(1)).min(3),
+    rows: z.array(z.object({ id: z.string().min(1), per: z.array(z.object({ lote: z.string().min(1), status: z.enum(["kept", "discarded"]), p: prob.nullable(),
+      n: int, effect: z.enum(["higher", "lower", "none"]).nullable() })) })),
+  }).optional(),
 }).refine((f) => f.multiple_testing.signals_tested === f.signals.length,
   { message: "signals_tested must equal the number of published signals (discarded included)" })
+  .refine((f) => !f.by_lote || f.by_lote.lotes.at(-1) === "union" && f.by_lote.rows.every((r) => {
+    const s = f.signals.find((x) => x.id === r.id), u = r.per.find((x) => x.lote === "union");
+    return r.per.map((x) => x.lote).join() === f.by_lote!.lotes.join() && !!s && !!u && u.status === s.status && u.p === s.logrank.p;
+  }) && f.by_lote.rows.length === f.signals.length,
+  { message: "by_lote: one row per published signal, one entry per lote and 'union' last; the union entry is the published test" })
   .refine((f) => f.signals.length === 0 ||
     Math.abs(f.multiple_testing.bonferroni_threshold - f.multiple_testing.alpha / f.multiple_testing.signals_tested) < 1e-12,
   { message: "bonferroni_threshold = alpha / signals_tested" });

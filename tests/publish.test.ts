@@ -8,6 +8,7 @@ import { canonical, combine, main, type Context, type LoteInput } from "../scrip
 import { ruleParams } from "../scripts/pipeline/lib/findings-out.js";
 import { MARGIN_H, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import type { CensusRow } from "../scripts/pipeline/lib/signals-out.js";
+import { SCHEMAS } from "../web/lib/schemas.js";
 
 const LPS = ["pump-fun", "meteora-dbc", "bags-fm"] as const;
 const RULE = { ...ruleParams, margin_h: MARGIN_H };
@@ -101,6 +102,38 @@ test("a) a cohort in two lotes fails; the test lote is never combined with anoth
   assert.throws(() => combine([strip(a), { ...strip(b), lote: "test" }], ctxOf(a, b)), /test lote is never combined/);
   assert.throws(() => combine([strip(a), { ...strip(b), lote: "rehearsal" }], ctxOf(a, b)), /rehearsal lote is never combined/);
   assert.throws(() => combine([{ ...strip(a), lote: "rehearsal" }, strip(b)], ctxOf(a, b)), /rehearsal lote is never combined/);
+});
+
+// ---- signals by lote (descriptive) ------------------------------------------------------------------------------
+test("signals by_lote: each lote alone (as publishing it alone gives) then the union's published tests; not with one lote; order-free", () => {
+  const a = A(), b = B();
+  const both = combine([strip(a), strip(b)], ctxOf(a, b)).files.signals;
+  const alone = { a: combine([strip(a)], ctxOf(a)).files.signals, b: combine([strip(b)], ctxOf(b)).files.signals };
+  assert.equal(alone.a.by_lote, undefined);
+  const bl = both.by_lote!;
+  assert.deepEqual(bl.lotes, ["a", "b", "union"]);
+  assert.equal(bl.rows.length, both.signals.length);
+  assert.equal(both.multiple_testing.signals_tested, both.signals.length); // by_lote is not counted in m
+  for (const r of bl.rows) {
+    const [ea, eb, eu] = r.per;
+    for (const [e, f] of [[ea, alone.a], [eb, alone.b], [eu, both]] as const) {
+      const s = f.signals.find((x) => x.id === r.id)!;
+      assert.deepEqual(e, { lote: e!.lote, status: s.status, p: s.logrank.p, n: s.n, effect: s.effect?.direction ?? null });
+    }
+  }
+  assert.ok(bl.rows.some((r) => new Set(r.per.map((x) => x.p)).size > 1), "the fixture must tell the lotes apart");
+  assert.deepEqual(combine([strip(b), strip(a)], ctxOf(a, b)).files.signals.by_lote, bl);
+});
+
+test("signals by_lote: the schema refuses a union row that is not the published test, or a missing pair", () => {
+  const a = A(), b = B();
+  const f = combine([strip(a), strip(b)], ctxOf(a, b)).files.signals;
+  const tamper = (fn: (x: typeof f) => void) => { const x = structuredClone(f); fn(x); return SCHEMAS.signals.safeParse(x).success; };
+  assert.equal(tamper(() => {}), true);
+  assert.equal(tamper((x) => { const u = x.by_lote!.rows[0]!.per.at(-1)!; u.status = u.status === "kept" ? "discarded" : "kept"; }), false);
+  assert.equal(tamper((x) => { x.by_lote!.rows[0]!.per.at(-1)!.p = 0.5; }), false);
+  assert.equal(tamper((x) => { x.by_lote!.rows.pop(); }), false);
+  assert.equal(tamper((x) => { x.by_lote!.rows[0]!.per.pop(); }), false);
 });
 
 // ---- b) union = all rows derived together ------------------------------------------------------------------------
