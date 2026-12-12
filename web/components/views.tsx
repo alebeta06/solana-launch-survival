@@ -396,6 +396,30 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
 }
 
 // ---- Methodology (values from the files' params; never typed here) -----------------------------------------------
+type ByLote = NonNullable<SignalsFile["by_lote"]>;
+const loteName = (l: string) => (l === "union" ? "all batches" : `batch ${l}`);
+const pValue = (p: number | null) => (p === null ? num(null) : p < 1e-4 ? "< 0.0001" : num(p, 4));
+const ARROW = { higher: "↑", lower: "↓", none: "=" } as const;
+/** Pairs the limitations paragraph cites as examples; what it says about them is read from by_lote. */
+export const UNSTABLE_EXAMPLES = ["token2022@raydium-launchlab", "transfer_fee@meteora-dbc"] as const;
+/** "batch 1 kept (lower), batch 2 kept (higher), all batches discarded", from the file. */
+export function byLoteSummary(b: ByLote | undefined, id: string): string {
+  const r = b?.rows.find((x) => x.id === id);
+  return r ? r.per.map((x) => `${loteName(x.lote)} ${x.status}${x.effect ? ` (${x.effect})` : ""}`).join(", ") : num(null);
+}
+function ByLoteTable({ b }: { b: ByLote }) {
+  return (
+    <TableWrap><table className="stackable by-lote">
+      <thead><tr><th>Pair</th>{b.lotes.map((l) => <th key={l}>{loteName(l)}</th>)}</tr></thead>
+      <tbody>{b.rows.map((r) => (
+        <tr key={r.id}><td>{r.id}</td>{r.per.map((x) => (
+          <td key={x.lote} data-label={loteName(x.lote)}>{x.status}, p {pValue(x.p)}{x.effect && ` ${ARROW[x.effect]}`}<span className="ci"> n = {num(x.n)}</span></td>
+        ))}</tr>
+      ))}</tbody>
+    </table></TableWrap>
+  );
+}
+
 export function MethodologyView({ km, naive, signals }: { km: KmFile | null; naive: NaiveFile | null; signals?: SignalsFile | null }) {
   const v = mainVariant(km);
   const p = (k: string) => numParam(km?.meta.params, k);
@@ -428,6 +452,11 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
           ))}</tbody>
         </table></TableWrap></DataBlock>
       ) : <NoData />}
+      <h2>Signals by batch (descriptive)</h2>
+      <p>The tests are run once, on all batches together (the signals page). Here each pair is repeated on each weekly batch alone, to
+        show whether an effect holds from one cohort to the next. These are not tests and do not count in the number of tests.
+        ↑ / ↓: survival higher / lower with the signal.</p>
+      {signals?.by_lote ? <DataBlock source="coingecko"><ByLoteTable b={signals.by_lote} /></DataBlock> : <NoData />}
       <h2>What this study cannot tell you</h2>
       <ul>
         <li>Why a token dies: we measure when trading stops, not the cause.</li>
@@ -446,6 +475,10 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
         <li>A few pump-fun pages of the first capture were dropped for low density; the sampling fraction counts only the pages kept.
           This may bias that capture slightly.</li>
         <li>Censoring at the last activity brings censoring close to the event (possible informative censoring).</li>
+        {/* The claim and its examples stand only on the by-batch table: without it, no claim and no example ids. */}
+        <li data-unstable>{signals?.by_lote ? <>Signal effects are not stable across weekly cohorts.{" "}
+          {UNSTABLE_EXAMPLES.map((id) => `${id}: ${byLoteSummary(signals.by_lote, id)}`).join(". ")}. The published decision is the one on
+          all batches together; the table above shows every pair by batch.</> : <>Stability of signal effects across weekly cohorts: {num(null)}.</>}</li>
       </ul>
     </div>
   );

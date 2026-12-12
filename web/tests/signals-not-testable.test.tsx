@@ -20,7 +20,8 @@ function file(minGroup: number | undefined) {
     { ...base, id: "nt@pump-fun", label: "Not testable signal", launchpad: "pump-fun", n: 50, n_positive: 2, discard_reason: "not testable: 2 with the signal and 48 without (minimum 30 in each group); 3 without data" },
   ];
   const signals = [...raw.signals, ...extra];
-  return SCHEMAS.signals.parse({ ...raw, meta: { ...raw.meta, params: { ...raw.meta.params, ...(minGroup === undefined ? {} : { min_group: minGroup }) } },
+  const { by_lote: _byLote, ...rest } = raw; // extra rows have no by-lote row: the table by batch is not what this test is about
+  return SCHEMAS.signals.parse({ ...rest, meta: { ...raw.meta, params: { ...raw.meta.params, ...(minGroup === undefined ? {} : { min_group: minGroup }) } },
     signals, multiple_testing: { ...raw.multiple_testing, signals_tested: signals.length, bonferroni_threshold: raw.multiple_testing.alpha / signals.length } });
 }
 

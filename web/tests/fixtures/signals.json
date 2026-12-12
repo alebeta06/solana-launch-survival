@@ -113,5 +113,93 @@
     "o_minus_e": 2.5
    }
   }
- ]
+ ],
+ "by_lote": {
+  "note": "SYNTHETIC: descriptive by lote",
+  "lotes": [
+   "1",
+   "2",
+   "union"
+  ],
+  "rows": [
+   {
+    "id": "s1",
+    "per": [
+     {
+      "lote": "1",
+      "status": "kept",
+      "p": 0.001,
+      "n": 200,
+      "effect": "lower"
+     },
+     {
+      "lote": "2",
+      "status": "discarded",
+      "p": 0.3,
+      "n": 300,
+      "effect": "higher"
+     },
+     {
+      "lote": "union",
+      "status": "kept",
+      "p": 0.04,
+      "n": 500,
+      "effect": "higher"
+     }
+    ]
+   },
+   {
+    "id": "s2",
+    "per": [
+     {
+      "lote": "1",
+      "status": "kept",
+      "p": 0.001,
+      "n": 200,
+      "effect": "lower"
+     },
+     {
+      "lote": "2",
+      "status": "discarded",
+      "p": 0.3,
+      "n": 300,
+      "effect": "higher"
+     },
+     {
+      "lote": "union",
+      "status": "discarded",
+      "p": null,
+      "n": 500,
+      "effect": null
+     }
+    ]
+   },
+   {
+    "id": "s3",
+    "per": [
+     {
+      "lote": "1",
+      "status": "kept",
+      "p": 0.001,
+      "n": 200,
+      "effect": "lower"
+     },
+     {
+      "lote": "2",
+      "status": "discarded",
+      "p": 0.3,
+      "n": 300,
+      "effect": "higher"
+     },
+     {
+      "lote": "union",
+      "status": "kept",
+      "p": 0.04,
+      "n": 500,
+      "effect": "lower"
+     }
+    ]
+   }
+  ]
+ }
 }

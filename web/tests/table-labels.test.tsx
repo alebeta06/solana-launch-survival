@@ -71,6 +71,7 @@ describe("data-label on stackable tables", () => {
     const { container } = render(<MethodologyView km={SCHEMAS.km.parse(fx("km"))} naive={SCHEMAS.naive.parse(fx("naive"))} signals={SCHEMAS.signals.parse({ ...fx("signals"),
       excluded_before_testing: [{ id: "a", label: "Candidate A", reason: "why A", datum: "1 of 2" }, { id: "b", label: "Candidate B", reason: "why B", datum: "" }] })} />);
     expect(container.querySelectorAll("table.excluded").length).toBe(1);
-    expect(checkLabels(container)).toBe(1);
+    expect(container.querySelectorAll("table.by-lote").length).toBe(1); // signals by batch (descriptive)
+    expect(checkLabels(container)).toBe(2);
   });
 });
