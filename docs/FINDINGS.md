@@ -129,6 +129,25 @@ los otros pools del token.
 1. Que el conteo por edad se mantenga en otros días de calendario. Es una sola lectura, y el ritmo de lanzamientos cambia de un día a otro.
 2. Por qué meteora-dbc no es monótona entre 7 y 14 d.
 
+### Lotes 1 y 2 de la descarga final (11 y 12-dic): calidad de `reserve_in_usd` (añadido el 12-dic, pendiente de revisión)
+
+Fuente: `data/derived/{1,2}/tokens.jsonl` (`reserve`, del `pools/multi` de la misma pasada que el OHLCV) y los raw de
+`data/raw/pipeline/graduation/`. 0 llamadas. **No se ha borrado ni corregido ningún valor**: las matrices de `naive.json` los usan tal
+como vienen de CoinGecko.
+
+| Cifra | Etiqueta | Evidencia |
+|---|---|---|
+| **Reservas imposibles.** Lote 1: el destino de meteora-dbc del token `AL4TFAJQ1hYwT6GkvEesEVujsva2xgMd4yLLWQNibqoV`, pool `BebSSzHSx49n1KDvVWKFtVAStXEVK1AD15twyhjbDCX5` (`UՏDΤ / USDC`, meteora-damm-v2), tiene `reserve_in_usd` = **$26.814.112.304** mientras su `fdv_usd` es $0,41 y su `volume_usd.h24` es 0. Lote 2: el destino del token `Es9u3HmpJ9wYShXV3d6511oRpBVNaTfkwGR62o4yNYB`, pool `Fx11DnJC5gMyo9fgbSc2HcXnM8EzdfsCUdLhS3PFXvpH` (`ՍՏⅮТ / USDC`, meteora-damm-v2), **$508.556.371**, con `fdv_usd` $3,71 y volumen 24 h 0. Los dos tokens están muertos por la regla (T = 29 y T = 2). | [medido] | `pipeline/graduation/2026-12-11T14-40-51-738Z_6411_…pools_multi…json`, `data[13]`; `pipeline/graduation/2026-12-12T11-13-03-833Z_39128_…pools_multi…json`, `data[24]` (rutas relativas a `data/raw/`). |
+| **No son los únicos**: 13 tokens de los dos lotes tienen alguna reserva > $10 millones (curva o destino): lote 1, 5 (meteora-dbc 2, stonkfun 2, raydium-launchlab 1); lote 2, 8 (meteora-dbc 5, incluidos los dos de ~$508 millones; letsbonk-fun 2; raydium-launchlab 1). 12 están muertos por la regla; el otro (`61mL8KV6fTx8r5wvSU4SdCNY1FJHTjDwxMb1gSG9bkYi`, meteora-dbc, curva con $508.100.072) está censurado y activo ahora. | [medido] | `tokens.jsonl` → `reserve.curve_usd`, `reserve.destination_usd`, `status`. |
+| **El destino de meteora-dbc es polvo.** Lote 1: 10.216 de los 11.642 tokens de meteora-dbc en la KM están graduados, y la reserva de su destino tiene **mediana $0,71** (p25 $0,04, p75 $1,19); 6.494 tienen < $1 y 10.168 < $100. Lote 2: 13.558 graduados, mediana **$0,45** (p25 $0,02, p75 $0,93); 10.631 < $1 y 13.418 < $100. En los dos lotes, ninguno tiene la reserva del destino a $0. | [medido] | `tokens.jsonl` (meteora-dbc, muertos o censurados, con `destination` y `reserve.destination_usd`). |
+| **Consecuencia en la matriz**: con la reserva "curva + destino" y el umbral > $0, meteora-dbc sale "vivo por reserva" en **11.641 de 11.641** (lote 1) y **16.085 de 16.086** (lote 2); solo con la curva, 1.848 y 3.026. | [medido] | `naive.json` (dry-run de `publish.ts`), conjuntos "curve + destination reserve" y "curve reserve". |
+
+- [inferido] En meteora-dbc, el umbral > $0 con el destino no distingue nada: cualquier destino con polvo cuenta como vivo. El umbral
+  ≥ $100 es el que dice algo. No hay que publicar la fila "> $0, curva + destino" de meteora-dbc sin esta nota.
+- [inferido] Los dos pools con reservas imposibles tienen nombres que imitan "USDT" con caracteres de otros alfabetos y están emparejados
+  con USDC. Una reserva de miles de millones con un fdv de menos de $4 es incoherente dentro de la misma respuesta. No sabemos cómo calcula
+  CoinGecko ese `reserve_in_usd`: la causa está sin verificar.
+
 ---
 
 ## F3 · `tokens/multi?include=top_pools` devuelve un solo pool por token (prueba H-TM, 2026-12-06)
