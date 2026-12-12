@@ -1,4 +1,4 @@
-# STATUS — 2026-12-11 (robustez de la descarga nocturna tras las caídas del lote 1; sesiones del 9 y del 7 al 8-dic, abajo)
+# STATUS — 2026-12-12 (lotes 1 y 2 completos; diagnóstico y cambios previos a publicar; sesiones del 11, 9 y 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,25 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 12-dic: diagnóstico de los lotes 1 y 2 y cambios antes de publicar (0 llamadas; `data/findings/` sin escribir)
+
+- **Lotes 1 y 2 descargados y derivados** (`data/derived/1`, `data/derived/2`): 67.842 tokens (28.470 + 39.372), 7 `unobserved` (2 por 408
+  en el lote 1, 5 por 404 de destino en el lote 2).
+- **Pool compartido** (decisión: opción a): `publish.ts` admite un pool en dos tokens solo si es el pool extra de su token base y la
+  curva o el destino del otro token del estudio, y lo publica en `meta.params.shared_pools`. Hay 1: `8r98…` (`TENDIES / NUG`, 7xJy y EwT5).
+- **Señales**: columnas principales S_con / S_sin (`km_at_risk`) y sentido del efecto (O − E; en pump-fun, `diff_S`); precisión y
+  recall pasan a secundarias, con "complete cases, k censored excluded" (`excluded_censored`). Nota de método en signals-plan (decisión 11).
+  No cambia ningún test: 7 de 12 se mantienen.
+- **`by_lote`** en `signals.json`: las 12 señales por lote y en la unión (descriptivo, fuera de m), con su tabla en Métodos y el punto
+  de Limitations sobre la inestabilidad entre cohortes.
+- **KM en la web**: un punto retenido dice "fewer than 30 at risk (k of n) · d died, c left follow-up before h" (MIN_AT_RISK sin cambios).
+- **Censo unido** (68.613 mints) en chain.md, F1 y signals-plan; **F2**: reservas imposibles de CoinGecko y el destino de meteora-dbc
+  como polvo.
+- **Dry-run** `publish.ts --lotes 1,2`: pasa todas las comprobaciones (commit `51c7bfa`, árbol limpio). **Pendiente: tu aprobación
+  para `--write`** y decidir los dos puntos abiertos (motivos de `excluded_before_testing` y el sentido en vol_h0_high@meteora-dbc).
+- `npm test` **223 de 223**; web **166 de 166**. Mutaciones: 5 + 1 (pool), 8 (señales), 6 + 2 (tabla web), 5 (KM web), 6 (`by_lote`),
+  6 (Métodos), todas detectadas tras añadir los tests que faltaban.
 
 ## 11-dic: robustez de la descarga nocturna (0 llamadas)
 
