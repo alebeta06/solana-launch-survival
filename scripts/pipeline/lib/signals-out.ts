@@ -108,6 +108,25 @@ const sOf = (s: SurvivalAt) => (s.noData ? null : s.S);
 const atRiskOf = (s: SurvivalAt) => s.atRiskRows;
 /** Sign of a difference as the direction of S with the signal vs without: > 0 higher, < 0 lower. */
 const direction = (x: number): "higher" | "lower" | "none" => (x > 0 ? "higher" : x < 0 ? "lower" : "none");
+/**
+ * First hour at which S_with − S_without changes sign (zeros ignored), walking whole hours in (landmark, horizon], i.e. 1..horizon on
+ * the pair's time scale (P2: hours since the landmark; P1: since creation, so with its 1 h horizon P1 never crosses: hour 0, the deaths
+ * at T = 0, is not part of the walk), ONLY at hours where both groups have ≥ minAtRisk rows at risk after that hour (the "no data"
+ * rule: no S it withholds is ever used). No minimum |ΔS|. null = no change of sign. (Decision of 12-dic, option b.)
+ */
+export function crossingHour(withRows: readonly { T: number; event: 0 | 1 }[], withoutRows: readonly { T: number; event: 0 | 1 }[],
+  horizon: number, minAtRisk = MIN_AT_RISK): { first_h: number } | null {
+  const kw = kaplanMeier(withRows).steps, kn = kaplanMeier(withoutRows).steps;
+  let prev = 0;
+  for (let h = 1; h <= horizon; h++) {
+    if (withRows.filter((r) => r.T > h).length < minAtRisk || withoutRows.filter((r) => r.T > h).length < minAtRisk) continue;
+    const d = sAt(kw, h) - sAt(kn, h), sign = d > 0 ? 1 : d < 0 ? -1 : 0;
+    if (sign === 0) continue;
+    if (prev !== 0 && sign !== prev) return { first_h: h };
+    prev = sign;
+  }
+  return null;
+}
 /** Log-rank O − E of the "with" group (groups are passed as { with, without }): < 0 = fewer deaths than expected. */
 export function oMinusEWith(lr: { groups: string[]; observed: number[]; expected: number[] }): number {
   const i = lr.groups.indexOf("with");
@@ -185,6 +204,8 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
     } else if (!keep && testable) {
       entry.discard_reason = lr ? `log-rank p = ${fmt(lr.p)} ≥ Bonferroni threshold ${fmt(thr)}` : "log-rank undefined (no event in the pair)";
     }
+    // Do the curves cross before the horizon? (shown next to the direction; a crossing makes a whole-curve direction partial)
+    if (entry.effect) entry.effect.crosses = crossingHour(known.filter((r) => r.signals[def.id] === 1), known.filter((r) => r.signals[def.id] === 0), horizon);
     if (!testable) entry.discard_reason = `not testable: ${nWith} with the signal and ${nWithout} without (minimum ${MIN_GROUP} in each group)`
       + (main.n_missing_signal ? `; ${main.n_missing_signal} without data` : "");
     if (keep) { entry.status = "kept"; entry.discard_reason = null; }

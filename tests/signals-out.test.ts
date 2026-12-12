@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { clusterBootstrapDiffS, rng } from "../src/survival/bootstrap.js";
+import { clusterBootstrapDiffS, rng, sAt } from "../src/survival/bootstrap.js";
+import { kaplanMeier } from "../src/survival/km.js";
 import { ALPHA, checkSamplingFractions } from "../scripts/pipeline/lib/findings-out.js";
-import { buildChain, buildSignals, graduated1hOf, M_TESTS, q1q2Overlap, signalInputs, signalValues, token2022Of, transferFeeOf,
+import { buildChain, buildSignals, crossingHour, graduated1hOf, M_TESTS, q1q2Overlap, signalInputs, signalValues, token2022Of, transferFeeOf,
   type CensusRow, type SignalInputs } from "../scripts/pipeline/lib/signals-out.js";
 import { excludedBeforeTesting, loadCensus, main as deriveSignals, q2OverlapDatum } from "../scripts/pipeline/derive-signals.js";
 import os from "node:os";
@@ -190,9 +191,65 @@ test("effect: sign of −(O − E) of the 'with' group; flipping the groups flip
   assert.ok(Math.abs(down.effect!.o_minus_e! + up.effect!.o_minus_e!) < 1e-9);
   const pf = pairWith("pump-fun", true, 40, true);
   const pfUp = byId(buildSignals(pf.ts, pf.inputs, [], meta), "token2022@pump-fun");
-  assert.deepEqual(pfUp.effect, { direction: "higher", source: "page_bootstrap_diff_S", o_minus_e: null });
+  assert.deepEqual(pfUp.effect, { direction: "higher", source: "page_bootstrap_diff_S", o_minus_e: null, crosses: null });
   assert.ok(pfUp.cluster_bootstrap!.diff_S! > 0);
   assert.equal(byId(buildSignals(pf.ts, flip(pf.inputs), [], meta), "token2022@pump-fun").effect!.direction, "lower");
+  const small = pairWith("meteora-dbc", true, 20);
+  assert.equal(byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc").effect, null);
+});
+
+/** Rows of one group: [count, T, event] blocks. */
+const rowsOf = (...blocks: [number, number, 0 | 1][]) => blocks.flatMap(([n, T, event]) => Array.from({ length: n }, () => ({ T, event })));
+// with: 20 die at 2, 80 die at 200. without: 5 die at 3, 60 at 10, 35 at 200. S_with − S_without: 0 at h = 1, < 0 at 2–9, > 0 from 10.
+const CW = rowsOf([20, 2, 1], [80, 200, 1]), CN = rowsOf([5, 3, 1], [60, 10, 1], [35, 200, 1]);
+
+test("crossing: P2 crosses at the first hour where S_with − S_without changes sign (zeros ignored)", () => {
+  assert.deepEqual(crossingHour(CW, CN, 167), { first_h: 10 });
+  // the walk stops at the horizon: a change after it is not a crossing
+  assert.equal(crossingHour(CW, CN, 9), null);
+});
+
+test("crossing: hours where either group has fewer than min_at_risk at risk are skipped", () => {
+  // after h = 10 the 'without' group has 35 at risk: with a minimum of 36 every hour from 10 on is skipped → no crossing
+  assert.equal(crossingHour(CW, CN, 167, 36), null);
+  assert.deepEqual(crossingHour(CW, CN, 167, 35), { first_h: 10 });
+  // the same on the 'with' side (swap the groups: the sign flips, the skipping does not depend on which group is short)
+  assert.equal(crossingHour(CN, CW, 167, 36), null);
+  assert.deepEqual(crossingHour(CN, CW, 167, 35), { first_h: 10 });
+});
+
+test("crossing: curves that never change sign give null", () => {
+  assert.equal(crossingHour(rowsOf([10, 2, 1], [90, 200, 1]), rowsOf([40, 2, 1], [60, 200, 1]), 167), null);
+  // − at hours 2–3, exactly 0 at hours 4–5, − again from 6: touching zero is not a change of sign
+  const tw = rowsOf([10, 2, 1], [25, 6, 1], [65, 200, 1]), tn = rowsOf([10, 4, 1], [20, 7, 1], [70, 200, 1]);
+  assert.equal(sAt(kaplanMeier(tw).steps, 4) - sAt(kaplanMeier(tn).steps, 4), 0);
+  assert.equal(crossingHour(tw, tn, 167), null);
+});
+
+test("crossing: P1 never crosses (its walk is (0, 1]), even when hour 0 would change the sign", () => {
+  // with: 2 die at T = 0, 70 at T = 1, 40 later; without: 30 at T = 0, 10 at T = 1, 60 later.
+  // S_with − S_without at h = 0 is > 0 and at h = 1 is < 0: a walk that included hour 0 would report a crossing at 1.
+  const ts: TokenRow[] = [], inputs = new Map<string, SignalInputs>();
+  const add = (n: number, T: number, s: boolean) => { for (let i = 0; i < n; i++) { const t = tok({ launchpad: "meteora-dbc", T }); ts.push(t); inputs.set(t.mint, { census: cen(s ? "spl-token-2022" : "spl-token"), h0: 0, vol0: 1 }); } };
+  add(2, 0, true); add(70, 1, true); add(40, 5, true); add(30, 0, false); add(10, 1, false); add(60, 5, false);
+  const w = ts.filter((t) => inputs.get(t.mint)!.census!.program === "spl-token-2022").map((t) => ({ T: t.T!, event: 1 as const }));
+  const n = ts.filter((t) => inputs.get(t.mint)!.census!.program === "spl-token").map((t) => ({ T: t.T!, event: 1 as const }));
+  const d = (h: number) => sAt(kaplanMeier(w).steps, h) - sAt(kaplanMeier(n).steps, h);
+  assert.ok(d(0) > 0 && d(1) < 0, "the case does change sign between hour 0 and hour 1");
+  const e = byId(buildSignals(ts, inputs, [], meta), "token2022@meteora-dbc");
+  assert.ok(e.effect, "testable pair");
+  assert.equal(e.effect!.crosses, null);
+});
+
+test("crossing in the builder: P2 uses hours since the landmark (rows shifted by 1 h)", () => {
+  // the same design as CW / CN, with T + 1 since creation and the groups set by hour-0 volume (1 above the median, 0 not)
+  const ts: TokenRow[] = [], inputs = new Map<string, SignalInputs>();
+  for (const [rows, vol] of [[CW, 1], [CN, 0]] as const) for (const r of rows) {
+    const t = tok({ launchpad: "meteora-dbc", T: r.T + 1 }); ts.push(t); inputs.set(t.mint, { census: null, h0: 0, vol0: vol });
+  }
+  const e = byId(SCHEMAS.signals.parse(buildSignals(ts, inputs, [], meta)), "vol_h0_high@meteora-dbc");
+  assert.deepEqual(e.effect!.crosses, { first_h: 10 });
+  // not testable → no effect, so no crossing either
   const small = pairWith("meteora-dbc", true, 20);
   assert.equal(byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc").effect, null);
 });

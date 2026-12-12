@@ -89,7 +89,10 @@ export const Signal = z.object({
   /** Direction of S with vs without the signal: sign of −(O − E) of the "with" group in the log-rank; pump-fun: sign of the page
    *  bootstrap's diff_S. null when the pair is not testable. */
   effect: z.object({ direction: z.enum(["higher", "lower", "none"]), source: z.enum(["logrank_o_minus_e", "page_bootstrap_diff_S"]),
-    o_minus_e: z.number().nullable() }).nullable().optional(),
+    o_minus_e: z.number().nullable(),
+    /** First whole hour in (landmark, horizon] (P2: hours since the landmark; P1: always null, its horizon is 1 h) at which
+     *  S_with − S_without changes sign, using only hours where both groups have ≥ min_at_risk at risk; null = no crossing. */
+    crosses: z.object({ first_h: z.number().int().positive() }).nullable().optional() }).nullable().optional(),
   /** Descriptive second horizon (P2: 14 d). Not a test: it does not count in signals_tested. */
   secondary_horizon: z.object({ horizon_h: z.number().positive(), n: int, precision: prob.nullable(), recall: prob.nullable(),
     excluded_censored: int.optional(), km: z.object({ with: prob.nullable(), without: prob.nullable() }), km_at_risk: AtRisk.optional() }).optional(),
