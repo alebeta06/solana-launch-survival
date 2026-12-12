@@ -131,6 +131,8 @@ const EFFECT_TEXT = { higher: "↑ higher with the signal", lower: "↓ lower wi
 const EFFECT_SOURCE = { logrank_o_minus_e: "log-rank", page_bootstrap_diff_S: "page bootstrap ΔS" } as const;
 /** "↓ lower with the signal (log-rank) · curves cross at +X h": direction, where it comes from and, when S_with − S_without changes
  *  sign before the horizon (hours since the landmark, only hours with enough at risk in both groups), the first hour of the change. */
+/** p-values for every signal table (main and by batch): 4 decimals, "< 0.0001" below that. */
+export const pValue = (p: number | null) => (p === null ? num(null) : p < 1e-4 ? "< 0.0001" : num(p, 4));
 export const effectCell = (e: SignalRow["effect"]) => (e
   ? `${EFFECT_TEXT[e.direction]} (${EFFECT_SOURCE[e.source]})${e.crosses ? ` · curves cross at +${e.crosses.first_h} h` : ""}`
   : num(null));
@@ -170,7 +172,7 @@ function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGrou
             const cells: ReactNode[] = [s.status,
               sCell(s.km?.with, s.km_at_risk?.with, minAtRisk), sCell(s.km?.without, s.km_at_risk?.without, minAtRisk), effectCell(s.effect),
               horizon(s.horizon_h), num(s.n), num(s.n_positive),
-              <span>{num(s.logrank.p, 4)}{s.logrank_assumes_independence && <span className="ci"> (assumes independent tokens)</span>}</span>,
+              <span>{pValue(s.logrank.p)}{s.logrank_assumes_independence && <span className="ci"> (assumes independent tokens)</span>}</span>,
               s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail",
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
               <span>{pct(s.precision)}{cc && <span className="ci"> ({cc})</span>}</span>,
@@ -403,7 +405,6 @@ export function OverviewView({ km, naive, signals }: { km: KmFile | null; naive:
 // ---- Methodology (values from the files' params; never typed here) -----------------------------------------------
 type ByLote = NonNullable<SignalsFile["by_lote"]>;
 const loteName = (l: string) => (l === "union" ? "all batches" : `batch ${l}`);
-const pValue = (p: number | null) => (p === null ? num(null) : p < 1e-4 ? "< 0.0001" : num(p, 4));
 const ARROW = { higher: "↑", lower: "↓", none: "=" } as const;
 /** Pairs the limitations paragraph cites as examples; what it says about them is read from by_lote. */
 export const UNSTABLE_EXAMPLES = ["token2022@raydium-launchlab", "transfer_fee@meteora-dbc"] as const;

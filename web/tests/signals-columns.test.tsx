@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { completeCases, effectCell, sCell, SignalsView } from "@/components/views";
+import { completeCases, effectCell, pValue, sCell, SignalsView } from "@/components/views";
 import { SCHEMAS } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -55,6 +55,14 @@ describe("signals table columns", () => {
     const { container } = render(<SignalsView signals={parse(withCross(39))} />);
     expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal (log-rank)", "no data", "↓ lower with the signal (log-rank) · curves cross at +39 h"]);
     expect(() => parse(withCross(0))).toThrow();
+  });
+  it("log-rank p: the main table uses the by-batch formatter ('< 0.0001' below 1e-4, 4 decimals otherwise)", () => {
+    expect(pValue(0.00009)).toBe("< 0.0001");
+    expect(pValue(0.0001)).toBe("0.0001");
+    expect(pValue(null)).toBe("no data");
+    const sig = { ...raw, by_lote: undefined, signals: raw.signals.map((s: { id: string; logrank: object }) => (s.id === "s3" ? { ...s, logrank: { ...s.logrank, p: 1e-9 } } : s)) };
+    const { container } = render(<SignalsView signals={parse(sig)} />);
+    expect(cellsOf(container, "Log-rank p")[2]).toMatch(/^< 0\.0001/);
   });
   it("2nd horizon: S with / without (with the same rule) and the precision with its complete-case k", () => {
     const sig = { ...raw, signals: raw.signals.map((s: { id: string }) => (s.id === "s3"
