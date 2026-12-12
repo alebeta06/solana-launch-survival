@@ -460,7 +460,8 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
       <h2>Signals by batch (descriptive)</h2>
       <p>The tests are run once, on all batches together (the signals page). Here each pair is repeated on each weekly batch alone, to
         show whether an effect holds from one cohort to the next. These are not tests and do not count in the number of tests.
-        ↑ / ↓: survival higher / lower with the signal.</p>
+        ↑ / ↓: survival higher / lower with the signal. First-hour volume above the median uses each batch&apos;s own median, so in those rows
+        the threshold of a batch is not the one of all batches together.</p>
       {signals?.by_lote ? <DataBlock source="coingecko"><ByLoteTable b={signals.by_lote} /></DataBlock> : <NoData />}
       <h2>What this study cannot tell you</h2>
       <ul>

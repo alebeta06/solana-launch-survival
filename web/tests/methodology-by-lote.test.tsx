@@ -31,6 +31,7 @@ describe("signals by batch", () => {
     const { container } = render(<MethodologyView km={null} naive={null} signals={sig} />);
     const li = container.querySelector("[data-unstable]")!.textContent!;
     expect(li).toContain("Signal effects are not stable across weekly cohorts.");
+    expect(container.textContent!.replace(/\s+/g, " ")).toContain("First-hour volume above the median uses each batch's own median");
     expect(li).toContain(`${UNSTABLE_EXAMPLES[0]}: batch 1 kept (lower), batch 2 discarded (higher), all batches kept (higher)`);
     expect(li).toContain(`${UNSTABLE_EXAMPLES[1]}: ${byLoteSummary(sig.by_lote, UNSTABLE_EXAMPLES[1])}`);
     expect(byLoteSummary(sig.by_lote, "absent@x")).toBe("no data");
