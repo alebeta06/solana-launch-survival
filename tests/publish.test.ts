@@ -114,6 +114,7 @@ test("signals by_lote: each lote alone (as publishing it alone gives) then the u
   assert.deepEqual(bl.lotes, ["a", "b", "union"]);
   assert.equal(bl.rows.length, both.signals.length);
   assert.equal(both.multiple_testing.signals_tested, both.signals.length); // by_lote is not counted in m
+  assert.match(bl.note, /vol_h0_high uses the median hour-0 volume of each lote's own population/);
   for (const r of bl.rows) {
     const [ea, eb, eu] = r.per;
     for (const [e, f] of [[ea, alone.a], [eb, alone.b], [eu, both]] as const) {

@@ -173,7 +173,8 @@ export function signalsByLote(lotes: readonly LoteInput[], union: SignalsFile, s
   const runs = [...sorted.map((l) => { const ts = canonical(l.tokens); return { lote: l.lote, file: buildSignals(ts, signalInputs(ts, series, byMint), [], meta) }; }),
     { lote: "union", file: union }];
   return {
-    note: "descriptive: each lote alone and the union, same builder; the tests are the union's (signals), and these rows do not count in m",
+    note: "descriptive: each lote alone and the union, same builder; the tests are the union's (signals), and these rows do not count in m. " +
+      "vol_h0_high uses the median hour-0 volume of each lote's own population, so in its rows the threshold of a lote differs from the union's",
     lotes: runs.map((r) => r.lote),
     rows: union.signals.map((s) => ({ id: s.id, per: runs.map((r) => {
       const e = r.file.signals.find((x) => x.id === s.id)!;
