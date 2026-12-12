@@ -1,0 +1,100 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-12T22:42:11.106Z",
+    "generator": "scripts/pipeline/publish.ts",
+    "query": "getMultipleAccounts (Helius, jsonParsed) of every mint in the cohort snapshots: data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl; contrast (b): data/raw/spike/f/index-f-2026-12-03T18-09-32-299Z.json vs the census",
+    "params": {
+      "census_files": [
+        "data/raw/rpc/census-2026-12-04.jsonl",
+        "data/raw/rpc/census-2026-12-07.jsonl",
+        "data/raw/rpc/census-2026-12-11.jsonl"
+      ],
+      "contrast_source": "data/raw/spike/f/index-f-2026-12-03T18-09-32-299Z.json",
+      "includes_pilot_mints": true,
+      "code": {
+        "commit": "164a70de8375eaa15320deac44a924f33b282f84",
+        "dirty": false
+      }
+    },
+    "n": 68613
+  },
+  "kind": "chain",
+  "slot_range": {
+    "from": 477491024,
+    "to": 480313075
+  },
+  "per_launchpad": [
+    {
+      "launchpad": "bags-fm",
+      "n_mints": 1978,
+      "token2022": 0,
+      "mint_or_freeze_active": 0,
+      "transfer_fee_gt0": 0,
+      "transfer_hook": 0,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    },
+    {
+      "launchpad": "letsbonk-fun",
+      "n_mints": 1646,
+      "token2022": 12,
+      "mint_or_freeze_active": 0,
+      "transfer_fee_gt0": 0,
+      "transfer_hook": 0,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    },
+    {
+      "launchpad": "meteora-dbc",
+      "n_mints": 27920,
+      "token2022": 24211,
+      "mint_or_freeze_active": 19,
+      "transfer_fee_gt0": 408,
+      "transfer_hook": 186,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    },
+    {
+      "launchpad": "pump-fun",
+      "n_mints": 22980,
+      "token2022": 22734,
+      "mint_or_freeze_active": 0,
+      "transfer_fee_gt0": 0,
+      "transfer_hook": 0,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    },
+    {
+      "launchpad": "raydium-launchlab",
+      "n_mints": 7152,
+      "token2022": 2278,
+      "mint_or_freeze_active": 0,
+      "transfer_fee_gt0": 346,
+      "transfer_hook": 0,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    },
+    {
+      "launchpad": "stonkfun",
+      "n_mints": 6937,
+      "token2022": 6937,
+      "mint_or_freeze_active": 0,
+      "transfer_fee_gt0": 5539,
+      "transfer_hook": 0,
+      "permanent_delegate": 0,
+      "mint_close_authority": 0,
+      "default_account_state": 0
+    }
+  ],
+  "contrast_b": {
+    "n": 120,
+    "revoked_onchain": 120,
+    "coingecko_null": 41
+  }
+}

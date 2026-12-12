@@ -1,0 +1,1063 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-12T22:42:11.106Z",
+    "generator": "scripts/pipeline/publish.ts",
+    "query": "union of the rows of data/derived/{1,2}/tokens.jsonl (deathOf, X = 10 USD; sensitivity X = 100 USD), recomputed together + series hour 0 + pools/multi completed_at + on-chain census (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl)",
+    "params": {
+      "lotes": [
+        {
+          "lote": "1",
+          "n": 28470,
+          "cohorts": [
+            "2026-12-02"
+          ],
+          "derived_at": "2026-12-11T22:40:58.858Z",
+          "download": {
+            "from": "2026-12-11T08:08:23.813Z",
+            "to": "2026-12-11T22:32:59.970Z"
+          }
+        },
+        {
+          "lote": "2",
+          "n": 39372,
+          "cohorts": [
+            "2026-12-04",
+            "2026-12-07",
+            "2026-12-11"
+          ],
+          "derived_at": "2026-12-12T20:52:15.305Z",
+          "download": {
+            "from": "2026-12-12T08:48:39.268Z",
+            "to": "2026-12-12T17:36:36.842Z"
+          }
+        }
+      ],
+      "test_sample": false,
+      "code": {
+        "commit": "164a70de8375eaa15320deac44a924f33b282f84",
+        "dirty": false
+      },
+      "margin_h": 0,
+      "pumpfun_fractions": {
+        "2026-12-02": 0.03718419671639553,
+        "2026-12-04": 0.03749043611323642,
+        "2026-12-07": 0.03745762711864407,
+        "2026-12-11": 0.03748326639892905
+      },
+      "pumpfun_fraction_spread": 0.008235740553348136,
+      "pilots_check": {
+        "listed": 300,
+        "matched": 0
+      },
+      "shared_pools": {
+        "n": 1,
+        "rule": "a pool in two tokens only as the extra pool of its base token and the curve or destination of the other study token; its volume counts for both",
+        "pools": [
+          {
+            "pool": "8r981XWerMueK35u5c6gXNfHnbg256Eh7rcAoDjnznNR",
+            "base_mint": "7xJyitSgMkx9uM9Wxsc5bukhXaeRah7W4LwkL3nWkbH5",
+            "other_mint": "EwT5EVSerLpmJmNmKcojbf8WzT3k6fsNytAe1vR6CKdX",
+            "other_role": "destination"
+          }
+        ]
+      },
+      "landmark_h": 1,
+      "horizons_h": {
+        "P1": 1,
+        "P2": 168,
+        "P2_descriptive": 336
+      },
+      "min_group": 30,
+      "m": 12,
+      "page_bootstrap": {
+        "B": 4000,
+        "seed": 20261207,
+        "launchpads": [
+          "pump-fun"
+        ]
+      },
+      "pairs": [
+        {
+          "id": "token2022",
+          "question": "P1",
+          "launchpads": [
+            "meteora-dbc",
+            "raydium-launchlab",
+            "pump-fun"
+          ]
+        },
+        {
+          "id": "transfer_fee",
+          "question": "P1",
+          "launchpads": [
+            "stonkfun",
+            "raydium-launchlab",
+            "meteora-dbc"
+          ]
+        },
+        {
+          "id": "vol_h0_high",
+          "question": "P2",
+          "launchpads": [
+            "pump-fun",
+            "meteora-dbc",
+            "raydium-launchlab",
+            "letsbonk-fun",
+            "stonkfun",
+            "bags-fm"
+          ]
+        }
+      ],
+      "plan": "docs/signals-plan.md",
+      "min_at_risk": 30
+    },
+    "n": 67513
+  },
+  "kind": "signals",
+  "multiple_testing": {
+    "signals_tested": 12,
+    "alpha": 0.05,
+    "bonferroni_threshold": 0.004166666666666667
+  },
+  "signals": [
+    {
+      "id": "token2022@meteora-dbc",
+      "label": "Mint on the Token-2022 program",
+      "question": "P1",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 1,
+      "n": 27728,
+      "n_positive": 24113,
+      "precision": 0.2369366133955827,
+      "recall": 0.8185483870967742,
+      "period": {
+        "from": "2026-11-25T19:58:23Z",
+        "to": "2026-12-11T18:51:23Z"
+      },
+      "logrank": {
+        "chi2": 478.6893389703587,
+        "df": 1,
+        "p": 4.1204190474250107e-106
+      },
+      "passes_bonferroni": true,
+      "launchpad": "meteora-dbc",
+      "km": {
+        "with": 0.24391326401630573,
+        "without": 0.36565483695309164
+      },
+      "km_at_risk": {
+        "with": 5278,
+        "without": 1170
+      },
+      "excluded_censored": 2114,
+      "effect": {
+        "direction": "lower",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": 682.729246140676,
+        "crosses": null
+      }
+    },
+    {
+      "id": "token2022@raydium-launchlab",
+      "label": "Mint on the Token-2022 program",
+      "question": "P1",
+      "status": "discarded",
+      "discard_reason": "log-rank p = 0.04393 ≥ Bonferroni threshold 0.004167",
+      "horizon_h": 1,
+      "n": 6910,
+      "n_positive": 2230,
+      "precision": 0.22714285714285715,
+      "recall": 0.25909831613253664,
+      "period": {
+        "from": "2026-11-25T19:57:43Z",
+        "to": "2026-12-11T18:43:04Z"
+      },
+      "logrank": {
+        "chi2": 4.059336360751714,
+        "df": 1,
+        "p": 0.04392775982866909
+      },
+      "passes_bonferroni": false,
+      "launchpad": "raydium-launchlab",
+      "km": {
+        "with": 0.23320457321415466,
+        "without": 0.32042023663810687
+      },
+      "km_at_risk": {
+        "with": 477,
+        "without": 1364
+      },
+      "excluded_censored": 478,
+      "effect": {
+        "direction": "lower",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": 50.89569967971761,
+        "crosses": null
+      }
+    },
+    {
+      "id": "token2022@pump-fun",
+      "label": "Mint on the Token-2022 program",
+      "question": "P1",
+      "status": "discarded",
+      "discard_reason": "page-bootstrap CI of S_with − S_without at 99.583 % = [-0.1694, 0.039] includes 0",
+      "horizon_h": 1,
+      "n": 22576,
+      "n_positive": 22375,
+      "precision": 0.20663438256658595,
+      "recall": 0.987960175966659,
+      "period": {
+        "from": "2026-11-25T19:52:29Z",
+        "to": "2026-12-11T18:39:31Z"
+      },
+      "logrank": {
+        "chi2": 54.30329153856787,
+        "df": 1,
+        "p": 1.7181378430182038e-13
+      },
+      "passes_bonferroni": true,
+      "launchpad": "pump-fun",
+      "km": {
+        "with": 0.21396127529648298,
+        "without": 0.26875239188672023
+      },
+      "km_at_risk": {
+        "with": 4267,
+        "without": 52
+      },
+      "excluded_censored": 1728,
+      "effect": {
+        "direction": "lower",
+        "source": "page_bootstrap_diff_S",
+        "o_minus_e": null,
+        "crosses": null
+      },
+      "logrank_assumes_independence": true,
+      "cluster_bootstrap": {
+        "level": 0.9958333333333333,
+        "B": 4000,
+        "seed": 20261207,
+        "diff_S": -0.05479111659023725,
+        "ci_low": -0.16936645716892995,
+        "ci_high": 0.03899766920553047,
+        "excludes_zero": false,
+        "invalid_resamples": 0
+      }
+    },
+    {
+      "id": "transfer_fee@stonkfun",
+      "label": "Token-2022 transfer fee > 0 bps",
+      "question": "P1",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 1,
+      "n": 6808,
+      "n_positive": 5448,
+      "precision": 0.3589791705760931,
+      "recall": 0.851357365376057,
+      "period": {
+        "from": "2026-11-25T21:43:23Z",
+        "to": "2026-12-11T18:28:17Z"
+      },
+      "logrank": {
+        "chi2": 38.599209181970046,
+        "df": 1,
+        "p": 5.204000474891049e-10
+      },
+      "passes_bonferroni": true,
+      "launchpad": "stonkfun",
+      "km": {
+        "with": 0.3616232381671305,
+        "without": 0.2686885119901619
+      },
+      "km_at_risk": {
+        "with": 1913,
+        "without": 334
+      },
+      "excluded_censored": 188,
+      "effect": {
+        "direction": "higher",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": -143.96770964571078,
+        "crosses": null
+      }
+    },
+    {
+      "id": "transfer_fee@raydium-launchlab",
+      "label": "Token-2022 transfer fee > 0 bps",
+      "question": "P1",
+      "status": "discarded",
+      "discard_reason": "log-rank p = 0.1316 ≥ Bonferroni threshold 0.004167",
+      "horizon_h": 1,
+      "n": 6910,
+      "n_positive": 342,
+      "precision": 0.18862275449101795,
+      "recall": 0.034220532319391636,
+      "period": {
+        "from": "2026-11-25T19:57:43Z",
+        "to": "2026-12-11T18:43:04Z"
+      },
+      "logrank": {
+        "chi2": 2.2733768831460517,
+        "df": 1,
+        "p": 0.1316128500384498
+      },
+      "passes_bonferroni": false,
+      "launchpad": "raydium-launchlab",
+      "km": {
+        "with": 0.19108010991333751,
+        "without": 0.2973246023657418
+      },
+      "km_at_risk": {
+        "with": 63,
+        "without": 1778
+      },
+      "excluded_censored": 478,
+      "effect": {
+        "direction": "lower",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": 17.36750397079021,
+        "crosses": null
+      }
+    },
+    {
+      "id": "transfer_fee@meteora-dbc",
+      "label": "Token-2022 transfer fee > 0 bps",
+      "question": "P1",
+      "status": "discarded",
+      "discard_reason": "log-rank p = 0.02126 ≥ Bonferroni threshold 0.004167",
+      "horizon_h": 1,
+      "n": 27728,
+      "n_positive": 404,
+      "precision": 0.0838150289017341,
+      "recall": 0.004497518610421836,
+      "period": {
+        "from": "2026-11-25T19:58:23Z",
+        "to": "2026-12-11T18:51:23Z"
+      },
+      "logrank": {
+        "chi2": 5.3053226905841475,
+        "df": 1,
+        "p": 0.02126036103155371
+      },
+      "passes_bonferroni": false,
+      "launchpad": "meteora-dbc",
+      "km": {
+        "with": null,
+        "without": 0.2620544613099176
+      },
+      "km_at_risk": {
+        "with": 29,
+        "without": 6419
+      },
+      "excluded_censored": 2114,
+      "effect": {
+        "direction": "lower",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": 23.934634769677245,
+        "crosses": null
+      }
+    },
+    {
+      "id": "vol_h0_high@pump-fun",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 168,
+      "n": 4319,
+      "n_positive": 2159,
+      "precision": 0.015303430079155673,
+      "recall": 0.8787878787878788,
+      "period": {
+        "from": "2026-11-25T19:52:29Z",
+        "to": "2026-12-11T18:28:08Z"
+      },
+      "logrank": {
+        "chi2": 160.22614592302594,
+        "df": 1,
+        "p": 1.0098070262066472e-36
+      },
+      "passes_bonferroni": true,
+      "launchpad": "pump-fun",
+      "km": {
+        "with": null,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 29,
+        "without": 4
+      },
+      "excluded_censored": 457,
+      "effect": {
+        "direction": "higher",
+        "source": "page_bootstrap_diff_S",
+        "o_minus_e": null,
+        "crosses": null
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 4319,
+        "precision": 0.0010655301012253596,
+        "recall": 1,
+        "excluded_censored": 478,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 2,
+          "without": 0
+        }
+      },
+      "logrank_assumes_independence": true,
+      "cluster_bootstrap": {
+        "level": 0.9958333333333333,
+        "B": 4000,
+        "seed": 20261207,
+        "diff_S": 0.027071804025471623,
+        "ci_low": 0.009286300656592071,
+        "ci_high": 0.046366903075743815,
+        "excludes_zero": true,
+        "invalid_resamples": 0
+      }
+    },
+    {
+      "id": "vol_h0_high@meteora-dbc",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 168,
+      "n": 6448,
+      "n_positive": 3224,
+      "precision": 0.01536,
+      "recall": 0.7272727272727273,
+      "period": {
+        "from": "2026-11-25T19:58:23Z",
+        "to": "2026-12-11T18:37:20Z"
+      },
+      "logrank": {
+        "chi2": 23.641061707091957,
+        "df": 1,
+        "p": 0.000001160838441259177
+      },
+      "passes_bonferroni": true,
+      "launchpad": "meteora-dbc",
+      "km": {
+        "with": 0.03356920387809831,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 48,
+        "without": 18
+      },
+      "excluded_censored": 253,
+      "effect": {
+        "direction": "lower",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": 111.53474851445617,
+        "crosses": {
+          "first_h": 39
+        }
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 6448,
+        "precision": 0.0029145077720207253,
+        "recall": 0.8181818181818182,
+        "excluded_censored": 303,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 9,
+          "without": 2
+        }
+      }
+    },
+    {
+      "id": "vol_h0_high@raydium-launchlab",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 168,
+      "n": 1841,
+      "n_positive": 920,
+      "precision": 0.03202846975088968,
+      "recall": 0.7941176470588235,
+      "period": {
+        "from": "2026-11-25T19:57:43Z",
+        "to": "2026-12-11T18:33:19Z"
+      },
+      "logrank": {
+        "chi2": 52.791567803074166,
+        "df": 1,
+        "p": 3.7089014244356175e-13
+      },
+      "passes_bonferroni": true,
+      "launchpad": "raydium-launchlab",
+      "km": {
+        "with": null,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 27,
+        "without": 7
+      },
+      "excluded_censored": 128,
+      "effect": {
+        "direction": "higher",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": -135.21961258693193,
+        "crosses": null
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 1841,
+        "precision": 0.004830917874396135,
+        "recall": 1,
+        "excluded_censored": 149,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 4,
+          "without": 0
+        }
+      }
+    },
+    {
+      "id": "vol_h0_high@letsbonk-fun",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 168,
+      "n": 270,
+      "n_positive": 135,
+      "precision": 0.007751937984496124,
+      "recall": 1,
+      "period": {
+        "from": "2026-12-01T15:06:29Z",
+        "to": "2026-12-11T18:23:05Z"
+      },
+      "logrank": {
+        "chi2": 45.512240074768194,
+        "df": 1,
+        "p": 1.5168793637526638e-11
+      },
+      "passes_bonferroni": true,
+      "launchpad": "letsbonk-fun",
+      "km": {
+        "with": null,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 1,
+        "without": 0
+      },
+      "excluded_censored": 11,
+      "effect": {
+        "direction": "higher",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": -45.15980448583093,
+        "crosses": null
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 270,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 12,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 0,
+          "without": 0
+        }
+      }
+    },
+    {
+      "id": "vol_h0_high@stonkfun",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "kept",
+      "discard_reason": null,
+      "horizon_h": 168,
+      "n": 2247,
+      "n_positive": 1123,
+      "precision": 0.04467680608365019,
+      "recall": 0.8545454545454545,
+      "period": {
+        "from": "2026-11-26T00:20:22Z",
+        "to": "2026-12-11T18:28:17Z"
+      },
+      "logrank": {
+        "chi2": 70.50218603690877,
+        "df": 1,
+        "p": 4.597567355741682e-17
+      },
+      "passes_bonferroni": true,
+      "launchpad": "stonkfun",
+      "km": {
+        "with": 0.06685983341716806,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 47,
+        "without": 8
+      },
+      "excluded_censored": 110,
+      "effect": {
+        "direction": "higher",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": -178.72897788470777,
+        "crosses": null
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 2247,
+        "precision": 0.0009900990099009901,
+        "recall": 1,
+        "excluded_censored": 158,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 1,
+          "without": 0
+        }
+      }
+    },
+    {
+      "id": "vol_h0_high@bags-fm",
+      "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
+      "question": "P2",
+      "status": "discarded",
+      "discard_reason": "log-rank p = 0.0276 ≥ Bonferroni threshold 0.004167",
+      "horizon_h": 168,
+      "n": 387,
+      "n_positive": 193,
+      "precision": 0.04878048780487805,
+      "recall": 1,
+      "period": {
+        "from": "2026-11-25T20:29:36Z",
+        "to": "2026-12-11T18:44:32Z"
+      },
+      "logrank": {
+        "chi2": 4.8527844752586216,
+        "df": 1,
+        "p": 0.02760154057214308
+      },
+      "passes_bonferroni": false,
+      "launchpad": "bags-fm",
+      "km": {
+        "with": null,
+        "without": null
+      },
+      "km_at_risk": {
+        "with": 8,
+        "without": 0
+      },
+      "excluded_censored": 51,
+      "effect": {
+        "direction": "higher",
+        "source": "logrank_o_minus_e",
+        "o_minus_e": -15.469961611518613,
+        "crosses": {
+          "first_h": 8
+        }
+      },
+      "secondary_horizon": {
+        "horizon_h": 336,
+        "n": 387,
+        "precision": 0.025,
+        "recall": 1,
+        "excluded_censored": 55,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 4,
+          "without": 0
+        }
+      }
+    }
+  ],
+  "excluded_before_testing": [
+    {
+      "id": "mint_freeze_authority",
+      "label": "Mint or freeze authority active",
+      "reason": "0 active when dropped (6 Dec); 19 of 68,613 after the 11 Dec census, all meteora-dbc: too rare to test",
+      "datum": "19 of 68613 mints (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl); when dropped: 0 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
+    },
+    {
+      "id": "is_honeypot",
+      "label": "CoinGecko is_honeypot",
+      "reason": "always \"unknown\" on Solana",
+      "datum": "\"unknown\" 120 of 120 (data/raw/spike/f/summary.json, docs/spike.md § f)"
+    },
+    {
+      "id": "holders_at_creation",
+      "label": "Holder concentration at creation",
+      "reason": "CoinGecko has no holder history backwards (docs/spike.md § d)",
+      "datum": ""
+    },
+    {
+      "id": "token_info_snapshot",
+      "label": "gt_score, holders, developer holding (token info)",
+      "reason": "leakage: the token info is read at download time, days after creation, and these fields depend on what happened since",
+      "datum": ""
+    },
+    {
+      "id": "transfer_hook",
+      "label": "Token-2022 transfer hook",
+      "reason": "dropped before testing on 6 Dec (56 mints then); kept out after the 11 Dec census raised it to 186 of 68,613 (descriptive only, m unchanged)",
+      "datum": "186 of 68613 mints (0.27 %), launchpads: meteora-dbc; when dropped: 56 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
+    },
+    {
+      "id": "graduated_1h",
+      "label": "Graduated before the end of hour 0 (Q2)",
+      "reason": "redundant with Q1: graduating in the first hour requires volume (dropped before seeing the real data)",
+      "datum": "run/test (data/derived/test, tokens alive at +1 h): same value of Q1 and Q2 in meteora-dbc 8 of 10, bags-fm 9 of 9"
+    },
+    {
+      "id": "socials",
+      "label": "Website / X / Telegram listed (token info)",
+      "reason": "leakage by reverse causation: a token that survives tends to ADD socials later, and the token info has no date per field",
+      "datum": ""
+    }
+  ],
+  "by_lote": {
+    "note": "descriptive: each lote alone and the union, same builder; the tests are the union's (signals), and these rows do not count in m. vol_h0_high uses the median hour-0 volume of each lote's own population, so in its rows the threshold of a lote differs from the union's",
+    "lotes": [
+      "1",
+      "2",
+      "union"
+    ],
+    "rows": [
+      {
+        "id": "token2022@meteora-dbc",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 5.225193998500496e-31,
+            "n": 11642,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 7.038607575832317e-75,
+            "n": 16086,
+            "effect": "lower"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 4.1204190474250107e-106,
+            "n": 27728,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "token2022@raydium-launchlab",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 4.206490908077236e-54,
+            "n": 3242,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 1.6953794789721396e-23,
+            "n": 3668,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "discarded",
+            "p": 0.04392775982866909,
+            "n": 6910,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "token2022@pump-fun",
+        "per": [
+          {
+            "lote": "1",
+            "status": "discarded",
+            "p": 5.77561593431455e-9,
+            "n": 9548,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "discarded",
+            "p": 7.260548485803899e-7,
+            "n": 13028,
+            "effect": "lower"
+          },
+          {
+            "lote": "union",
+            "status": "discarded",
+            "p": 1.7181378430182038e-13,
+            "n": 22576,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "transfer_fee@stonkfun",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 0.0001432291502878031,
+            "n": 2208,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 2.562033145116397e-10,
+            "n": 4600,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 5.204000474891049e-10,
+            "n": 6808,
+            "effect": "higher"
+          }
+        ]
+      },
+      {
+        "id": "transfer_fee@raydium-launchlab",
+        "per": [
+          {
+            "lote": "1",
+            "status": "discarded",
+            "p": 0.14856061078887728,
+            "n": 3242,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "discarded",
+            "p": 0.9067455712816893,
+            "n": 3668,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "discarded",
+            "p": 0.1316128500384498,
+            "n": 6910,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "transfer_fee@meteora-dbc",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 7.461131030895948e-8,
+            "n": 11642,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "discarded",
+            "p": 0.16714810294810256,
+            "n": 16086,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "discarded",
+            "p": 0.02126036103155371,
+            "n": 27728,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@pump-fun",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 3.685412653896078e-19,
+            "n": 1899,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "discarded",
+            "p": 3.272775486150853e-23,
+            "n": 2420,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 1.0098070262066472e-36,
+            "n": 4319,
+            "effect": "higher"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@meteora-dbc",
+        "per": [
+          {
+            "lote": "1",
+            "status": "discarded",
+            "p": 0.10070416821750028,
+            "n": 2886,
+            "effect": "lower"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 6.03597403635983e-7,
+            "n": 3562,
+            "effect": "lower"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 0.000001160838441259177,
+            "n": 6448,
+            "effect": "lower"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@raydium-launchlab",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 1.1316575988205847e-8,
+            "n": 885,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 7.303353775597706e-8,
+            "n": 956,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 3.7089014244356175e-13,
+            "n": 1841,
+            "effect": "higher"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@letsbonk-fun",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 1.0938262905334117e-9,
+            "n": 209,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 0.0015111508002890364,
+            "n": 61,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 1.5168793637526638e-11,
+            "n": 270,
+            "effect": "higher"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@stonkfun",
+        "per": [
+          {
+            "lote": "1",
+            "status": "kept",
+            "p": 0.0006395735986454853,
+            "n": 665,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "kept",
+            "p": 5.4706609199612105e-17,
+            "n": 1582,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "kept",
+            "p": 4.597567355741682e-17,
+            "n": 2247,
+            "effect": "higher"
+          }
+        ]
+      },
+      {
+        "id": "vol_h0_high@bags-fm",
+        "per": [
+          {
+            "lote": "1",
+            "status": "discarded",
+            "p": 0.47259969292140147,
+            "n": 137,
+            "effect": "higher"
+          },
+          {
+            "lote": "2",
+            "status": "discarded",
+            "p": 0.018335435085630094,
+            "n": 250,
+            "effect": "higher"
+          },
+          {
+            "lote": "union",
+            "status": "discarded",
+            "p": 0.02760154057214308,
+            "n": 387,
+            "effect": "higher"
+          }
+        ]
+      }
+    ]
+  }
+}

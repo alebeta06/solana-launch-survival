@@ -1,0 +1,1819 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-12T22:42:11.106Z",
+    "generator": "scripts/pipeline/publish.ts",
+    "query": "one confusion set per batch (never pooled): data/derived/{1,2}/tokens.jsonl, reserve of the same pass",
+    "params": {
+      "lotes": [
+        {
+          "lote": "1",
+          "n": 28470,
+          "cohorts": [
+            "2026-12-02"
+          ],
+          "derived_at": "2026-12-11T22:40:58.858Z",
+          "download": {
+            "from": "2026-12-11T08:08:23.813Z",
+            "to": "2026-12-11T22:32:59.970Z"
+          }
+        },
+        {
+          "lote": "2",
+          "n": 39372,
+          "cohorts": [
+            "2026-12-04",
+            "2026-12-07",
+            "2026-12-11"
+          ],
+          "derived_at": "2026-12-12T20:52:15.305Z",
+          "download": {
+            "from": "2026-12-12T08:48:39.268Z",
+            "to": "2026-12-12T17:36:36.842Z"
+          }
+        }
+      ],
+      "test_sample": false,
+      "code": {
+        "commit": "164a70de8375eaa15320deac44a924f33b282f84",
+        "dirty": false
+      },
+      "margin_h": 0,
+      "pumpfun_fractions": {
+        "2026-12-02": 0.03718419671639553,
+        "2026-12-04": 0.03749043611323642,
+        "2026-12-07": 0.03745762711864407,
+        "2026-12-11": 0.03748326639892905
+      },
+      "pumpfun_fraction_spread": 0.008235740553348136,
+      "pilots_check": {
+        "listed": 300,
+        "matched": 0
+      },
+      "shared_pools": {
+        "n": 1,
+        "rule": "a pool in two tokens only as the extra pool of its base token and the curve or destination of the other study token; its volume counts for both",
+        "pools": [
+          {
+            "pool": "8r981XWerMueK35u5c6gXNfHnbg256Eh7rcAoDjnznNR",
+            "base_mint": "7xJyitSgMkx9uM9Wxsc5bukhXaeRah7W4LwkL3nWkbH5",
+            "other_mint": "EwT5EVSerLpmJmNmKcojbf8WzT3k6fsNytAe1vR6CKdX",
+            "other_role": "destination"
+          }
+        ]
+      },
+      "active_hour_usd": 1,
+      "sustain_window_h": 24,
+      "quiet_h": 48,
+      "min_at_risk": 30,
+      "ci_level": 0.95,
+      "reserve_thresholds_usd": [
+        0,
+        100,
+        1000
+      ],
+      "alive_by_rule": "deathOf censored (not dead) at the token's own download",
+      "active_now": "some sustained hour in the last 48 observed hours",
+      "excluded": {
+        "Batch 1": {
+          "pm_gap_over_1h": 0,
+          "reserve_unknown": 1,
+          "unobserved": 2
+        },
+        "Batch 2": {
+          "pm_gap_over_1h": 0,
+          "reserve_unknown": 8,
+          "unobserved": 5
+        }
+      },
+      "megafilter_by_age_source": "data/raw/pipeline/naive/naive-counts.json",
+      "megafilter_by_age_t0": "2026-12-05T19:01:31.521Z"
+    },
+    "n": 67510
+  },
+  "kind": "naive",
+  "confusion_sets": [
+    {
+      "population": "cohort",
+      "label": "Batch 1 · curve reserve",
+      "lote": "1",
+      "reserve": "curve",
+      "download": {
+        "from": "2026-12-11T08:08:23.813Z",
+        "to": "2026-12-11T22:32:59.970Z"
+      },
+      "rows": [
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 0,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 9372,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 161
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 54,
+            "reserve_alive_activity_dead": 9325,
+            "reserve_dead_activity_alive": 16,
+            "reserve_dead_activity_dead": 153
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 100,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 8224,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 1309
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 53,
+            "reserve_alive_activity_dead": 8178,
+            "reserve_dead_activity_alive": 17,
+            "reserve_dead_activity_dead": 1300
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 6466,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 3067
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 53,
+            "reserve_alive_activity_dead": 6420,
+            "reserve_dead_activity_alive": 17,
+            "reserve_dead_activity_dead": 3058
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 0,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 1841,
+            "reserve_dead_activity_alive": 37,
+            "reserve_dead_activity_dead": 9756
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 17,
+            "reserve_alive_activity_dead": 1831,
+            "reserve_dead_activity_alive": 45,
+            "reserve_dead_activity_dead": 9748
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 100,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 1577,
+            "reserve_dead_activity_alive": 37,
+            "reserve_dead_activity_dead": 10020
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 17,
+            "reserve_alive_activity_dead": 1567,
+            "reserve_dead_activity_alive": 45,
+            "reserve_dead_activity_dead": 10012
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 1000,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 5,
+            "reserve_alive_activity_dead": 1472,
+            "reserve_dead_activity_alive": 39,
+            "reserve_dead_activity_dead": 10125
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 14,
+            "reserve_alive_activity_dead": 1463,
+            "reserve_dead_activity_alive": 48,
+            "reserve_dead_activity_dead": 10116
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 0,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 9,
+            "reserve_alive_activity_dead": 3194,
+            "reserve_dead_activity_alive": 7,
+            "reserve_dead_activity_dead": 32
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 18,
+            "reserve_alive_activity_dead": 3185,
+            "reserve_dead_activity_alive": 14,
+            "reserve_dead_activity_dead": 25
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 100,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 8,
+            "reserve_alive_activity_dead": 3191,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 35
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 17,
+            "reserve_alive_activity_dead": 3182,
+            "reserve_dead_activity_alive": 15,
+            "reserve_dead_activity_dead": 28
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 1000,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 7,
+            "reserve_alive_activity_dead": 2426,
+            "reserve_dead_activity_alive": 9,
+            "reserve_dead_activity_dead": 800
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 16,
+            "reserve_alive_activity_dead": 2417,
+            "reserve_dead_activity_alive": 16,
+            "reserve_dead_activity_dead": 793
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 0,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 0,
+            "reserve_alive_activity_dead": 1072,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 16
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 3,
+            "reserve_alive_activity_dead": 1069,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 16
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 100,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 0,
+            "reserve_alive_activity_dead": 1070,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 18
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 3,
+            "reserve_alive_activity_dead": 1067,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 18
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 0,
+            "reserve_alive_activity_dead": 1064,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 24
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 3,
+            "reserve_alive_activity_dead": 1061,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 24
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 0,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 2167,
+            "reserve_dead_activity_alive": 16,
+            "reserve_dead_activity_dead": 21
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 22,
+            "reserve_alive_activity_dead": 2149,
+            "reserve_dead_activity_alive": 23,
+            "reserve_dead_activity_dead": 14
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 100,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 2165,
+            "reserve_dead_activity_alive": 16,
+            "reserve_dead_activity_dead": 23
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 22,
+            "reserve_alive_activity_dead": 2147,
+            "reserve_dead_activity_alive": 23,
+            "reserve_dead_activity_dead": 16
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 1000,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 2159,
+            "reserve_dead_activity_alive": 16,
+            "reserve_dead_activity_dead": 29
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 22,
+            "reserve_alive_activity_dead": 2141,
+            "reserve_dead_activity_alive": 23,
+            "reserve_dead_activity_dead": 22
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 0,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 353,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 380
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 6,
+            "reserve_dead_activity_dead": 379
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 100,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 383
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 347,
+            "reserve_dead_activity_alive": 6,
+            "reserve_dead_activity_dead": 382
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 1000,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 383
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 347,
+            "reserve_dead_activity_alive": 6,
+            "reserve_dead_activity_dead": 382
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        }
+      ],
+      "no_info": [
+        {
+          "launchpad": "pump-fun",
+          "n": 0
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "n": 0
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "n": 0
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "n": 0
+        },
+        {
+          "launchpad": "stonkfun",
+          "n": 0
+        },
+        {
+          "launchpad": "bags-fm",
+          "n": 0
+        }
+      ]
+    },
+    {
+      "population": "cohort",
+      "label": "Batch 1 · curve + destination reserve",
+      "lote": "1",
+      "reserve": "curve+destination",
+      "download": {
+        "from": "2026-12-11T08:08:23.813Z",
+        "to": "2026-12-11T22:32:59.970Z"
+      },
+      "rows": [
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 0,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 15,
+            "reserve_alive_activity_dead": 9528,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 5
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 70,
+            "reserve_alive_activity_dead": 9473,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 5
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 100,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 15,
+            "reserve_alive_activity_dead": 8314,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1219
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 68,
+            "reserve_alive_activity_dead": 8261,
+            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_dead": 1217
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 9548,
+          "rule": {
+            "reserve_alive_activity_alive": 15,
+            "reserve_alive_activity_dead": 6553,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 2980
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 68,
+            "reserve_alive_activity_dead": 6500,
+            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_dead": 2978
+          },
+          "revivals": {
+            "k": 180,
+            "n": 9548
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 0,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 44,
+            "reserve_alive_activity_dead": 11597,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 62,
+            "reserve_alive_activity_dead": 11579,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 100,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 15,
+            "reserve_alive_activity_dead": 1616,
+            "reserve_dead_activity_alive": 29,
+            "reserve_dead_activity_dead": 9981
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 29,
+            "reserve_alive_activity_dead": 1602,
+            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_dead": 9977
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 1000,
+          "n": 11641,
+          "rule": {
+            "reserve_alive_activity_alive": 11,
+            "reserve_alive_activity_dead": 1502,
+            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_dead": 10095
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 23,
+            "reserve_alive_activity_dead": 1490,
+            "reserve_dead_activity_alive": 39,
+            "reserve_dead_activity_dead": 10089
+          },
+          "revivals": {
+            "k": 66,
+            "n": 11641
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 0,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 16,
+            "reserve_alive_activity_dead": 3226,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 32,
+            "reserve_alive_activity_dead": 3210,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 100,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 16,
+            "reserve_alive_activity_dead": 3221,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 5
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 31,
+            "reserve_alive_activity_dead": 3206,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 4
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 1000,
+          "n": 3242,
+          "rule": {
+            "reserve_alive_activity_alive": 15,
+            "reserve_alive_activity_dead": 2458,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 768
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 30,
+            "reserve_alive_activity_dead": 2443,
+            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_dead": 767
+          },
+          "revivals": {
+            "k": 80,
+            "n": 3242
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 0,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 1088,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 1085,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 100,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 1088,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 1085,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 1089,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 1082,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 6
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 1079,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 6
+          },
+          "revivals": {
+            "k": 17,
+            "n": 1089
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 0,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 20,
+            "reserve_alive_activity_dead": 2188,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 45,
+            "reserve_alive_activity_dead": 2163,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 100,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 20,
+            "reserve_alive_activity_dead": 2187,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 45,
+            "reserve_alive_activity_dead": 2162,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 1000,
+          "n": 2208,
+          "rule": {
+            "reserve_alive_activity_alive": 20,
+            "reserve_alive_activity_dead": 2181,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 7
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 45,
+            "reserve_alive_activity_dead": 2156,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 7
+          },
+          "revivals": {
+            "k": 141,
+            "n": 2208
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 0,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 6,
+            "reserve_alive_activity_dead": 733,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 10,
+            "reserve_alive_activity_dead": 729,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 100,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 383
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 347,
+            "reserve_dead_activity_alive": 6,
+            "reserve_dead_activity_dead": 382
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 1000,
+          "n": 739,
+          "rule": {
+            "reserve_alive_activity_alive": 1,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 383
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 4,
+            "reserve_alive_activity_dead": 347,
+            "reserve_dead_activity_alive": 6,
+            "reserve_dead_activity_dead": 382
+          },
+          "revivals": {
+            "k": 10,
+            "n": 739
+          }
+        }
+      ],
+      "no_info": [
+        {
+          "launchpad": "pump-fun",
+          "n": 0
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "n": 0
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "n": 0
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "n": 0
+        },
+        {
+          "launchpad": "stonkfun",
+          "n": 0
+        },
+        {
+          "launchpad": "bags-fm",
+          "n": 0
+        }
+      ]
+    },
+    {
+      "population": "cohort",
+      "label": "Batch 2 · curve reserve",
+      "lote": "2",
+      "reserve": "curve",
+      "download": {
+        "from": "2026-12-12T08:48:39.268Z",
+        "to": "2026-12-12T17:36:36.842Z"
+      },
+      "rows": [
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 0,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 2131,
+            "reserve_alive_activity_dead": 10678,
+            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_dead": 157
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 2170,
+            "reserve_alive_activity_dead": 10639,
+            "reserve_dead_activity_alive": 65,
+            "reserve_dead_activity_dead": 154
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 100,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 1838,
+            "reserve_alive_activity_dead": 9220,
+            "reserve_dead_activity_alive": 355,
+            "reserve_dead_activity_dead": 1615
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 1876,
+            "reserve_alive_activity_dead": 9182,
+            "reserve_dead_activity_alive": 359,
+            "reserve_dead_activity_dead": 1611
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 1403,
+            "reserve_alive_activity_dead": 7047,
+            "reserve_dead_activity_alive": 790,
+            "reserve_dead_activity_dead": 3788
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 1440,
+            "reserve_alive_activity_dead": 7010,
+            "reserve_dead_activity_alive": 795,
+            "reserve_dead_activity_dead": 3783
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 0,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 615,
+            "reserve_alive_activity_dead": 2411,
+            "reserve_dead_activity_alive": 1769,
+            "reserve_dead_activity_dead": 11291
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 656,
+            "reserve_alive_activity_dead": 2370,
+            "reserve_dead_activity_alive": 1772,
+            "reserve_dead_activity_dead": 11288
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 100,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 545,
+            "reserve_alive_activity_dead": 1942,
+            "reserve_dead_activity_alive": 1839,
+            "reserve_dead_activity_dead": 11760
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 583,
+            "reserve_alive_activity_dead": 1904,
+            "reserve_dead_activity_alive": 1845,
+            "reserve_dead_activity_dead": 11754
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 1000,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 527,
+            "reserve_alive_activity_dead": 1818,
+            "reserve_dead_activity_alive": 1857,
+            "reserve_dead_activity_dead": 11884
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 564,
+            "reserve_alive_activity_dead": 1781,
+            "reserve_dead_activity_alive": 1864,
+            "reserve_dead_activity_dead": 11877
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 0,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 584,
+            "reserve_alive_activity_dead": 3032,
+            "reserve_dead_activity_alive": 31,
+            "reserve_dead_activity_dead": 20
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 598,
+            "reserve_alive_activity_dead": 3018,
+            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_dead": 18
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 100,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 582,
+            "reserve_alive_activity_dead": 3023,
+            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_dead": 29
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 596,
+            "reserve_alive_activity_dead": 3009,
+            "reserve_dead_activity_alive": 35,
+            "reserve_dead_activity_dead": 27
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 1000,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 477,
+            "reserve_alive_activity_dead": 2344,
+            "reserve_dead_activity_alive": 138,
+            "reserve_dead_activity_dead": 708
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 491,
+            "reserve_alive_activity_dead": 2330,
+            "reserve_dead_activity_alive": 140,
+            "reserve_dead_activity_dead": 706
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 0,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 436,
+            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_dead": 6
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 436,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 4
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 100,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 435,
+            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_dead": 7
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 435,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 5
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 434,
+            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_dead": 8
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_dead": 434,
+            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_dead": 6
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 0,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 275,
+            "reserve_alive_activity_dead": 4230,
+            "reserve_dead_activity_alive": 52,
+            "reserve_dead_activity_dead": 42
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 323,
+            "reserve_alive_activity_dead": 4182,
+            "reserve_dead_activity_alive": 59,
+            "reserve_dead_activity_dead": 35
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 100,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 273,
+            "reserve_alive_activity_dead": 4225,
+            "reserve_dead_activity_alive": 54,
+            "reserve_dead_activity_dead": 47
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 320,
+            "reserve_alive_activity_dead": 4178,
+            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_dead": 39
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 1000,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 265,
+            "reserve_alive_activity_dead": 4145,
+            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_dead": 127
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 312,
+            "reserve_alive_activity_dead": 4098,
+            "reserve_dead_activity_alive": 70,
+            "reserve_dead_activity_dead": 119
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 0,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_dead": 361,
+            "reserve_dead_activity_alive": 103,
+            "reserve_dead_activity_dead": 591
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_dead": 359,
+            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_dead": 589
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 100,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 100,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_dead": 602
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_dead": 348,
+            "reserve_dead_activity_alive": 107,
+            "reserve_dead_activity_dead": 600
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 1000,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 100,
+            "reserve_alive_activity_dead": 350,
+            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_dead": 602
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_dead": 348,
+            "reserve_dead_activity_alive": 107,
+            "reserve_dead_activity_dead": 600
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        }
+      ],
+      "no_info": [
+        {
+          "launchpad": "pump-fun",
+          "n": 189
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "n": 90
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "n": 24
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "n": 1
+        },
+        {
+          "launchpad": "stonkfun",
+          "n": 17
+        },
+        {
+          "launchpad": "bags-fm",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "population": "cohort",
+      "label": "Batch 2 · curve + destination reserve",
+      "lote": "2",
+      "reserve": "curve+destination",
+      "download": {
+        "from": "2026-12-12T08:48:39.268Z",
+        "to": "2026-12-12T17:36:36.842Z"
+      },
+      "rows": [
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 0,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 2191,
+            "reserve_alive_activity_dead": 10834,
+            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_dead": 1
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 2233,
+            "reserve_alive_activity_dead": 10792,
+            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_dead": 1
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 100,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 1882,
+            "reserve_alive_activity_dead": 9286,
+            "reserve_dead_activity_alive": 311,
+            "reserve_dead_activity_dead": 1549
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 1922,
+            "reserve_alive_activity_dead": 9246,
+            "reserve_dead_activity_alive": 313,
+            "reserve_dead_activity_dead": 1547
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "pump-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 13028,
+          "rule": {
+            "reserve_alive_activity_alive": 1447,
+            "reserve_alive_activity_dead": 7111,
+            "reserve_dead_activity_alive": 746,
+            "reserve_dead_activity_dead": 3724
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 1486,
+            "reserve_alive_activity_dead": 7072,
+            "reserve_dead_activity_alive": 749,
+            "reserve_dead_activity_dead": 3721
+          },
+          "revivals": {
+            "k": 92,
+            "n": 13028
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 0,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 2384,
+            "reserve_alive_activity_dead": 13701,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 2428,
+            "reserve_alive_activity_dead": 13657,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 100,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 588,
+            "reserve_alive_activity_dead": 2035,
+            "reserve_dead_activity_alive": 1796,
+            "reserve_dead_activity_dead": 11667
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 627,
+            "reserve_alive_activity_dead": 1996,
+            "reserve_dead_activity_alive": 1801,
+            "reserve_dead_activity_dead": 11662
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "reserve_threshold_usd": 1000,
+          "n": 16086,
+          "rule": {
+            "reserve_alive_activity_alive": 566,
+            "reserve_alive_activity_dead": 1894,
+            "reserve_dead_activity_alive": 1818,
+            "reserve_dead_activity_dead": 11808
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 604,
+            "reserve_alive_activity_dead": 1856,
+            "reserve_dead_activity_alive": 1824,
+            "reserve_dead_activity_dead": 11802
+          },
+          "revivals": {
+            "k": 63,
+            "n": 16086
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 0,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 615,
+            "reserve_alive_activity_dead": 3052,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 631,
+            "reserve_alive_activity_dead": 3036,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 100,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 614,
+            "reserve_alive_activity_dead": 3041,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 11
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 630,
+            "reserve_alive_activity_dead": 3025,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 11
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "reserve_threshold_usd": 1000,
+          "n": 3667,
+          "rule": {
+            "reserve_alive_activity_alive": 509,
+            "reserve_alive_activity_dead": 2361,
+            "reserve_dead_activity_alive": 106,
+            "reserve_dead_activity_dead": 691
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 525,
+            "reserve_alive_activity_dead": 2345,
+            "reserve_dead_activity_alive": 106,
+            "reserve_dead_activity_dead": 691
+          },
+          "revivals": {
+            "k": 36,
+            "n": 3667
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 0,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_dead": 442,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_dead": 440,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 100,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_dead": 441,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_dead": 439,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 1
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "reserve_threshold_usd": 1000,
+          "n": 506,
+          "rule": {
+            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_dead": 440,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 2
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_dead": 438,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 2
+          },
+          "revivals": {
+            "k": 5,
+            "n": 506
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 0,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 327,
+            "reserve_alive_activity_dead": 4264,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 8
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 382,
+            "reserve_alive_activity_dead": 4209,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 8
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 100,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 326,
+            "reserve_alive_activity_dead": 4261,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 11
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 381,
+            "reserve_alive_activity_dead": 4206,
+            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_dead": 11
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "stonkfun",
+          "reserve_threshold_usd": 1000,
+          "n": 4599,
+          "rule": {
+            "reserve_alive_activity_alive": 319,
+            "reserve_alive_activity_dead": 4180,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 92
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 374,
+            "reserve_alive_activity_dead": 4125,
+            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_dead": 92
+          },
+          "revivals": {
+            "k": 189,
+            "n": 4599
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 0,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 205,
+            "reserve_alive_activity_dead": 952,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 209,
+            "reserve_alive_activity_dead": 948,
+            "reserve_dead_activity_alive": 0,
+            "reserve_dead_activity_dead": 0
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 100,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_dead": 354,
+            "reserve_dead_activity_alive": 101,
+            "reserve_dead_activity_dead": 598
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 107,
+            "reserve_alive_activity_dead": 351,
+            "reserve_dead_activity_alive": 102,
+            "reserve_dead_activity_dead": 597
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        },
+        {
+          "launchpad": "bags-fm",
+          "reserve_threshold_usd": 1000,
+          "n": 1157,
+          "rule": {
+            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_dead": 354,
+            "reserve_dead_activity_alive": 101,
+            "reserve_dead_activity_dead": 598
+          },
+          "active_now": {
+            "reserve_alive_activity_alive": 107,
+            "reserve_alive_activity_dead": 351,
+            "reserve_dead_activity_alive": 102,
+            "reserve_dead_activity_dead": 597
+          },
+          "revivals": {
+            "k": 7,
+            "n": 1157
+          }
+        }
+      ],
+      "no_info": [
+        {
+          "launchpad": "pump-fun",
+          "n": 189
+        },
+        {
+          "launchpad": "meteora-dbc",
+          "n": 90
+        },
+        {
+          "launchpad": "raydium-launchlab",
+          "n": 24
+        },
+        {
+          "launchpad": "letsbonk-fun",
+          "n": 1
+        },
+        {
+          "launchpad": "stonkfun",
+          "n": 17
+        },
+        {
+          "launchpad": "bags-fm",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "megafilter_by_age": [
+    {
+      "dex": "pump-fun",
+      "age_d": 1,
+      "n": 39509,
+      "window_from": "2026-12-03T18:56:31.521Z",
+      "window_to": "2026-12-04T19:06:31.521Z"
+    },
+    {
+      "dex": "pump-fun",
+      "age_d": 7,
+      "n": 4553,
+      "window_from": "2026-11-27T18:56:31.521Z",
+      "window_to": "2026-11-28T19:06:31.521Z"
+    },
+    {
+      "dex": "pump-fun",
+      "age_d": 14,
+      "n": 559,
+      "window_from": "2026-11-20T18:56:31.521Z",
+      "window_to": "2026-11-21T19:06:31.521Z"
+    },
+    {
+      "dex": "pump-fun",
+      "age_d": 30,
+      "n": 216,
+      "window_from": "2026-11-04T18:56:31.521Z",
+      "window_to": "2026-11-05T19:06:31.521Z"
+    },
+    {
+      "dex": "meteora-dbc",
+      "age_d": 1,
+      "n": 1990,
+      "window_from": "2026-12-03T18:56:31.521Z",
+      "window_to": "2026-12-04T19:06:31.521Z"
+    },
+    {
+      "dex": "meteora-dbc",
+      "age_d": 7,
+      "n": 51,
+      "window_from": "2026-11-27T18:56:31.521Z",
+      "window_to": "2026-11-28T19:06:31.521Z"
+    },
+    {
+      "dex": "meteora-dbc",
+      "age_d": 14,
+      "n": 119,
+      "window_from": "2026-11-20T18:56:31.521Z",
+      "window_to": "2026-11-21T19:06:31.521Z"
+    },
+    {
+      "dex": "meteora-dbc",
+      "age_d": 30,
+      "n": 2,
+      "window_from": "2026-11-04T18:56:31.521Z",
+      "window_to": "2026-11-05T19:06:31.521Z"
+    }
+  ]
+}
