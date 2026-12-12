@@ -41,7 +41,7 @@ const A = () => makeLote({ name: "a", cohort: "2026-12-02", fraction: 0.0372, n:
 const B = () => makeLote({ name: "b", cohort: "2026-12-04", fraction: 0.0375, n: 70, deadEvery: 5, download: ["2026-12-11T20:00:00.000Z", "2026-12-11T22:30:00.000Z"] });
 
 function ctxOf(...ls: { census: CensusRow[] }[]): Context {
-  return { census: { rows: ls.flatMap((l) => l.census), files: ["data/raw/rpc/census-fx.jsonl"] }, spikeF: { per_dex: { ALL: { is_honeypot: { unknown: 120 } } } },
+  return { census: { rows: ls.flatMap((l) => l.census), files: ["data/raw/rpc/census-2026-12-09.jsonl"], decision: { file: "data/raw/rpc/census-2026-12-04.jsonl", rows: [] } }, spikeF: { per_dex: { ALL: { is_honeypot: { unknown: 120 } } } },
     contrastF: { source: "fx", rows: [] }, q2Datum: "fixture", megafilter: { t0: "2026-12-05T19:01:31.521Z", source: "fx", windows: [] },
     pilots: { mints: new Set(), pools: new Set(), listed: 0 }, code: { commit: "abc", dirty: false }, generated_at: "2026-12-07T12:00:00.000Z" };
 }

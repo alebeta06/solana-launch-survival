@@ -419,7 +419,36 @@ test("Q2 overlap with Q1: counted on the tokens alive at +1 h, same value in bot
 test("Q2 goes to excluded_before_testing with its reason and the run/test datum", { skip: !fs.existsSync(path.join(ROOT, "data/derived/test/tokens.jsonl")) }, () => {
   const datum = q2OverlapDatum(ROOT);
   assert.match(datum, /^run\/test .*meteora-dbc \d+ of \d+, bags-fm \d+ of \d+$/);
-  const x = excludedBeforeTesting([], [], { per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }, datum).find((e) => e.id === "graduated_1h")!;
+  const x = excludedBeforeTesting({ rows: [], files: ["data/raw/rpc/census-2026-12-04.jsonl"], decision: { file: "data/raw/rpc/census-2026-12-04.jsonl", rows: [] } }, { per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }, datum).find((e) => e.id === "graduated_1h")!;
   assert.match(x.reason, /redundant with Q1/);
   assert.equal(x.datum, datum);
+});
+
+test("excluded before testing: transfer_hook and mint/freeze reasons quote the decision census and the union, both counted, never typed", () => {
+  const row = (dex: string, o: Partial<CensusRow>): CensusRow => ({ mint: `${dex}-${Math.random()}`, dex, exists: true, parsed_type: "mint", program: "spl-token-2022", extensions: [], ...o });
+  const hook = [{ extension: "transferHook" }];
+  const then = [row("meteora-dbc", { extensions: hook }), row("meteora-dbc", { extensions: hook }), row("pump-fun", {})];
+  const rows = [...then, row("meteora-dbc", { extensions: hook }), row("meteora-dbc", { mintAuthority: "A" }), row("meteora-dbc", { freezeAuthority: "F" }), row("stonkfun", {})];
+  const files = ["data/raw/rpc/census-2026-12-04.jsonl", "data/raw/rpc/census-2026-12-11.jsonl"];
+  const ex = (r: CensusRow[], f = files, t = then) => excludedBeforeTesting({ rows: r, files: f, decision: { file: files[0]!, rows: t } }, { per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }, "q2");
+  const by = (e: ReturnType<typeof ex>, id: string) => e.find((x) => x.id === id)!;
+  const e = ex(rows);
+  assert.equal(by(e, "transfer_hook").reason, "dropped before testing on 6 Dec (2 mints then); kept out after the 11 Dec census raised it to 3 of 7 (descriptive only, m unchanged)");
+  assert.equal(by(e, "mint_freeze_authority").reason, "0 active when dropped (6 Dec); 2 of 7 after the 11 Dec census, all meteora-dbc: too rare to test");
+  assert.match(by(e, "transfer_hook").datum, /when dropped: 2 \(6 Dec, data\/raw\/rpc\/census-2026-12-04\.jsonl: 3 mints\)$/);
+  assert.match(by(e, "mint_freeze_authority").datum, /when dropped: 0 \(6 Dec, data\/raw\/rpc\/census-2026-12-04\.jsonl: 3 mints\)$/);
+  // the counts follow the files: an active mint in the decision census, another launchpad, thousands separators, the last census's day
+  const big = Array.from({ length: 1200 }, () => row("bags-fm", {}));
+  const e2 = ex([...rows, row("stonkfun", { mintAuthority: "B" }), ...big], [files[0]!, "data/raw/rpc/census-2026-12-09.jsonl"], [...then, row("pump-fun", { freezeAuthority: "G" })]);
+  assert.equal(by(e2, "mint_freeze_authority").reason, "1 active when dropped (6 Dec); 3 of 1,208 after the 9 Dec census, in meteora-dbc, stonkfun: too rare to test");
+  assert.equal(by(e2, "transfer_hook").reason, "dropped before testing on 6 Dec (2 mints then); kept out after the 9 Dec census raised it to 3 of 1,208 (descriptive only, m unchanged)");
+});
+
+test("excluded before testing on the real census: 56 hooks and 0 active when dropped (census of 4 Dec), read from the file",
+  { skip: !fs.existsSync(path.join(ROOT, "data/raw/rpc/census-2026-12-04.jsonl")) }, () => {
+  const c = loadCensus(ROOT);
+  assert.equal(c.decision.file, "data/raw/rpc/census-2026-12-04.jsonl");
+  const e = excludedBeforeTesting(c, { per_dex: { ALL: { is_honeypot: { unknown: 1 } } } }, "q2");
+  assert.match(e.find((x) => x.id === "transfer_hook")!.reason, /^dropped before testing on 6 Dec \(56 mints then\); kept out after the \d+ Dec census raised it to /);
+  assert.match(e.find((x) => x.id === "mint_freeze_authority")!.reason, /^0 active when dropped \(6 Dec\); /);
 });

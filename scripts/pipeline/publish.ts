@@ -16,7 +16,7 @@ import { SCHEMAS, type ChainFile, type KmFile, type NaiveFile, type SignalsFile 
 import { REPO_ROOT } from "../lib/budget.js";
 import { writeJsonAtomic } from "./lib/checkpoint.js";
 import { loadMegafilter, naiveLabel, NOT_STUDY_LOTES } from "./derive.js";
-import { excludedBeforeTesting, loadCensus, q2OverlapDatum } from "./derive-signals.js";
+import { type CensusSet, excludedBeforeTesting, loadCensus, q2OverlapDatum } from "./derive-signals.js";
 import { buildKm, buildNaive, checkSamplingFractions, downloadRange, ruleParams, type MegafilterSnapshot } from "./lib/findings-out.js";
 import { buildChain, buildSignals, M_TESTS, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
   signalInputs, type CensusRow, type ContrastFRow } from "./lib/signals-out.js";
@@ -26,7 +26,7 @@ export interface SeriesLine { mint: string; h0: number; volumes: number[] }
 export interface LoteInput { lote: string; tokens: TokenRow[]; series: SeriesLine[]; params: Record<string, unknown>; derived_at: string }
 export interface Pilots { mints: ReadonlySet<string>; pools: ReadonlySet<string>; listed: number }
 export interface Context {
-  census: { rows: CensusRow[]; files: string[] };
+  census: CensusSet;
   spikeF: unknown;
   contrastF: { source: string; rows: ContrastFRow[] };
   q2Datum: string;
@@ -137,7 +137,7 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const naive = SCHEMAS.naive.parse(buildNaive(lotes.map((l) => ({ lote: l.lote, label: naiveLabel(l.lote), tokens: canonical(l.tokens) })), ctx.megafilter,
     { ...base, query: `${note}one confusion set per batch (never pooled): data/derived/{${names}}/tokens.jsonl, reserve of the same pass`, params: { ...common } }));
   const signalsUnion = buildSignals(union, signalInputs(union, series, byMint),
-    excludedBeforeTesting(ctx.census.rows, ctx.census.files, ctx.spikeF, ctx.q2Datum), {
+    excludedBeforeTesting(ctx.census, ctx.spikeF, ctx.q2Datum), {
       ...base, query: `${query} + series hour 0 + pools/multi completed_at + on-chain census (${ctx.census.files.join(", ")})`,
       params: { ...common, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H }, min_group: MIN_GROUP, m: M_TESTS,
         page_bootstrap: { ...SIGNAL_BOOTSTRAP, launchpads: ["pump-fun"] }, pairs: SIGNAL_DEFS.map((d) => ({ id: d.id, question: d.question, launchpads: d.launchpads })),

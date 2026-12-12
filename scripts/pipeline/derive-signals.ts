@@ -17,7 +17,14 @@ import type { TokenRow } from "./lib/tokens.js";
 const jsonl = <T>(f: string): T[] => fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T);
 
 /** Every census file, merged by mint. The same mint in two files must agree on program and extensions. */
-export function loadCensus(root: string): { rows: CensusRow[]; files: string[] } {
+/**
+ * The census on which transfer_hook and mint/freeze authority were dropped before testing: on 6 Dec (signals plan, commit caf2cbf)
+ * the only census was the one of 4 Dec. The reasons quote ITS counts, computed here, never typed.
+ */
+export const DECISION_CENSUS = { file: "data/raw/rpc/census-2026-12-04.jsonl", decided: "6 Dec" } as const;
+export interface CensusSet { rows: CensusRow[]; files: string[]; decision: { file: string; rows: CensusRow[] } }
+
+export function loadCensus(root: string): CensusSet {
   const dir = path.join(root, "data/raw/rpc");
   const files = fs.readdirSync(dir).filter((f) => /^census-\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort().map((f) => path.join("data/raw/rpc", f));
   const byMint = new Map<string, CensusRow>();
@@ -27,7 +34,8 @@ export function loadCensus(root: string): { rows: CensusRow[]; files: string[] }
       throw new Error(`census: mint ${r.mint} differs between files`);
     if (!prev) byMint.set(r.mint, r);
   }
-  return { rows: [...byMint.values()], files };
+  if (!files.includes(DECISION_CENSUS.file)) throw new Error(`census: ${DECISION_CENSUS.file} (the census of the exclusion decision) is missing`);
+  return { rows: [...byMint.values()], files, decision: { file: DECISION_CENSUS.file, rows: jsonl<CensusRow>(path.join(root, DECISION_CENSUS.file)) } };
 }
 
 const pct = (k: number, n: number) => `${((100 * k) / n).toFixed(2)} %`;
@@ -44,22 +52,38 @@ export function q2OverlapDatum(root: string): string {
   return `run/test (data/derived/test, tokens alive at +1 h): same value of Q1 and Q2 in ${ov.map((o) => `${o.launchpad} ${o.same} of ${o.n}`).join(", ")}`;
 }
 
-export function excludedBeforeTesting(census: readonly CensusRow[], censusFiles: readonly string[], spikeF: any, q2Datum: string) {
-  const active = census.filter((c) => c.mintAuthority || c.freezeAuthority).length;
-  const hooks = census.filter((c) => (c.extensions ?? []).some((e) => e.extension === "transferHook"));
-  const hookLps = [...new Set(hooks.map((c) => c.dex))].sort();
+const en = (x: number) => x.toLocaleString("en-US");
+const isActive = (c: CensusRow) => Boolean(c.mintAuthority || c.freezeAuthority);
+const hasHook = (c: CensusRow) => (c.extensions ?? []).some((e) => e.extension === "transferHook");
+/** "census-2026-12-11.jsonl" → "11 Dec" (the last census in the union). */
+const censusDay = (file: string) => {
+  const m = /census-(\d{4})-(\d{2})-(\d{2})\.jsonl$/.exec(file);
+  if (!m) throw new Error(`census file without a date: ${file}`);
+  return `${Number(m[3])} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(m[2]) - 1]}`;
+};
+
+export function excludedBeforeTesting(census: CensusSet, spikeF: any, q2Datum: string) {
+  const { rows, files, decision } = census;
+  const active = rows.filter(isActive), activeLps = [...new Set(active.map((c) => c.dex))].sort();
+  const hooks = rows.filter(hasHook), hookLps = [...new Set(hooks.map((c) => c.dex))].sort();
+  const thenActive = decision.rows.filter(isActive).length, thenHooks = decision.rows.filter(hasHook).length;
+  const last = censusDay(files[files.length - 1]!), then = `${DECISION_CENSUS.decided}, ${decision.file}: ${en(decision.rows.length)} mints`;
   const hp = spikeF.per_dex.ALL.is_honeypot as Record<string, number>;
   const hpN = Object.values(hp).reduce((a, b) => a + b, 0);
   return [
-    { id: "mint_freeze_authority", label: "Mint or freeze authority active", reason: "no variance on-chain",
-      datum: `${active} of ${census.length} mints (${censusFiles.join(", ")})` },
+    { id: "mint_freeze_authority", label: "Mint or freeze authority active", reason:
+      `${en(thenActive)} active when dropped (${DECISION_CENSUS.decided}); ${en(active.length)} of ${en(rows.length)} after the ${last} census` +
+      `${activeLps.length === 1 ? `, all ${activeLps[0]}` : activeLps.length ? `, in ${activeLps.join(", ")}` : ""}: too rare to test`,
+      datum: `${active.length} of ${rows.length} mints (${files.join(", ")}); when dropped: ${thenActive} (${then})` },
     { id: "is_honeypot", label: "CoinGecko is_honeypot", reason: "always \"unknown\" on Solana",
       datum: Object.entries(hp).map(([k, v]) => `"${k}" ${v} of ${hpN}`).join(", ") + " (data/raw/spike/f/summary.json, docs/spike.md § f)" },
     { id: "holders_at_creation", label: "Holder concentration at creation", reason: "CoinGecko has no holder history backwards (docs/spike.md § d)", datum: "" },
     { id: "token_info_snapshot", label: "gt_score, holders, developer holding (token info)", reason:
       "leakage: the token info is read at download time, days after creation, and these fields depend on what happened since", datum: "" },
-    { id: "transfer_hook", label: "Token-2022 transfer hook", reason: `too rare: fewer than ${MIN_GROUP} per group in any launchpad`,
-      datum: `${hooks.length} of ${census.length} mints (${pct(hooks.length, census.length)}), launchpads: ${hookLps.join(", ") || "none"}` },
+    { id: "transfer_hook", label: "Token-2022 transfer hook", reason:
+      `dropped before testing on ${DECISION_CENSUS.decided} (${en(thenHooks)} mints then); kept out after the ${last} census raised it to ` +
+      `${en(hooks.length)} of ${en(rows.length)} (descriptive only, m unchanged)`,
+      datum: `${hooks.length} of ${rows.length} mints (${pct(hooks.length, rows.length)}), launchpads: ${hookLps.join(", ") || "none"}; when dropped: ${thenHooks} (${then})` },
     { id: "graduated_1h", label: "Graduated before the end of hour 0 (Q2)", reason:
       "redundant with Q1: graduating in the first hour requires volume (dropped before seeing the real data)", datum: q2Datum },
     { id: "socials", label: "Website / X / Telegram listed (token info)", reason:
@@ -81,7 +105,7 @@ export function main(argv: string[], root = REPO_ROOT, now = () => new Date()) {
   const isTest = NOT_STUDY_LOTES.has(lote);
   const generated_at = now().toISOString();
   const note = isTest ? `${notStudyNote(lote)}. ` : "";
-  const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census.rows, census.files, spikeF, q2OverlapDatum(root)), {
+  const signals = SCHEMAS.signals.parse(buildSignals(tokens, inputs, excludedBeforeTesting(census, spikeF, q2OverlapDatum(root)), {
     schema_version: 1, generated_at, generator: "scripts/pipeline/derive-signals.ts",
     query: `${note}data/derived/${lote}/tokens.jsonl (deathOf, X = 10 USD) + series hour 0 + pools/multi completed_at + on-chain census (${census.files.join(", ")})`,
     params: { lote, test_sample: isTest, pumpfun_fractions: sampling.by_cohort, landmark_h: 1, horizons_h: { P1: P1_HORIZON_H, P2: P2_HORIZON_H, P2_descriptive: P2_SECONDARY_H },
