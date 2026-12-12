@@ -147,6 +147,56 @@ test("a testable pair with a strong effect is kept (log-rank p < 0.05/14); with 
   assert.match(d.discard_reason!, /log-rank p = .* ≥ Bonferroni threshold/);
 });
 
+test("S with / without: km_at_risk counts each group's rows at risk after the horizon; S is null exactly when that count < 30", () => {
+  const strong = pairWith("meteora-dbc", true); // with: T 20–26 (all alive after 1 h); without: T 0
+  const e = byId(SCHEMAS.signals.parse(buildSignals(strong.ts, strong.inputs, [], meta)), "token2022@meteora-dbc");
+  assert.deepEqual(e.km_at_risk, { with: 40, without: 0 });
+  assert.deepEqual(e.km, { with: 1, without: null });
+  // 29 of the "with" group alive after the horizon → its S is null; 30 → published
+  for (const alive of [29, 30]) {
+    const ts = strong.ts.map((t, i) => (i < 40 && i >= alive ? { ...t, T: 0 } : t));
+    const f = byId(buildSignals(ts, strong.inputs, [], meta), "token2022@meteora-dbc");
+    assert.equal(f.km_at_risk!.with, alive);
+    assert.equal(f.km!.with === null, alive < 30);
+  }
+  assert.equal(buildSignals(strong.ts, strong.inputs, [], meta).meta.params.min_at_risk, 30);
+});
+
+test("precision/recall are complete cases: excluded_censored counts the tokens censored before the horizon (also at 14 d)", () => {
+  const { ts, inputs } = pairWith("meteora-dbc", true);
+  const cens = [0, 1, 1].map((T) => tok({ launchpad: "meteora-dbc", status: "censored", T }));
+  for (const t of cens) inputs.set(t.mint, { census: cen("spl-token-2022"), h0: 0, vol0: 1 });
+  const e = byId(buildSignals([...ts, ...cens], inputs, [], meta), "token2022@meteora-dbc");
+  assert.equal(e.excluded_censored, 3);
+  assert.equal(e.precision, 1); // the 3 censored are not counted as failures
+  // P2: censored at T = 100 and 200 are before 14 d (335 h after the landmark) but only T = 100 is before 7 d
+  const p2 = [100, 200].map((T) => tok({ launchpad: "meteora-dbc", status: "censored", T }));
+  const live = [...ts.filter((t) => t.T! > 1), ...p2];
+  const q = byId(buildSignals(live, new Map(live.map((t, i) => [t.mint, { census: null, h0: 0, vol0: i % 2 }])), [], meta), "vol_h0_high@meteora-dbc");
+  assert.equal(q.excluded_censored, 1);
+  assert.equal(q.secondary_horizon!.excluded_censored, 2);
+  assert.deepEqual(Object.keys(q.secondary_horizon!.km_at_risk!), ["with", "without"]);
+});
+
+test("effect: sign of −(O − E) of the 'with' group; flipping the groups flips it; pump-fun uses the sign of diff_S; not testable → null", () => {
+  const strong = pairWith("meteora-dbc", true); // the signal survives
+  const up = byId(buildSignals(strong.ts, strong.inputs, [], meta), "token2022@meteora-dbc");
+  assert.equal(up.effect!.direction, "higher");
+  assert.equal(up.effect!.source, "logrank_o_minus_e");
+  assert.ok(up.effect!.o_minus_e! < 0);
+  const flip = (m: Map<string, SignalInputs>) => new Map([...m].map(([k2, x]) => [k2, { ...x, census: cen(x.census!.program === "spl-token-2022" ? "spl-token" : "spl-token-2022") }]));
+  const down = byId(buildSignals(strong.ts, flip(strong.inputs), [], meta), "token2022@meteora-dbc");
+  assert.equal(down.effect!.direction, "lower");
+  assert.ok(Math.abs(down.effect!.o_minus_e! + up.effect!.o_minus_e!) < 1e-9);
+  const pf = pairWith("pump-fun", true, 40, true);
+  const pfUp = byId(buildSignals(pf.ts, pf.inputs, [], meta), "token2022@pump-fun");
+  assert.deepEqual(pfUp.effect, { direction: "higher", source: "page_bootstrap_diff_S", o_minus_e: null });
+  assert.ok(pfUp.cluster_bootstrap!.diff_S! > 0);
+  assert.equal(byId(buildSignals(pf.ts, flip(pf.inputs), [], meta), "token2022@pump-fun").effect!.direction, "lower");
+  const small = pairWith("meteora-dbc", true, 20);
+  assert.equal(byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc").effect, null);
+});
+
 test("a pair under 30 per group is 'not testable': discarded, no χ² and no p, passes_bonferroni null, with its reason", () => {
   const small = pairWith("meteora-dbc", true, 20);
   const e = byId(buildSignals(small.ts, small.inputs, [], meta), "token2022@meteora-dbc");

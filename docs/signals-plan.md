@@ -28,6 +28,16 @@ Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por 
 9. **Pares no testables** (< 30 por grupo): **sin p ni χ²** (`logrank` con `chi2` y `p` a null), `passes_bonferroni` null y el motivo.
 10. **Q2 `graduated_1h` fuera, ANTES de ver los datos reales**: redundante con Q1 (graduarse en la primera hora exige volumen). Va a
     `excluded_before_testing` con el solapamiento medido en run/test como dato. **m = 12, umbral = 0,05 / 12 ≈ 0,00417.**
+
+### Corrección de método (Alejandro, 12-dic): cómo se presenta el efecto, sin cambiar ninguna decisión de test
+
+11. **La precisión y el recall excluían a los censurados antes del horizonte** (casos completos). Con censura fuerte eso sesga la
+    precisión hacia abajo: es el mismo error "ingenuo" que el estudio critica. Desde el 12-dic las columnas principales de la tabla de
+    señales son **S_con y S_sin** (KM de cada grupo en su horizonte, con la regla de 30 en riesgo: si no llega, "fewer than 30 at risk (k)",
+    con `km_at_risk`) y **el sentido del efecto** (signo de −(O − E) del grupo "con" en el log-rank; en pump-fun, signo de `diff_S` del
+    bootstrap por páginas). Precisión y recall quedan como columnas secundarias, con la etiqueta "complete cases, k censored excluded"
+    (`excluded_censored`). **No cambia nada del test:** m = 12, el umbral, el log-rank, el bootstrap y el estado kept/discarded de cada par
+    son los mismos.
 11. **`chain.json` incluye los mints del piloto.** Su población es el censo on-chain (no la de KM): la web lo dice y muestra su n
     aparte del n de KM.
 

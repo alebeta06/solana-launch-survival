@@ -104,6 +104,16 @@ export function q1q2Overlap(tokens: readonly TokenRow[], inputs: ReadonlyMap<str
 }
 
 const sOf = (s: SurvivalAt) => (s.noData ? null : s.S);
+/** Rows of a group still at risk after the horizon (the count behind a "fewer than 30 at risk" S). */
+const atRiskOf = (s: SurvivalAt) => s.atRiskRows;
+/** Sign of a difference as the direction of S with the signal vs without: > 0 higher, < 0 lower. */
+const direction = (x: number): "higher" | "lower" | "none" => (x > 0 ? "higher" : x < 0 ? "lower" : "none");
+/** Log-rank O − E of the "with" group (groups are passed as { with, without }): < 0 = fewer deaths than expected. */
+export function oMinusEWith(lr: { groups: string[]; observed: number[]; expected: number[] }): number {
+  const i = lr.groups.indexOf("with");
+  if (i < 0) throw new Error("log-rank without a 'with' group");
+  return lr.observed[i]! - lr.expected[i]!;
+}
 const period = (rows: readonly TokenRow[]) => {
   const ts = rows.map((t) => t.pool_created_at).sort();
   return { from: ts[0]!, to: ts.at(-1)! };
@@ -136,15 +146,20 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
     const entry: Entry = {
       id: `${def.id}@${lp}`, label: def.label, question: def.question, status: "discarded", discard_reason: null,
       horizon_h: p2 ? P2_HORIZON_H : P1_HORIZON_H, n: main.n, n_positive: nWith, precision: main.precision, recall: main.recall,
+      excluded_censored: main.excluded_censored,
       period: period(known.length ? known.map((r) => r.t) : lpRows.length ? lpRows : inKm),
       // Not testable (< MIN_GROUP in a group): no χ² and no p are published (decision 9), only the reason.
       logrank: testable && lr ? { chi2: lr.chi2, df: lr.df, p: lr.p } : { chi2: null, df: 0, p: null },
-      passes_bonferroni: passes, launchpad: lp, km,
+      passes_bonferroni: passes, launchpad: lp, km, km_at_risk: { with: atRiskOf(main.km.with), without: atRiskOf(main.km.without) },
+      // Direction of the effect: sign of O − E of the "with" group (fewer deaths than expected = higher survival); for pump-fun it
+      // is replaced below by the sign of the page bootstrap's diff_S. Not testable → null (no statistic is published, decision 9).
+      effect: testable && lr ? { direction: direction(-oMinusEWith(lr)), source: "logrank_o_minus_e", o_minus_e: oMinusEWith(lr) } : null,
     };
     if (p2) {
       const sec = signalTable(rows, [def.id], P2_SECONDARY_H - LANDMARK_H, { alpha: ALPHA }).signals[0]!;
       entry.secondary_horizon = { horizon_h: P2_SECONDARY_H, n: sec.n, precision: sec.precision, recall: sec.recall,
-        km: { with: sOf(sec.km.with), without: sOf(sec.km.without) } };
+        excluded_censored: sec.excluded_censored, km: { with: sOf(sec.km.with), without: sOf(sec.km.without) },
+        km_at_risk: { with: atRiskOf(sec.km.with), without: atRiskOf(sec.km.without) } };
     }
     let keep = passes === true;
     if (PAGE_SAMPLED.has(lp)) {
@@ -162,6 +177,7 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
       }
       const excludesZero = boot.lower === null || boot.upper === null ? null : boot.lower > 0 || boot.upper < 0;
       entry.cluster_bootstrap = { level, ...SIGNAL_BOOTSTRAP, diff_S: diff, ci_low: boot.lower, ci_high: boot.upper, excludes_zero: excludesZero, invalid_resamples: boot.invalid };
+      entry.effect = diff === null ? null : { direction: direction(diff), source: "page_bootstrap_diff_S", o_minus_e: null };
       keep = testable && excludesZero === true;
       if (!keep) entry.discard_reason = !testable || diff === null ? null
         : excludesZero === null ? "page bootstrap without valid resamples"
@@ -175,7 +191,7 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
     signals.push(entry);
   }
   return {
-    meta: { ...meta, n: inKm.length }, kind: "signals",
+    meta: { ...meta, n: inKm.length, params: { ...meta.params, min_at_risk: MIN_AT_RISK } }, kind: "signals",
     multiple_testing: { signals_tested: signals.length, alpha: ALPHA, bonferroni_threshold: ALPHA / signals.length },
     signals, excluded_before_testing: excluded,
   };

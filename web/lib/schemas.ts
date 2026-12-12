@@ -63,6 +63,7 @@ export const KmFile = z.object({
 export type KmFile = z.infer<typeof KmFile>;
 
 // ---- Signals P1 / P2 ---------------------------------------------------------------------------------------------
+const AtRisk = z.object({ with: int, without: int });
 export const Signal = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -79,11 +80,19 @@ export const Signal = z.object({
   passes_bonferroni: z.boolean().nullable(),
   /** Launchpad the test runs in (launchpads are never pooled). */
   launchpad: z.string().min(1).optional(),
-  /** S(horizon) with and without the signal (KM; null = "no data"). */
+  /** S(horizon) with and without the signal (KM; null = fewer than min_at_risk at risk after the horizon). */
   km: z.object({ with: prob.nullable(), without: prob.nullable() }).optional(),
+  /** Rows of each group at risk after the horizon (the k of "fewer than 30 at risk (k)"). */
+  km_at_risk: AtRisk.optional(),
+  /** Precision and recall are on complete cases: this many tokens censored before the horizon are excluded from them. */
+  excluded_censored: int.optional(),
+  /** Direction of S with vs without the signal: sign of −(O − E) of the "with" group in the log-rank; pump-fun: sign of the page
+   *  bootstrap's diff_S. null when the pair is not testable. */
+  effect: z.object({ direction: z.enum(["higher", "lower", "none"]), source: z.enum(["logrank_o_minus_e", "page_bootstrap_diff_S"]),
+    o_minus_e: z.number().nullable() }).nullable().optional(),
   /** Descriptive second horizon (P2: 14 d). Not a test: it does not count in signals_tested. */
   secondary_horizon: z.object({ horizon_h: z.number().positive(), n: int, precision: prob.nullable(), recall: prob.nullable(),
-    km: z.object({ with: prob.nullable(), without: prob.nullable() }) }).optional(),
+    excluded_censored: int.optional(), km: z.object({ with: prob.nullable(), without: prob.nullable() }), km_at_risk: AtRisk.optional() }).optional(),
   /** true when the log-rank p assumes independent tokens but the sample is clustered (pump-fun pages). */
   logrank_assumes_independence: z.boolean().optional(),
   /** Page (cluster) bootstrap CI of S_with − S_without at the horizon, at the Bonferroni-adjusted level. */
