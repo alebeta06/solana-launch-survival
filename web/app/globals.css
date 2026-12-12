@@ -165,7 +165,8 @@ main.embed { padding: 1.25rem; }
   .stats.pair .stat-value { font-size: 2.2rem; }
   .stats.pair.small .stat-value { font-size: 1.7rem; }
   .sections-stack > section + section { margin-top: 3rem; padding-top: 2rem; }
-  nav.site { flex-wrap: nowrap; overflow-x: auto; gap: 1.1rem; scrollbar-width: none; }
+  /* links wrap to new lines: all of them stay visible (no hidden horizontal scroll) */
+  nav.site { flex-wrap: wrap; gap: 0.25rem 1.1rem; }
   nav.site .brand { margin-right: 0.25rem; white-space: nowrap; }
   nav.site a { white-space: nowrap; }
   input { width: 100%; }
