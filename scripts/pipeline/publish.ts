@@ -47,8 +47,16 @@ const currentRule = (): Record<string, unknown> => ({ ...ruleParams, margin_h: M
 const listOf = (xs: readonly string[]) => `${xs.length} (${xs.slice(0, 10).join(", ")}${xs.length > 10 ? ", …" : ""})`;
 const poolsOf = (t: TokenRow) => [t.curve, ...(t.destination ? [t.destination] : []), ...t.extra_pools];
 
-/** Every check that does not need the census. Throws on the first failure, with counts and the first examples. */
-export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): void {
+/** A pool held by two study tokens: the extra pool of its base token and the curve or destination of the other leg. */
+export interface SharedPool { pool: string; base_token: string; other_token: string; other_role: "curve" | "destination" }
+
+/**
+ * Every check that does not need the census. Throws on the first failure, with counts and the first examples.
+ * A pool may be in two tokens ONLY when both legs are study tokens: it is an extra pool of one (extraPools keeps only pools
+ * whose base is that token) and the curve or destination of the other (one of its legs). Any other sharing (two curves or
+ * destinations, two extras, three tokens) fails. The allowed ones are returned, to be published.
+ */
+export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): { shared_pools: SharedPool[] } {
   if (!lotes.length) throw new Error("--lotes: at least one lote");
   const names = lotes.map((l) => l.lote);
   if (new Set(names).size !== names.length) throw new Error(`lote listed twice: ${names.join(",")}`);
@@ -60,8 +68,9 @@ export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): void {
     const bad = RULE_KEYS.filter((k) => l.params[k] !== rule[k]);
     if (bad.length) throw new Error(`lote ${l.lote}: derived with another rule (${bad.map((k) => `${k} ${String(l.params[k])} ≠ ${String(rule[k])}`).join(", ")}): re-run derive.ts --lote ${l.lote}`);
   }
-  // duplicates: mint (within and across lotes), any pool in two tokens, a cohort in two lotes
-  const mintAt = new Map<string, string>(), poolAt = new Map<string, string>(), cohortAt = new Map<string, string>();
+  // duplicates: mint (within and across lotes), any pool in two tokens (but the study pairs above), a cohort in two lotes
+  const mintAt = new Map<string, string>(), cohortAt = new Map<string, string>();
+  const holders = new Map<string, { mint: string; role: "curve" | "destination" | "extra" }[]>();
   const dupMints: string[] = [], dupPools: string[] = [], dupCohorts: string[] = [];
   for (const l of lotes) {
     const cohorts = new Set(l.tokens.map((t) => t.cohort));
@@ -70,8 +79,22 @@ export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): void {
       const prev = mintAt.get(t.mint);
       if (prev !== undefined) { dupMints.push(`${t.mint} (${prev}, ${l.lote})`); continue; }
       mintAt.set(t.mint, l.lote);
-      for (const p of poolsOf(t)) { const owner = poolAt.get(p); if (owner !== undefined && owner !== t.mint) dupPools.push(`${p} (${owner}, ${t.mint})`); else poolAt.set(p, t.mint); }
+      const roles = [{ p: t.curve, role: "curve" as const }, ...(t.destination ? [{ p: t.destination, role: "destination" as const }] : []),
+        ...t.extra_pools.map((p) => ({ p, role: "extra" as const }))];
+      for (const { p, role } of roles) {
+        const hs = holders.get(p) ?? [];
+        if (!hs.some((h) => h.mint === t.mint)) hs.push({ mint: t.mint, role });
+        holders.set(p, hs);
+      }
     }
+  }
+  const shared_pools: SharedPool[] = [];
+  for (const [p, hs] of holders) {
+    if (hs.length < 2) continue;
+    const base = hs.filter((h) => h.role === "extra"), other = hs.filter((h) => h.role !== "extra");
+    if (hs.length === 2 && base.length === 1 && other.length === 1)
+      shared_pools.push({ pool: p, base_token: base[0]!.mint, other_token: other[0]!.mint, other_role: other[0]!.role as "curve" | "destination" });
+    else dupPools.push(`${p} (${hs.map((h) => `${h.mint} as ${h.role}`).join(", ")})`);
   }
   if (dupMints.length) throw new Error(`duplicate mints: ${listOf(dupMints)}`);
   if (dupPools.length) throw new Error(`pools in two tokens: ${listOf(dupPools)}`);
@@ -82,6 +105,8 @@ export function checkLotes(lotes: readonly LoteInput[], pilots: Pilots): void {
     const seriesMints = new Set(l.series.map((s) => s.mint));
     if (seriesMints.size !== l.series.length) throw new Error(`lote ${l.lote}: a mint twice in series.jsonl`);
   }
+  shared_pools.sort((a, b) => (a.pool < b.pool ? -1 : a.pool > b.pool ? 1 : 0));
+  return { shared_pools };
 }
 
 /** Canonical order of the union (launchpad, cohort, mint): the result never depends on the order of the lotes. */
@@ -90,7 +115,7 @@ export const canonical = (tokens: readonly TokenRow[]) =>
 
 /** The four findings files from the lotes. Pure: no fs, no git. Throws → nothing to write. */
 export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Findings; report: Record<string, unknown> } {
-  checkLotes(lotes, ctx.pilots);
+  const { shared_pools } = checkLotes(lotes, ctx.pilots);
   const union = canonical(lotes.flatMap((l) => l.tokens));
   const sampling = checkSamplingFractions(union); // over the UNION: throws when pump-fun fractions differ > 10 %
   const byMint = new Map(ctx.census.rows.map((c) => [c.mint, c]));
@@ -103,7 +128,8 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const names = lotes.map((l) => l.lote).join(",");
   const base = { schema_version: 1 as const, generated_at: ctx.generated_at, generator: "scripts/pipeline/publish.ts" };
   const common = { lotes: lotesMeta, test_sample: isTest, code: ctx.code, margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort,
-    pumpfun_fraction_spread: sampling.relative_spread, pilots_check: { listed: ctx.pilots.listed, matched: 0 } };
+    pumpfun_fraction_spread: sampling.relative_spread, pilots_check: { listed: ctx.pilots.listed, matched: 0 },
+    shared_pools: { n: shared_pools.length, rule: "a pool in two tokens only as the extra pool of its base token and the curve or destination of the other study token; its volume counts for both", pools: shared_pools } };
   const note = isTest ? "TEST SAMPLE, NOT THE STUDY. " : "";
   const query = `${note}union of the rows of data/derived/{${names}}/tokens.jsonl (deathOf, X = 10 USD; sensitivity X = 100 USD), recomputed together`;
 
@@ -123,7 +149,7 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
   const v = km.variants.find((x) => x.main)!;
   const report = {
     lotes: lotesMeta, tokens: union.length, code: ctx.code,
-    checks: { duplicates: 0, pilots: 0, pumpfun_fractions: sampling.by_cohort, pumpfun_fraction_spread: sampling.relative_spread,
+    checks: { duplicates: 0, shared_pools, pilots: 0, pumpfun_fractions: sampling.by_cohort, pumpfun_fraction_spread: sampling.relative_spread,
       census_files: ctx.census.files, in_km_without_census: 0, rule: Object.fromEntries(RULE_KEYS.map((k) => [k, currentRule()[k]])) },
     km: { n: km.meta.n, launchpads: v.launchpads.map((l) => ({ launchpad: l.launchpad, n_tokens: l.n_tokens, n_in_km: l.n_in_km, n_no_info: l.n_no_info,
       n_dead_T0: l.n_dead_T0, sampling_fraction: l.sampling_fraction })) },

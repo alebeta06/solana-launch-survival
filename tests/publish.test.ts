@@ -49,12 +49,49 @@ const results = (f: ReturnType<typeof combine>["files"]) => ({ km: f.km.variants
   sets: f.naive.confusion_sets, chain: f.chain.per_launchpad });
 
 // ---- a) duplicates -----------------------------------------------------------------------------------------------
-test("a) a lote combined with itself fails on duplicate mints; a pool shared by two mints fails too", () => {
+test("a) a lote combined with itself fails on duplicate mints", () => {
   const a = A();
   assert.throws(() => combine([strip(a), { ...strip(a), lote: "a2" }], ctxOf(a)), /duplicate mints: 270/);
-  const b = B();
-  b.tokens[0] = { ...b.tokens[0]!, extra_pools: [a.tokens[3]!.curve] };
-  assert.throws(() => combine([strip(a), strip(b)], ctxOf(a, b)), /pools in two tokens: 1/);
+});
+
+test("a) a pool in two study tokens (extra of its base token, curve or destination of the other) passes and is published in shared_pools", () => {
+  const a = A(), b = B();
+  const dest = a.tokens.find((t) => t.destination)!;
+  b.tokens[0] = { ...b.tokens[0]!, extra_pools: [a.tokens[3]!.curve, dest.destination!] };
+  const { files, report } = combine([strip(a), strip(b)], ctxOf(a, b));
+  const expected = [
+    { pool: a.tokens[3]!.curve, base_token: b.tokens[0]!.mint, other_token: a.tokens[3]!.mint, other_role: "curve" },
+    { pool: dest.destination!, base_token: b.tokens[0]!.mint, other_token: dest.mint, other_role: "destination" },
+  ].sort((x, y) => (x.pool < y.pool ? -1 : 1));
+  for (const f of [files.km, files.naive, files.signals]) {
+    const sp = f.meta.params.shared_pools as { n: number; pools: unknown[] };
+    assert.equal(sp.n, 2);
+    assert.deepEqual(sp.pools, expected);
+  }
+  assert.deepEqual((report.checks as { shared_pools: unknown }).shared_pools, expected);
+  // no shared pool: n = 0, empty list
+  const plain = combine([strip(A()), strip(B())], ctxOf(A(), B()));
+  assert.deepEqual(plain.files.km.meta.params.shared_pools, { ...(plain.files.km.meta.params.shared_pools as object), n: 0, pools: [] });
+});
+
+test("a) any other pool in two tokens still fails: two curves/destinations, two extras, or three tokens", () => {
+  const a = A(), b = B();
+  // the curve of a study token is also the curve of another: neither is shown to be the pool's base (its other leg is unknown)
+  const b1 = { ...strip(b), tokens: b.tokens.map((t, i) => (i === 0 ? { ...t, curve: a.tokens[3]!.curve } : t)) };
+  assert.throws(() => combine([strip(a), b1], ctxOf(a, b)), /pools in two tokens: 1 .*as curve.*as curve/);
+  // extra of two tokens: a pool has one base, so at least one of them is not a leg shown by the data
+  const b2 = { ...strip(b), tokens: b.tokens.map((t, i) => (i === 0 || i === 1 ? { ...t, extra_pools: ["pool-x"] } : t)) };
+  assert.throws(() => combine([strip(a), b2], ctxOf(a, b)), /pools in two tokens: 1 \(pool-x .*as extra.*as extra/);
+  // three tokens on one pool
+  const b3 = { ...strip(b), tokens: b.tokens.map((t, i) => (i === 0 ? { ...t, extra_pools: [a.tokens[3]!.curve] } : i === 1 ? { ...t, destination: a.tokens[3]!.curve } : t)) };
+  assert.throws(() => combine([strip(a), b3], ctxOf(a, b)), /pools in two tokens: 1/);
+});
+
+test("a) one token holding the same pool twice (curve and extra) is not two tokens: passes, nothing shared", () => {
+  const a = A(), b = B();
+  const b1 = { ...strip(b), tokens: b.tokens.map((t, i) => (i === 0 ? { ...t, extra_pools: [t.curve] } : t)) };
+  const { files } = combine([strip(a), b1], ctxOf(a, b));
+  assert.equal((files.km.meta.params.shared_pools as { n: number }).n, 0);
 });
 
 test("a) a cohort in two lotes fails; the test lote is never combined with another", () => {
