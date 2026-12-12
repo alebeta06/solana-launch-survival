@@ -27,7 +27,7 @@ describe("signals table columns", () => {
     const { container } = render(<SignalsView signals={parse(raw)} />);
     expect(cellsOf(container, "S with")).toEqual(["60.0%", "no data", "fewer than 30 at risk (29)"]);
     expect(cellsOf(container, "S without")).toEqual(["40.0%", "no data", "2.0%"]);
-    expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal", "no data", "↓ lower with the signal"]);
+    expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal (log-rank)", "no data", "↓ lower with the signal (log-rank)"]);
     expect(cellsOf(container, "Precision (complete cases)")).toEqual(["70.0% (complete cases, 12 censored excluded)", "no data", "55.0% (complete cases, 457 censored excluded)"]);
   });
   it("the minimum follows the file (25 → 25); without it, or without the count, the cell is 'no data'", () => {
@@ -36,7 +36,10 @@ describe("signals table columns", () => {
     expect(sCell(null, undefined, 30)).toBe("no data");
     expect(sCell(0, 0, 30)).toBe("0.0%"); // a published S of 0 is a value, not a withheld one
     expect(effectCell(null)).toBe("no data");
-    expect(effectCell({ direction: "none", source: "page_bootstrap_diff_S", o_minus_e: null })).toBe("no difference");
+    expect(effectCell({ direction: "none", source: "page_bootstrap_diff_S", o_minus_e: null })).toBe("no difference (page bootstrap ΔS)");
+    expect(effectCell({ direction: "lower", source: "logrank_o_minus_e", o_minus_e: 111.5, crosses: { first_h: 39 } }))
+      .toBe("↓ lower with the signal (log-rank) · curves cross at +39 h");
+    expect(effectCell({ direction: "higher", source: "logrank_o_minus_e", o_minus_e: -1, crosses: null })).toBe("↑ higher with the signal (log-rank)");
     expect(completeCases(undefined)).toBeNull();
   });
   it("rendered: the minimum is the file's (min_at_risk 25), and each group shows its own at-risk count", () => {
@@ -45,6 +48,13 @@ describe("signals table columns", () => {
     const { container } = render(<SignalsView signals={parse(sig)} />);
     expect(cellsOf(container, "S with")[2]).toBe("fewer than 25 at risk (29)");
     expect(cellsOf(container, "S without")[2]).toBe("fewer than 25 at risk (7)");
+  });
+  it("rendered: a crossing in the file reads '· curves cross at +X h' after the direction; hour 0 is refused by the schema", () => {
+    const withCross = (first_h: number) => ({ ...raw, signals: raw.signals.map((s: { id: string; effect: object }) => (s.id === "s3"
+      ? { ...s, effect: { ...s.effect, crosses: { first_h } } } : s)) });
+    const { container } = render(<SignalsView signals={parse(withCross(39))} />);
+    expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal (log-rank)", "no data", "↓ lower with the signal (log-rank) · curves cross at +39 h"]);
+    expect(() => parse(withCross(0))).toThrow();
   });
   it("2nd horizon: S with / without (with the same rule) and the precision with its complete-case k", () => {
     const sig = { ...raw, signals: raw.signals.map((s: { id: string }) => (s.id === "s3"

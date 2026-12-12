@@ -128,7 +128,12 @@ export function sCell(S: number | null | undefined, atRisk: number | undefined, 
   return atRisk === undefined || minAtRisk === null ? num(null) : `fewer than ${num(minAtRisk)} at risk (${num(atRisk)})`;
 }
 const EFFECT_TEXT = { higher: "↑ higher with the signal", lower: "↓ lower with the signal", none: "no difference" } as const;
-export const effectCell = (e: SignalRow["effect"]) => (e ? EFFECT_TEXT[e.direction] : num(null));
+const EFFECT_SOURCE = { logrank_o_minus_e: "log-rank", page_bootstrap_diff_S: "page bootstrap ΔS" } as const;
+/** "↓ lower with the signal (log-rank) · curves cross at +X h": direction, where it comes from and, when S_with − S_without changes
+ *  sign before the horizon (hours since the landmark, only hours with enough at risk in both groups), the first hour of the change. */
+export const effectCell = (e: SignalRow["effect"]) => (e
+  ? `${EFFECT_TEXT[e.direction]} (${EFFECT_SOURCE[e.source]})${e.crosses ? ` · curves cross at +${e.crosses.first_h} h` : ""}`
+  : num(null));
 /** "complete cases, k censored excluded" (k from the file), or nothing when the file lacks k. */
 export const completeCases = (k: number | undefined) => (k === undefined ? null : `complete cases, ${num(k)} censored excluded`);
 /** The "not testable" reason written by derive-signals (signals-out.ts), parsed; null for any other reason (kept as written). */
