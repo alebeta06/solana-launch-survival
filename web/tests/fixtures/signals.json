@@ -5,7 +5,8 @@
   "generator": "tests/fixtures (hand-made)",
   "query": "SYNTHETIC FIXTURE — made-up signals",
   "params": {
-   "landmark_h": 1
+   "landmark_h": 1,
+   "min_at_risk": 30
   },
   "n": 500,
   "synthetic": true
@@ -37,7 +38,21 @@
     "df": 1,
     "p": 0.04
    },
-   "passes_bonferroni": false
+   "passes_bonferroni": false,
+   "km": {
+    "with": 0.6,
+    "without": 0.4
+   },
+   "km_at_risk": {
+    "with": 120,
+    "without": 300
+   },
+   "excluded_censored": 12,
+   "effect": {
+    "direction": "higher",
+    "source": "logrank_o_minus_e",
+    "o_minus_e": -3.1
+   }
   },
   {
    "id": "s2",
@@ -59,7 +74,8 @@
     "df": 1,
     "p": null
    },
-   "passes_bonferroni": null
+   "passes_bonferroni": null,
+   "effect": null
   },
   {
    "id": "s3",
@@ -81,7 +97,21 @@
     "df": 1,
     "p": 0.04
    },
-   "passes_bonferroni": false
+   "passes_bonferroni": false,
+   "km": {
+    "with": null,
+    "without": 0.02
+   },
+   "km_at_risk": {
+    "with": 29,
+    "without": 80
+   },
+   "excluded_censored": 457,
+   "effect": {
+    "direction": "lower",
+    "source": "logrank_o_minus_e",
+    "o_minus_e": 2.5
+   }
   }
  ]
 }

@@ -102,12 +102,23 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
 }
 
 // ---- Signals -----------------------------------------------------------------------------------------------------
-const SIGNAL_COLS = ["Launchpad", "Status", "Precision", "Recall", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)", "Horizon",
-  "Precision at the 2nd horizon (descriptive)", "Period", "Why discarded"] as const;
+// Main reading: S with and S without the signal (KM at the horizon) and the direction of the effect. Precision and recall are
+// secondary: they are complete cases (the tokens censored before the horizon are left out), so they say how many.
+const SIGNAL_COLS = ["Launchpad", "Status", "S with", "S without", "Effect", "Horizon", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)",
+  "Precision (complete cases)", "Recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"] as const;
 /** Text columns (left-aligned); the rest are numeric. "wrap" cells may break lines so the table fits a desktop column. */
-const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Bonferroni", "Why discarded"]);
-const SIGNAL_WRAP = new Set(["Log-rank p", "Page bootstrap CI (ΔS)", "Precision at the 2nd horizon (descriptive)", "Period", "Why discarded"]);
+const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Effect", "Bonferroni", "Why discarded"]);
+const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"]);
 type SignalRow = SignalsFile["signals"][number];
+/** S of one group, or "fewer than <min> at risk (k)" when the file withholds it; "no data" when the file lacks the count. */
+export function sCell(S: number | null | undefined, atRisk: number | undefined, minAtRisk: number | null): string {
+  if (S !== null && S !== undefined) return pct(S);
+  return atRisk === undefined || minAtRisk === null ? num(null) : `fewer than ${num(minAtRisk)} at risk (${num(atRisk)})`;
+}
+const EFFECT_TEXT = { higher: "↑ higher with the signal", lower: "↓ lower with the signal", none: "no difference" } as const;
+export const effectCell = (e: SignalRow["effect"]) => (e ? EFFECT_TEXT[e.direction] : num(null));
+/** "complete cases, k censored excluded" (k from the file), or nothing when the file lacks k. */
+export const completeCases = (k: number | undefined) => (k === undefined ? null : `complete cases, ${num(k)} censored excluded`);
 /** The "not testable" reason written by derive-signals (signals-out.ts), parsed; null for any other reason (kept as written). */
 const NOT_TESTABLE = /^not testable: (\d+) with the signal and (\d+) without \(minimum (\d+) in each group\)(?:; (\d+) without data)?$/;
 export function notTestableCell(reason: string | null): string | null {
@@ -126,7 +137,7 @@ function bySignal(rows: SignalRow[]): { key: string; label: string; rows: Signal
   return [...groups.values()];
 }
 /** One group header row per signal (full colspan), then one row per launchpad. Under 720 px: the header is a title, each launchpad a card. */
-function SignalTable({ rows, minGroup }: { rows: SignalRow[]; minGroup: number | null }) {
+function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGroup: number | null; minAtRisk: number | null }) {
   if (!rows.length) return <NoData />;
   const anyNotTestable = rows.some((s) => notTestableCell(s.discard_reason) !== null);
   return (
@@ -138,12 +149,17 @@ function SignalTable({ rows, minGroup }: { rows: SignalRow[]; minGroup: number |
         <tbody key={g.key}>
           <tr className="group"><th colSpan={SIGNAL_COLS.length} scope="colgroup">{g.label}</th></tr>
           {g.rows.map((s) => {
-            const cells: ReactNode[] = [s.status, pct(s.precision), pct(s.recall), num(s.n), num(s.n_positive),
+            const cc = completeCases(s.excluded_censored), sec = s.secondary_horizon, secCc = completeCases(sec?.excluded_censored);
+            const cells: ReactNode[] = [s.status,
+              sCell(s.km?.with, s.km_at_risk?.with, minAtRisk), sCell(s.km?.without, s.km_at_risk?.without, minAtRisk), effectCell(s.effect),
+              horizon(s.horizon_h), num(s.n), num(s.n_positive),
               <span>{num(s.logrank.p, 4)}{s.logrank_assumes_independence && <span className="ci"> (assumes independent tokens)</span>}</span>,
               s.passes_bonferroni === null ? num(null) : s.passes_bonferroni ? "pass" : "fail",
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
-              horizon(s.horizon_h),
-              s.secondary_horizon ? `${pct(s.secondary_horizon.precision)} at ${horizon(s.secondary_horizon.horizon_h)}` : "",
+              <span>{pct(s.precision)}{cc && <span className="ci"> ({cc})</span>}</span>,
+              pct(s.recall),
+              sec ? <span>At {horizon(sec.horizon_h)}: S with {sCell(sec.km.with, sec.km_at_risk?.with, minAtRisk)} · S without {sCell(sec.km.without, sec.km_at_risk?.without, minAtRisk)}
+                {" "}· precision {pct(sec.precision)}{secCc && <span className="ci"> ({secCc})</span>}</span> : "",
               <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>,
               notTestableCell(s.discard_reason) ?? s.discard_reason ?? ""];
             return (
@@ -168,6 +184,7 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
   const m = signals.multiple_testing;
   const landmark = numParam(signals.meta.params, "landmark_h");
   const minGroup = numParam(signals.meta.params, "min_group"); // MIN_GROUP as written by derive-signals
+  const minAtRisk = numParam(signals.meta.params, "min_at_risk"); // MIN_AT_RISK as written by buildSignals
   return (
     <div className="stack">
       <DataBlock source="coingecko" className="stack">
@@ -176,9 +193,9 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
         <Stat value={num(m.bonferroni_threshold, 5)} label="Bonferroni threshold" sub={`α = ${num(m.alpha, 2)}`} />
       </div>
       <h3>P1 · surviving the first hour (only what is known at creation)</h3>
-      <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} minGroup={minGroup} />
+      <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} minGroup={minGroup} minAtRisk={minAtRisk} />
       <h3>P2 · among tokens alive at the landmark (+{hours(landmark)}), reaching the long horizons</h3>
-      <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} minGroup={minGroup} />
+      <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} minGroup={minGroup} minAtRisk={minAtRisk} />
       </DataBlock>
       <Provenance meta={signals.meta} />
     </div>

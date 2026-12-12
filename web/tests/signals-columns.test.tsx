@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+// Signals table: the main reading is S with / S without (KM at the horizon) and the direction of the effect; precision and recall
+// are secondary and say they are complete cases, with the number of censored tokens left out. Every figure comes from the file.
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { completeCases, effectCell, sCell, SignalsView } from "@/components/views";
+import { SCHEMAS } from "@/lib/schemas";
+
+afterEach(cleanup);
+const raw = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "signals.json"), "utf8"));
+const parse = (x: unknown) => SCHEMAS.signals.parse(x);
+/** Cell texts of one column; the no-break spaces of the formatters (U+00A0) read as plain spaces here. */
+const cellsOf = (c: HTMLElement, label: string) => [...c.querySelectorAll(`td[data-label="${label}"]`)].map((td) => td.textContent!.replace(/\u00a0/g, " "));
+
+describe("signals table columns", () => {
+  it("S with, S without and Effect come before precision and recall, which are labelled complete cases", () => {
+    const { container } = render(<SignalsView signals={parse(raw)} />);
+    const heads = [...container.querySelector("table.signals")!.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(heads.slice(0, 5)).toEqual(["Launchpad", "Status", "S with", "S without", "Effect"]);
+    expect(heads.indexOf("Precision (complete cases)")).toBeGreaterThan(heads.indexOf("Effect"));
+    expect(heads).toContain("Recall (complete cases)");
+    expect(heads).not.toContain("Precision");
+  });
+  it("cells: S as a percentage; a withheld S says 'fewer than <min> at risk (k)' with min from the file; effect; complete cases with k", () => {
+    const { container } = render(<SignalsView signals={parse(raw)} />);
+    expect(cellsOf(container, "S with")).toEqual(["60.0%", "no data", "fewer than 30 at risk (29)"]);
+    expect(cellsOf(container, "S without")).toEqual(["40.0%", "no data", "2.0%"]);
+    expect(cellsOf(container, "Effect")).toEqual(["↑ higher with the signal", "no data", "↓ lower with the signal"]);
+    expect(cellsOf(container, "Precision (complete cases)")).toEqual(["70.0% (complete cases, 12 censored excluded)", "no data", "55.0% (complete cases, 457 censored excluded)"]);
+  });
+  it("the minimum follows the file (25 → 25); without it, or without the count, the cell is 'no data'", () => {
+    expect(sCell(null, 29, 25)).toBe("fewer than 25 at risk (29)");
+    expect(sCell(null, 29, null)).toBe("no data");
+    expect(sCell(null, undefined, 30)).toBe("no data");
+    expect(sCell(0, 0, 30)).toBe("0.0%"); // a published S of 0 is a value, not a withheld one
+    expect(effectCell(null)).toBe("no data");
+    expect(effectCell({ direction: "none", source: "page_bootstrap_diff_S", o_minus_e: null })).toBe("no difference");
+    expect(completeCases(undefined)).toBeNull();
+  });
+  it("rendered: the minimum is the file's (min_at_risk 25), and each group shows its own at-risk count", () => {
+    const sig = { ...raw, meta: { ...raw.meta, params: { ...raw.meta.params, min_at_risk: 25 } },
+      signals: raw.signals.map((s: { id: string }) => (s.id === "s3" ? { ...s, km: { with: null, without: null }, km_at_risk: { with: 29, without: 7 } } : s)) };
+    const { container } = render(<SignalsView signals={parse(sig)} />);
+    expect(cellsOf(container, "S with")[2]).toBe("fewer than 25 at risk (29)");
+    expect(cellsOf(container, "S without")[2]).toBe("fewer than 25 at risk (7)");
+  });
+  it("2nd horizon: S with / without (with the same rule) and the precision with its complete-case k", () => {
+    const sig = { ...raw, signals: raw.signals.map((s: { id: string }) => (s.id === "s3"
+      ? { ...s, secondary_horizon: { horizon_h: 336, n: 500, precision: 0.1, recall: 1, excluded_censored: 478, km: { with: null, without: null }, km_at_risk: { with: 2, without: 0 } } }
+      : s)) };
+    const { container } = render(<SignalsView signals={parse(sig)} />);
+    expect(cellsOf(container, "2nd horizon (descriptive)")).toContain(
+      "At 14 d: S with fewer than 30 at risk (2) · S without fewer than 30 at risk (0) · precision 10.0% (complete cases, 478 censored excluded)");
+  });
+});
