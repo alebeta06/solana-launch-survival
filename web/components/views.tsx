@@ -254,7 +254,7 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
 }
 
 /** Rule and "active now" (with revivals) always together: the schema makes both required per row. */
-const MATRIX_COLS = ["Launchpad", "Reserve", "n", "“Alive” by reserve", "Alive by rule", "Reserve “alive”, rule dead", "Active now",
+const MATRIX_COLS = ["Launchpad", "Reserve", "n", "“Alive” by reserve", "Alive by rule at download − 48 h", "Reserve “alive”, rule dead", "Active now",
   "Reserve “alive”, inactive now", "Revived"] as const;
 /** Headers wrap so the matrix fits a desktop column; under 720 px each row stacks as a card, every cell with its column name (data-label). */
 function MatrixTable({ rows }: { rows: Row[] }) {
@@ -306,6 +306,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
             <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} /></details>
           </>
         ) : <NoData />}
+        {set.rows.length > 0 && <p className="provenance" data-rule-note>Alive by rule: still at risk at download − 48 h (censored there; the rule needs 48 h of silence to call a death). Dead by rule: died before that. Tokens with fewer than 48 h observed are not followed 48 h and stay outside the matrix.</p>}
         {set.not_followed_48h.length > 0 && <p className="provenance">Not followed 48 h (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
       </DataBlock>
     ))}

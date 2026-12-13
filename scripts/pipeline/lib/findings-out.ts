@@ -201,7 +201,7 @@ export function buildNaive(groups: readonly NaiveGroup[], megafilter: Megafilter
     unobserved: tokens.filter((t) => t.status === "unobserved").length });
   return {
     meta: { ...meta, n: groups.reduce((s, g) => s + usableOf(g.tokens).length, 0), params: { ...meta.params, ...ruleParams, reserve_thresholds_usd: [...RESERVE_THRESHOLDS_USD],
-      alive_by_rule: "deathOf censored (not dead) at the token's own download", active_now: "some sustained hour in the last 48 observed hours",
+      alive_by_rule: "deathOf censored: still at risk at C = the token's own download − 48 h; dead = an event; not_followed_48h (C < 0) outside the matrix", active_now: "some sustained hour in the last 48 observed hours",
       excluded: Object.fromEntries(groups.map((g) => [g.label, excluded(g.tokens)])),
       megafilter_by_age_source: megafilter.source, megafilter_by_age_t0: megafilter.t0 } },
     kind: "naive",
