@@ -24,9 +24,9 @@ const lowestRows = (rows: Row[]) => {
 };
 
 // ---- Kaplan-Meier ------------------------------------------------------------------------------------------------
-/** The out-of-KM column says what the variant leaves out: "Not followed 48 h" (download − 48 h censoring) or the old rule's "No info". */
-const outOfKmCol = (c: KmFile["variants"][number]["censoring"]) => (c === "download_minus_48h" ? "Not followed 48 h" : "No info (old rule)");
-const kmCountCols = (c: KmFile["variants"][number]["censoring"]) => ["Tokens", "In KM", outOfKmCol(c), "Dead at T = 0"] as const;
+/** The out-of-KM column says what the variant leaves out: "Not followed <quiet_h>" (download − quiet_h censoring) or the old rule's "No info". */
+const outOfKmCol = (c: KmFile["variants"][number]["censoring"], quietH: number | null) => (c === "download_minus_48h" ? `Not followed ${hours(quietH)}` : "No info (old rule)");
+const kmCountCols = (c: KmFile["variants"][number]["censoring"], quietH: number | null) => ["Tokens", "In KM", outOfKmCol(c, quietH), "Dead at T = 0"] as const;
 type HorizonPoint = Lp["horizons"][number];
 /**
  * A withheld point (fewer than min_at_risk at risk after the horizon) says why, from the file's counts: how many are still at risk
@@ -37,9 +37,9 @@ export function withheldCell(p: HorizonPoint, nInKm: number, minAtRisk: number |
   if (minAtRisk === null) return num(null);
   return `fewer than ${num(minAtRisk)} at risk (${kOfN(p.n_at_risk, nInKm)}) · ${num(p.events)} died, ${num(p.censored)} left follow-up before ${horizon(p.horizon_h)}`;
 }
-function HorizonTables({ lps, ci, minAtRisk, censoring }: { lps: Lp[]; ci: number | null; minAtRisk: number | null; censoring: KmFile["variants"][number]["censoring"] }) {
+function HorizonTables({ lps, ci, minAtRisk, censoring, quietH }: { lps: Lp[]; ci: number | null; minAtRisk: number | null; censoring: KmFile["variants"][number]["censoring"]; quietH: number | null }) {
   const hs = ticksOf(lps);
-  const KM_COUNT_COLS = kmCountCols(censoring);
+  const KM_COUNT_COLS = kmCountCols(censoring, quietH);
   if (!hs.length) return <NoData what="Horizons" />;
   const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
   return (
@@ -77,6 +77,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
   const sens = km.variants.filter((x) => !x.main);
   const ci = numParam(km.meta.params, "ci_level");
   const minAtRisk = numParam(km.meta.params, "min_at_risk");
+  const quietH = numParam(km.meta.params, "quiet_h");
   const names = v.launchpads.map((l) => l.launchpad);
   return (
     <div className="stack">
@@ -86,7 +87,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
       <DataBlock source="coingecko" className="stack">
         <Legend names={names} />
         <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
-        <HorizonTables lps={v.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={v.censoring} />
+        <HorizonTables lps={v.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={v.censoring} quietH={quietH} />
       </DataBlock>
       {!compact && (
         <details>
@@ -103,13 +104,13 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
       )}
       {!compact && sens.map((s) => (
         <details key={`${s.sustain_usd}-${s.censoring}`}>
-          <summary>{s.censoring === "last_sustained_hour" ? "Sensitivity: censoring at the last sustained hour (rule before 13 Dec)"
+          <summary>{s.censoring === "last_sustained_hour" ? "Sensitivity: censoring at the last sustained hour (previous rule)"
             : `Sensitivity: sustained-hour threshold ${usd(s.sustain_usd)}`}</summary>
           {s.note && <p className="note">{s.note.charAt(0).toUpperCase() + s.note.slice(1)}.</p>}
           <DataBlock source="coingecko" className="stack">
             <Legend names={s.launchpads.map((l) => l.launchpad)} />
             <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={s.censoring === "last_sustained_hour" ? "Kaplan-Meier survival, censored at the last sustained hour" : `Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
-            <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={s.censoring} />
+            <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={s.censoring} quietH={quietH} />
           </DataBlock>
         </details>
       ))}
@@ -254,10 +255,11 @@ export function MegafilterByAge({ naive }: { naive: NaiveFile | null }) {
 }
 
 /** Rule and "active now" (with revivals) always together: the schema makes both required per row. */
-const MATRIX_COLS = ["Launchpad", "Reserve", "n", "“Alive” by reserve", "Alive by rule at download − 48 h", "Reserve “alive”, rule dead", "Active now",
+const matrixCols = (quietH: number | null) => ["Launchpad", "Reserve", "n", "“Alive” by reserve", `Alive by rule at download − ${hours(quietH)}`, "Reserve “alive”, rule dead", "Active now",
   "Reserve “alive”, inactive now", "Revived"] as const;
 /** Headers wrap so the matrix fits a desktop column; under 720 px each row stacks as a card, every cell with its column name (data-label). */
-function MatrixTable({ rows }: { rows: Row[] }) {
+function MatrixTable({ rows, quietH }: { rows: Row[]; quietH: number | null }) {
+  const MATRIX_COLS = matrixCols(quietH);
   return (
     <TableWrap><table className="numeric matrix stackable">
       <thead><tr>{MATRIX_COLS.map((c) => <th key={c}>{c}</th>)}</tr></thead>
@@ -303,11 +305,11 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
         {set.rows.length ? (
           <>
             <div className="grid cards">{lowestRows(set.rows).map((r) => <ContrastCard key={r.launchpad} r={r} quietH={quietH} />)}</div>
-            <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} /></details>
+            <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} quietH={quietH} /></details>
           </>
         ) : <NoData />}
-        {set.rows.length > 0 && <p className="provenance" data-rule-note>Alive by rule: still at risk at download − 48 h (censored there; the rule needs 48 h of silence to call a death). Dead by rule: died before that. Tokens with fewer than 48 h observed are not followed 48 h and stay outside the matrix.</p>}
-        {set.not_followed_48h.length > 0 && <p className="provenance">Not followed 48 h (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
+        {set.rows.length > 0 && <p className="provenance" data-rule-note>Alive by rule: still at risk at download − {hours(quietH)} (censored there; the rule needs {hours(quietH)} of silence to call a death). Dead by rule: died before that. Tokens with fewer than {hours(quietH)} observed are not followed {hours(quietH)} and stay outside the matrix.</p>}
+        {set.not_followed_48h.length > 0 && <p className="provenance">Not followed {hours(quietH)} (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
       </DataBlock>
     ))}
     <Provenance meta={naive.meta} />
@@ -443,8 +445,10 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
         <li>Sustained hour: an active hour whose trailing {hours(p("sustain_window_h"))} volume is ≥ {usd(v?.sustain_usd)}.</li>
         <li>Death: the first sustained hour not followed by another within the next {hours(p("quiet_h"))}. Revivals do not move the time
           of death: they are published separately, next to "active now".</li>
-        <li>Censoring: a token whose quiet window is not fully observed is censored at its last sustained hour (stability margin:
-          {" "}{hours(p("margin_h"))}). Tokens without enough data ("no info") stay out of the curves and are counted apart.</li>
+        <li data-censoring>Censoring: every token that has not died is censored at its own download − {hours(p("quiet_h"))} (stability margin:
+          {" "}{hours(p("margin_h"))}), the last hour at which the rule has decided every token. It depends only on the token&apos;s age at
+          download, never on its activity. Tokens not dead with fewer than {hours(p("quiet_h"))} observed are &quot;not followed {hours(p("quiet_h"))}&quot;: out of
+          the curves and counted apart. The previous rule (censoring at the last sustained hour) is kept as a sensitivity variant.</li>
         <li>Published horizons: {hs.length ? hs.map(horizon).join(" · ") : num(null)}. With fewer than {num(p("min_at_risk"))} tokens at risk,
           a point is withheld: the table says how many are still at risk and how many died or left follow-up before the horizon, to tell
           "few survivors" from "not followed long enough".</li>
@@ -486,7 +490,9 @@ export function MethodologyView({ km, naive, signals }: { km: KmFile | null; nai
           one on the tokens still at risk.</li>
         <li>A few pump-fun pages of the first capture were dropped for low density; the sampling fraction counts only the pages kept.
           This may bias that capture slightly.</li>
-        <li>Censoring at the last activity brings censoring close to the event (possible informative censoring).</li>
+        <li data-censoring-limit>Censoring depends only on the age at download, so it is not informative. Its edge: a token that dies exactly
+          one hour after its censoring point counts as a death, while tokens still active are censored one hour earlier (the same one-hour
+          edge as the creation candle).</li>
         {/* The claim and its examples stand only on the by-batch table: without it, no claim and no example ids. */}
         <li data-unstable>{signals?.by_lote ? <>Signal effects are not stable across weekly cohorts.{" "}
           {UNSTABLE_EXAMPLES.map((id) => `${id}: ${byLoteSummary(signals.by_lote, id)}`).join(". ")}. The published decision is the one on

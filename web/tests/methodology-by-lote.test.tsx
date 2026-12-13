@@ -47,3 +47,19 @@ describe("signals by batch", () => {
     expect(container.querySelector("[data-unstable]")!.textContent).toBe("Stability of signal effects across weekly cohorts: no data.");
   });
 });
+
+describe("methodology: censoring (13-dic)", () => {
+  const km = SCHEMAS.km.parse(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "km.json"), "utf8")));
+  const sp = (s: string | null | undefined) => (s ?? "").replace(/ /g, " ").replace(/\s+/g, " ");
+  it("says every token not dead is censored at its download − 48 h, and names the old rule as sensitivity", () => {
+    const { container } = render(<MethodologyView km={km} naive={null} signals={null} />);
+    const c = sp(container.querySelector("[data-censoring]")!.textContent);
+    expect(c).toContain("censored at its own download − 48 h");
+    expect(c).toContain("never on its activity");
+    expect(c).toContain("\"not followed 48 h\""); // 48 from quiet_h in the file
+    expect(c).toContain("The previous rule (censoring at the last sustained hour) is kept as a sensitivity variant");
+    const lim = sp(container.querySelector("[data-censoring-limit]")!.textContent);
+    expect(lim).toMatch(/^Censoring depends only on the age at download, so it is not informative\./);
+    expect(sp(container.textContent)).not.toContain("possible informative censoring");
+  });
+});

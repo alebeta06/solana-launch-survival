@@ -33,12 +33,13 @@ describe("naive: download range and megafilter t0", () => {
   it("the rule's alive is 'still at risk at download − 48 h', said in the column and in a note; not followed 48 h stay outside", () => {
     const n = withDownload();
     const { container } = render(<ConfusionTables naive={{ ...n, confusion_sets: n.confusion_sets.map((s) => ({ ...s, not_followed_48h: [{ launchpad: "pump-fun", n: 1234 }] })) }} />);
-    const heads = [...container.querySelectorAll("table.matrix thead th")].map((th) => th.textContent);
-    expect(heads).toContain("Alive by rule at download − 48 h");
-    const notes = [...container.querySelectorAll("[data-rule-note]")].map((p) => p.textContent);
+    const nb = (s: string | null) => (s ?? "").replace(/\u00a0/g, " ");
+    const heads = [...container.querySelectorAll("table.matrix thead th")].map((th) => nb(th.textContent));
+    expect(heads).toContain("Alive by rule at download − 48 h"); // 48 from quiet_h
+    const notes = [...container.querySelectorAll("[data-rule-note]")].map((p) => nb(p.textContent));
     expect(notes.length).toBe(n.confusion_sets.length);
     expect(notes[0]).toContain("Alive by rule: still at risk at download − 48 h");
-    expect(container.textContent).toContain("Not followed 48 h (outside the matrix): pump-fun 1,234");
+    expect(nb(container.textContent)).toContain("Not followed 48 h (outside the matrix): pump-fun 1,234");
   });
   it("matrix: every value cell carries its column name (data-label), so the mobile card layout labels it", () => {
     const { container } = render(<ConfusionTables naive={withDownload()} />);

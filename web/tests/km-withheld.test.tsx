@@ -45,11 +45,11 @@ describe("KM: sensitivity variants", () => {
     const { container } = render(<KmView km={SCHEMAS.km.parse({ ...raw, variants: [...raw.variants, old] })} />);
     const details = [...container.querySelectorAll("details")].filter((d) => d.querySelector("summary")!.textContent!.startsWith("Sensitivity"));
     expect(details.map((d) => sp(d.querySelector("summary")!.textContent))).toEqual(["Sensitivity: sustained-hour threshold $100",
-      "Sensitivity: censoring at the last sustained hour (rule before 13 Dec)"]);
+      "Sensitivity: censoring at the last sustained hour (previous rule)"]);
     expect(sp(details[1]!.querySelector("p.note")!.textContent)).toBe("Censoring at the last sustained hour is informative (censored tokens are the ones that went quiet); the main variant censors every token at download − 48 h.");
     expect(details[0]!.querySelector("p.note")).toBeNull();
-    expect([...details[1]!.querySelectorAll("th")].map((t) => t.textContent)).toContain("No info (old rule)");
-    expect([...details[0]!.querySelectorAll("th")].map((t) => t.textContent)).toContain("Not followed 48 h");
+    expect([...details[1]!.querySelectorAll("th")].map((t) => sp(t.textContent))).toContain("No info (old rule)");
+    expect([...details[0]!.querySelectorAll("th")].map((t) => sp(t.textContent))).toContain("Not followed 48 h"); // 48 from quiet_h
   });
   it("km.json refuses a main variant that censors at the last sustained hour", () => {
     const bad = { ...raw, variants: raw.variants.map((v: any) => (v.main ? { ...v, censoring: "last_sustained_hour" } : v)) };

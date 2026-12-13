@@ -99,7 +99,9 @@ Details and the history of each decision: [docs/pilot.md](docs/pilot.md) (defini
   Implemented as a pure function, `src/survival/death.ts`.
 - **Token volume** = bonding curve until graduation + destination pool from graduation + every other pool of the token. Liquidity left
   in a curve after graduation is not tradable and does not count.
-- **Kaplan-Meier with right-censoring** (`src/survival/km.ts`): a token whose 48 h quiet window is not fully observed is censored.
+- **Kaplan-Meier with right-censoring** (`src/survival/km.ts`): every token that has not died is censored at its own download − 48 h
+  (administrative censoring, since 13 Dec), which depends only on its age; tokens not dead with fewer than 48 h observed are "not followed
+  48 h", out of the curves and counted apart. The rule before 13 Dec (censoring at the last sustained hour) is a sensitivity variant.
   Horizons: 1 h, 6 h, 24 h, 7 d, 14 d; with fewer than 30 tokens at risk a point is published as "no data".
 - **Signals in two questions**, nothing after +1 h used as a predictor (immortal-time bias):
   P1 (surviving the first hour) with only what is known at creation; P2 (among tokens alive at +1 h, reaching 7 d and 14 d) with a
@@ -191,7 +193,8 @@ or code from it is in this repository.
 - The rule measures **when trading stops, not why**; bot volume counts as activity.
 - Tokens launched before the cohorts we follow cannot be studied. Holder concentration at launch is not available backwards.
 - pump-fun is studied through a page sample; the other launchpads in full. Their figures are never pooled as if all were samples.
-- Censoring at the last activity brings censoring close to the event (possible informative censoring).
+- Censoring depends only on the age at download (not informative). Edge: a death exactly one hour after the censoring point counts,
+  while tokens still active are censored one hour earlier (±1 h).
 - Horizons are precise to ±1 h (the creation candle's edge).
 - More: the "What this study cannot tell you" section of the app's Methodology page. TODO(12-dic): final list after the analysis.
 
