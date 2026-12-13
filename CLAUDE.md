@@ -155,19 +155,24 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
   sostenida en las 48 h siguientes (h\*+1..h\*+48).
 - **Muerte en T = h\* + 1.** Con h\* = −1 (ninguna hora sostenida en 0..47), **muerto en T = 0**. Los
   muertos en T = 0 se publican también aparte (cuántos son, por launchpad).
-- **Censura:** si h\*+1..h\*+48 no se ha observado entero, el token está **CENSURADO en T = h\***
-  (la muerte se fecha hacia atrás, así que solo se sabe T > h\*). La última hora observada es la de
-  descarga menos el margen de estabilidad; cada token se censura en su propia descarga.
-- **`no_info`:** h\* = −1 sin 48 h observadas. Queda fuera de KM y se cuenta aparte por launchpad.
-- **Limitación (documentada):** censurar en la última actividad acerca la censura al evento (posible
-  censura informativa).
+- **Censura administrativa (corregida el 13-dic; evidencia en `docs/FINDINGS.md` § C1):** la condición de muerte no cambia
+  (h\* + 48 ≤ lastObservedHour → muerto en T = h\* + 1; T = C + 1 es un evento válido). **Todo lo que no es evento se censura en
+  C = lastObservedHour − 48**, la última hora en la que la regla ha decidido el estado de todos los tokens. Depende solo de la
+  edad al descargar, nunca de la actividad del token. La última hora observada es la de descarga menos el margen de estabilidad;
+  cada token se censura en su propia descarga.
+- **`not_followed_48h`:** no muerto y C < 0 (menos de 48 h observadas). Queda fuera de KM y se cuenta y publica aparte por
+  launchpad (sustituye a `no_info`, que es un caso suyo).
+- **Regla anterior (hasta el 12-dic), solo como sensibilidad:** censura en T = h\* (última hora sostenida). Era informativa:
+  los censurados eran justo los que acababan de quedarse en silencio. Se publica como variante no principal de `km.json`
+  (`censoring: "last_sustained_hour"`), con su nota.
+- **Limitación (documentada):** borde de 1 h: una muerte en C + 1 cuenta, mientras que los tokens aún activos se censuran en C.
 - **Reviviscencia** = hora sostenida después de h\* + 48. No cambia T; se cuenta y se publica.
 - **Volumen del token** = curva hasta `completed_at` + destino desde `completed_at` + demás pools del token
   (en el análisis final se pide `/tokens/{mint}/pools`).
 - **Horizontes publicados: 1 h, 6 h, 24 h, 7 d y 14 d.** Precisión ±1 h por el borde de la vela de
   creación (limitación documentada).
 - **Sensibilidad:** todo se publica también con X = $100 (umbral de 24 h de la hora sostenida = $100 en
-  lugar de $10).
+  lugar de $10) y, en KM, con la regla de censura anterior (en h\*).
 - **Señales en dos preguntas.** Nada posterior a +1 h es predictor (sesgo de tiempo inmortal).
   - **P1** (sobrevivir a la primera hora): solo con lo conocido al crear el token (launchpad y metadatos).
   - **P2** (entre los vivos a +1 h, llegar a 7 d y a 14 d): con las señales de la primera hora.
@@ -186,7 +191,8 @@ Las horas se cuentan desde la hora de creación (h = 0 = la vela horaria que con
     (diseño en `docs/naive.md` § a): en cada lote se pide el `pools/multi` de la curva (y del destino si está graduado) justo antes
     de su OHLCV, y se guarda `reserve_in_usd` junto al estado `deathOf` del token en esa misma pasada, con las dos horas. Si se
     separan más de 1 h, la fila se marca. Con eso se construye una matriz de confusión por launchpad: "vivo por reserva"
-    (> $0, ≥ $100 y ≥ $1.000) frente a "vivo por actividad sostenida", con `no_info` aparte. Salida:
+    (> $0, ≥ $100 y ≥ $1.000) frente a "vivo por actividad sostenida" (= sigue en riesgo en C, es decir, censurado), con
+    `not_followed_48h` aparte. Salida:
     `data/findings/naive.json` (`confusion_sets` + `megafilter_by_age`, el formato que lee la web);
   - **"Activo ahora" se publica siempre junto a la regla**, en la misma tabla y con las reviviscencias: alguna hora sostenida
     (misma definición que `deathOf`) en las últimas 48 h observadas. Nunca se publica "N de M vivos" por la regla sin esa columna

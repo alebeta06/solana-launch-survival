@@ -41,6 +41,13 @@ Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por 
 11. **`chain.json` incluye los mints del piloto.** Su población es el censo on-chain (no la de KM): la web lo dice y muestra su n
     aparte del n de KM.
 
+### Corrección de método (Alejandro, 13-dic): censura administrativa, sin cambiar ningún estado
+
+12. **La censura pasa de la última hora sostenida (h\*) a C = descarga − 48 h** (`CLAUDE.md`, regla vigente; evidencia en
+    `docs/FINDINGS.md` § C1). Los tokens con menos de 48 h observadas que no están muertos (`not_followed_48h`) salen de KM y de los
+    tests. **Los 12 estados no cambian** (diagnóstico del 13-dic: los mismos 7 se mantienen y 5 se descartan); sí cambian n, las p y
+    ΔS. m = 12, el umbral, el log-rank y el bootstrap son los mismos.
+
 ## 1. Las dos preguntas
 
 - **P1 — ¿sobrevive a la primera hora?** Desenlace: T > 1 (con la convención de final de hora, muerto en T ≤ 1 = ninguna hora sostenida

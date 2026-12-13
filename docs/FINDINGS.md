@@ -6,6 +6,56 @@ Etiquetas: **[medido]** = sale directamente de una respuesta guardada; **[inferi
 
 ---
 
+## C1 · Corrección de método (13-dic): censura administrativa en C = descarga − 48 h
+
+**Estado: decidida por Alejandro el 13-dic (opción ii del diagnóstico). Cifras nuevas pendientes de publicar (dry-run; sin `--write`).**
+
+**Qué estaba mal.** Hasta el 12-dic, un token que no estaba muerto se censuraba en T = h\*, su última hora sostenida
+(`src/survival/death.ts`, regla de entonces). Un token que se ha quedado en silencio pero cuya ventana de 48 h no cabe antes de la
+descarga se censuraba justo antes de su muerte probable. Es censura **informativa**: salían del riesgo precisamente los que iban a
+morir, y eso sube S. El efecto se concentra en la cohorte 12-11 (edad al descargar de 18 a 117 h).
+
+**Corrección.** La condición de muerte no cambia. Todo lo que no es evento se censura en C = lastObservedHour − 48, y C depende
+solo de la edad al descargar. Con C < 0 el token es `not_followed_48h` (fuera de KM, contado aparte). La regla anterior queda como
+variante de sensibilidad en `km.json`.
+
+**Evidencia: diagnóstico del 13-dic** [medido], calculado con los builders del repo (`kaplanMeier`, `buildSignals`) sobre
+`data/derived/{1,2}/tokens.jsonl` en un script de scratchpad (no está en el repo). Comprobación: la variante (i) reproduce exactamente
+`km.json` y las 12 p de `signals.json` publicados en `d7bb249`.
+
+Por cohorte, "cens. T ≤ 1" son censurados con T ≤ 1 bajo la regla anterior:
+
+| cohorte | edad al descargar (h), mín–máx | censurados (regla anterior) | cens. T ≤ 1 |
+|---|---|---|---|
+| 12-02 (lote 1) | 205–386 | 102 de 28.468 en KM | 0 |
+| 12-04 (lote 2) | 183–230 | 61 de 10.467 | 0 |
+| 12-07 (lote 2) | 110–186 | 91 de 11.992 | 0 |
+| 12-11 (lote 2) | 18–117 | 5.636 de 16.586 | 4.713 |
+
+S en 1 h / 6 h / 24 h / 7 d. (i) regla anterior, (ii) censura en C para todos (en el diagnóstico, la muerte en T = C + 1 también se
+censuraba en C; la regla implementada la cuenta como evento) y (iii) regla anterior sin la cohorte 12-11. \* = menos de 30 en riesgo.
+
+| launchpad | (i) | (ii) | (iii) |
+|---|---|---|---|
+| bags-fm | .233 / .082 / .039 / .020\* | .204 / .057 / .020 / .008\* | .192 / .057 / .018\* / .008\* |
+| letsbonk-fun | .178 / .093 / .035 / .002\* | .172 / .089 / .033 / .001\* | .173 / .091 / .033 / .002\* |
+| meteora-dbc | .260 / .040 / .022 / .0068 | .248 / .033 / .017 / .0044 | .248 / .033 / .018 / .0049 |
+| pump-fun | .215 / .106 / .051 / .0051 | .196 / .090 / .039 / .0027\* | .198 / .088 / .037 / .0028 |
+| raydium-launchlab | .292 / .148 / .075 / .0104 | .279 / .137 / .066 / .0072\* | .261 / .116 / .055 / .0083 |
+| stonkfun | .343 / .203 / .113 / .013 | .338 / .197 / .107 / .0106 | .333 / .198 / .106 / .012 |
+
+[inferido] (ii) y (iii) coinciden y quedan por debajo de (i). El sesgo de la regla anterior es de +1 a +3 pp a 1 h; a 24 h, bags-fm
+pasa de .020 a .039 (el doble) y pump-fun de .039 a .051.
+
+**Señales con (ii):** los 12 estados no cambian (7 se mantienen y 5 se descartan). vol_h0_high@bags-fm pasa de p = 0,028 a 0,092 y
+sigue descartada. vol_h0_high@pump-fun: ΔS pasa de 0,027 a 0,019, con IC [0,007; 0,032] (se mantiene).
+
+**naive (lote 2, meteora-dbc):** con la regla anterior, "Dead by our rule" contaba solo eventos (13.702 de 16.086), y los 2.384
+"vivos por la regla" eran censurados (2.330 de la cohorte 12-11; 1.857 de ellos censurados en T = 0). Con la corrección, los no
+seguidos 48 h salen de la matriz y "vivo por la regla" es "sigue en riesgo en C".
+
+---
+
 ## F1 · Comisiones de transferencia y otros poderes de Token-2022 en los tokens de launchpads (censo on-chain, 2026-12-04, 2026-12-07 y 2026-12-11)
 
 **Estado: revisado (parcial: máximo de la comisión por verificar).** Revisión de Alejandro, 7-dic. **Cifras actualizadas el 12-dic con el
