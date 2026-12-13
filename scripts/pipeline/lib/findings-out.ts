@@ -1,7 +1,7 @@
 // Stage 6 (minimal): km.json and naive.json from tokens.jsonl, in the web's format (web/lib/schemas.ts). Pure builders;
 // derive.ts validates with SCHEMAS and writes. signals.json is the next step.
 import { clusterBootstrapS, type ClusterObs } from "../../../src/survival/bootstrap.js";
-import { ACTIVE_HOUR_USD, QUIET_H, SUSTAIN_USD, SUSTAIN_WINDOW_H } from "../../../src/survival/death.js";
+import { ACTIVE_HOUR_USD, lastSustainedCensoring, QUIET_H, SUSTAIN_USD, SUSTAIN_WINDOW_H } from "../../../src/survival/death.js";
 import { kaplanMeier, MIN_AT_RISK, survivalAt, type SurvObs } from "../../../src/survival/km.js";
 import type { KmFile, NaiveFile } from "../../../web/lib/schemas.js";
 import { LAUNCHPADS } from "./cg-parse.js";
@@ -60,7 +60,11 @@ export function exactEdgeCi(S: number, n: number): [number, number] {
 
 export interface KmStats { ci_exact_edges: number; ci_widened_to_include_S: number }
 
-export function kmLaunchpad(lp: string, all: readonly TokenRow[], stats: KmStats) {
+/** A token as one KM variant sees it: the old-rule variant has its own status ("no_info") and T. */
+export type KmRow = Pick<TokenRow, "launchpad" | "T" | "cluster" | "mint" | "weight"> & { status: string };
+
+/** n_out_of_km = every observed token the variant leaves out of KM (main: not_followed_48h; old rule: no_info). */
+export function kmLaunchpad(lp: string, all: readonly KmRow[], stats: KmStats) {
   const rows = all.filter((t) => t.launchpad === lp);
   const inKm = rows.filter((t) => t.status === "dead" || t.status === "censored");
   const obs: (SurvObs & ClusterObs)[] = inKm.map((t) => ({ T: t.T!, event: t.status === "dead" ? 1 : 0, cluster: t.cluster ?? t.mint }));
@@ -93,7 +97,7 @@ export function kmLaunchpad(lp: string, all: readonly TokenRow[], stats: KmStats
   });
   return {
     launchpad: lp, sampled, sampling_fraction: sampled && rows.length ? pooledFraction(rows) : null,
-    n_tokens: rows.length, n_in_km: inKm.length, n_out_of_km: rows.filter((t) => t.status === "not_followed_48h").length,
+    n_tokens: rows.length, n_in_km: inKm.length, n_out_of_km: rows.filter((t) => t.status !== "dead" && t.status !== "censored" && t.status !== "unobserved").length,
     n_dead_T0: rows.filter((t) => t.status === "dead" && t.T === 0).length, curve, horizons,
   };
 }
@@ -111,6 +115,17 @@ export function rawHorizons(tokens: readonly TokenRow[]) {
 /** What n_out_of_km counts in the variants censored at download − 48 h. */
 export const OUT_OF_KM_ADMIN = "not followed 48 h: fewer than 48 h observed and not dead (C = lastObservedHour − 48 < 0)";
 
+/** km.json's note on the old-rule variant (sensitivity only). */
+export const LAST_SUSTAINED_NOTE = "censoring at the last sustained hour is informative (censored tokens are the ones that went quiet); the main variant censors every token at download − 48 h";
+export const OUT_OF_KM_LAST_SUSTAINED = "no info (rule before 13 Dec): h* = −1 and fewer than 48 h observed";
+
+/** The token under the rule before 13-dic (censored at its last sustained hour h*), X = 10 USD. Unobserved stays so. */
+export function atLastSustained(t: TokenRow): KmRow {
+  if (t.status === "unobserved") return t;
+  if (t.h_star === null) throw new Error(`token ${t.mint}: ${t.status} without h_star`);
+  return { ...t, ...lastSustainedCensoring({ status: t.status, T: t.T, h_star: t.h_star }) };
+}
+
 export const ruleParams = { active_hour_usd: ACTIVE_HOUR_USD, sustain_window_h: SUSTAIN_WINDOW_H, quiet_h: QUIET_H, min_at_risk: MIN_AT_RISK, ci_level: 1 - ALPHA };
 
 export function buildKm(tokens: readonly TokenRow[], meta: Omit<Meta, "n">): KmFile {
@@ -119,7 +134,9 @@ export function buildKm(tokens: readonly TokenRow[], meta: Omit<Meta, "n">): KmF
   const variant = (usd: number) => { const ts = tokens.map((t) => atSustain(t, usd)); return lps.map((lp) => kmLaunchpad(lp, ts, stats)); };
   const admin = { censoring: "download_minus_48h" as const, out_of_km: OUT_OF_KM_ADMIN, note: null };
   const variants = [{ sustain_usd: SUSTAIN_USD, main: true, ...admin, launchpads: variant(SUSTAIN_USD) },
-    { sustain_usd: SENSITIVITY_USD, main: false, ...admin, launchpads: variant(SENSITIVITY_USD) }]; // before meta: it fills stats
+    { sustain_usd: SENSITIVITY_USD, main: false, ...admin, launchpads: variant(SENSITIVITY_USD) },
+    { sustain_usd: SUSTAIN_USD, main: false, censoring: "last_sustained_hour" as const, out_of_km: OUT_OF_KM_LAST_SUSTAINED, note: LAST_SUSTAINED_NOTE,
+      launchpads: lps.map((lp) => kmLaunchpad(lp, tokens.map(atLastSustained), stats)) }]; // before meta: it fills stats
   return {
     meta: { ...meta, n: tokens.length, params: { ...meta.params, ...ruleParams, horizons_h: [...HORIZONS_H],
       ci: "Greenwood log-log; pump-fun: percentile bootstrap by megafilter page; where Greenwood is undefined (S = 0 or 1): exact binomial on the rows at risk",

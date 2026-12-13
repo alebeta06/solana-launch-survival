@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CgClient } from "../scripts/lib/cg.js";
 import { main, naiveLabel, NOT_STUDY_LOTES, notStudyNote, outDir } from "../scripts/pipeline/derive.js";
-import { ALPHA, buildKm, buildNaive, checkSamplingFractions, exactEdgeCi } from "../scripts/pipeline/lib/findings-out.js";
+import { ALPHA, atLastSustained, buildKm, buildNaive, checkSamplingFractions, exactEdgeCi, LAST_SUSTAINED_NOTE } from "../scripts/pipeline/lib/findings-out.js";
 import { runLote } from "../scripts/pipeline/lib/run-lote.js";
 import { deriveLote, type TokenRow } from "../scripts/pipeline/lib/tokens.js";
 import type { PopulationRow } from "../scripts/pipeline/lib/population.js";
@@ -242,7 +242,7 @@ test("km: two variants, main X = 10 and sensitivity X = 100, each from its own d
   const rows = Array.from({ length: 40 }, (_, i) => tok({ launchpad: "stonkfun", status: "censored", T: 100, h_star: 100,
     sensitivity: { status: "dead", T: i < 20 ? 0 : 5, h_star: i < 20 ? -1 : 4, revivals: 0, last_sustained_hour: null, active_now: false } }));
   const km = SCHEMAS.km.parse(buildKm(rows, meta));
-  assert.deepEqual(km.variants.map((v) => [v.sustain_usd, v.main]), [[10, true], [100, false]]);
+  assert.deepEqual(km.variants.map((v) => [v.sustain_usd, v.main]), [[10, true], [100, false], [10, false]]);
   assert.equal(km.variants[0]!.launchpads[0]!.n_dead_T0, 0);
   assert.equal(km.variants[1]!.launchpads[0]!.n_dead_T0, 20);
 });
@@ -253,4 +253,27 @@ test("labels and notes the web shows are in English: Batch N, the Dec 6 test sam
   assert.equal(naiveLabel("rehearsal"), "Night-kit rehearsal (not the study)");
   for (const l of ["1", "test", "rehearsal"])
     assert.doesNotMatch(`${naiveLabel(l)} ${notStudyNote(l) ?? ""}`, /\b(lote|Lote|reserva|curva|destino|Prueba|Ensayo|dic|no es el estudio)\b/);
+});
+
+test("km: main variant censors at download − 48 h; the old rule (censored at h*) is a non-main variant with its note", () => {
+  const rows = [...Array.from({ length: 40 }, () => tok({ launchpad: "stonkfun", status: "dead", T: 1, h_star: 0 })),
+    // censored at C = 152, last sustained hour 190: the old rule censored it at 190
+    ...Array.from({ length: 35 }, () => tok({ launchpad: "stonkfun", status: "censored", T: 152, h_star: 190 })),
+    tok({ launchpad: "stonkfun", status: "not_followed_48h", T: null, h_star: 3, lastObservedHour: 30 }), // old rule: censored at 3
+    tok({ launchpad: "stonkfun", status: "not_followed_48h", T: null, h_star: -1, lastObservedHour: 30 }), // old rule: no_info
+    tok({ launchpad: "stonkfun", status: "unobserved", T: null, h_star: null })];
+  const km = SCHEMAS.km.parse(buildKm(rows, meta));
+  assert.deepEqual(km.variants.map((v) => [v.sustain_usd, v.main, v.censoring]), [[10, true, "download_minus_48h"], [100, false, "download_minus_48h"], [10, false, "last_sustained_hour"]]);
+  const [main, , old] = km.variants;
+  assert.equal(old!.note, LAST_SUSTAINED_NOTE);
+  assert.equal(main!.note, null);
+  const m = main!.launchpads[0]!, o = old!.launchpads[0]!;
+  assert.deepEqual([m.n_tokens, m.n_in_km, m.n_out_of_km], [78, 75, 2]);
+  assert.deepEqual([o.n_tokens, o.n_in_km, o.n_out_of_km], [78, 76, 1]);
+  // S(168 h): main has no data (the 35 censored at 152 leave before 168); old: they are still at risk past 168 (censored at 190)
+  assert.equal(m.horizons.find((h) => h.horizon_h === 168)!.no_data, true);
+  assert.equal(o.horizons.find((h) => h.horizon_h === 168)!.S, 1 - 40 / 76);
+  assert.deepEqual(atLastSustained(rows[0]!), { ...rows[0]!, status: "dead", T: 1 });
+  assert.equal(atLastSustained(rows[40]!).T, 190);
+  assert.equal(atLastSustained(rows.at(-1)!).status, "unobserved");
 });

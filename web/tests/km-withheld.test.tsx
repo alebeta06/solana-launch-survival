@@ -36,3 +36,23 @@ describe("KM: withheld points", () => {
     expect(sp(withheldCell(p, 1896, 30))).toBe("fewer than 30 at risk (8 of 1,896) · 1,685 died, 203 left follow-up before 7 d");
   });
 });
+
+describe("KM: sensitivity variants", () => {
+  it("the old rule (censored at the last sustained hour) is a non-main variant with its own title, note and out-of-KM column", () => {
+    const sens = raw.variants.find((v: any) => !v.main);
+    const old = { ...sens, sustain_usd: 10, censoring: "last_sustained_hour", out_of_km: "no info (rule before 13 Dec)",
+      note: "censoring at the last sustained hour is informative (censored tokens are the ones that went quiet); the main variant censors every token at download − 48 h" };
+    const { container } = render(<KmView km={SCHEMAS.km.parse({ ...raw, variants: [...raw.variants, old] })} />);
+    const details = [...container.querySelectorAll("details")].filter((d) => d.querySelector("summary")!.textContent!.startsWith("Sensitivity"));
+    expect(details.map((d) => sp(d.querySelector("summary")!.textContent))).toEqual(["Sensitivity: sustained-hour threshold $100",
+      "Sensitivity: censoring at the last sustained hour (rule before 13 Dec)"]);
+    expect(sp(details[1]!.querySelector("p.note")!.textContent)).toBe("Censoring at the last sustained hour is informative (censored tokens are the ones that went quiet); the main variant censors every token at download − 48 h.");
+    expect(details[0]!.querySelector("p.note")).toBeNull();
+    expect([...details[1]!.querySelectorAll("th")].map((t) => t.textContent)).toContain("No info (old rule)");
+    expect([...details[0]!.querySelectorAll("th")].map((t) => t.textContent)).toContain("Not followed 48 h");
+  });
+  it("km.json refuses a main variant that censors at the last sustained hour", () => {
+    const bad = { ...raw, variants: raw.variants.map((v: any) => (v.main ? { ...v, censoring: "last_sustained_hour" } : v)) };
+    expect(SCHEMAS.km.safeParse(bad).success).toBe(false);
+  });
+});

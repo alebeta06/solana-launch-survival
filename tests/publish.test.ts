@@ -22,7 +22,7 @@ function makeLote(s: LoteSpec): LoteInput & { census: CensusRow[] } {
     const status: TokenRow["status"] = i % 37 === 5 ? "not_followed_48h" : i % 41 === 7 ? "unobserved" : i % s.deadEvery === 0 ? "dead" : "censored";
     const T = status === "dead" ? (i * 7) % 60 : status === "censored" ? 200 + ((i * 13) % 150) : null;
     const pf = lp === "pump-fun";
-    const d = { status, T, h_star: T === null ? null : T - 1, revivals: i % 11 === 0 ? 1 : 0, last_sustained_hour: T, active_now: status === "censored" && i % 3 === 0 };
+    const d = { status, T, h_star: status === "not_followed_48h" ? (i % 2 ? -1 : 3) : T === null ? null : T - 1, revivals: i % 11 === 0 ? 1 : 0, last_sustained_hour: T, active_now: status === "censored" && i % 3 === 0 };
     tokens.push({ mint, launchpad: lp, cohort: s.cohort, cluster: pf ? `${s.cohort}:${i % 10}` : null, weight: pf ? 1 / s.fraction : 1,
       pool_created_at: "2026-12-02T00:00:00Z", curve: `pool-${mint}`, destination: i % 5 === 0 ? `dest-${mint}` : null, completed_at: null,
       extra_pools: [], complete: status !== "unobserved", missing_ohlcv: [], lastObservedHour: 400, ...d,

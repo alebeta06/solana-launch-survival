@@ -102,11 +102,13 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
         </details>
       )}
       {!compact && sens.map((s) => (
-        <details key={s.sustain_usd}>
-          <summary>Sensitivity: sustained-hour threshold {usd(s.sustain_usd)}</summary>
+        <details key={`${s.sustain_usd}-${s.censoring}`}>
+          <summary>{s.censoring === "last_sustained_hour" ? "Sensitivity: censoring at the last sustained hour (rule before 13 Dec)"
+            : `Sensitivity: sustained-hour threshold ${usd(s.sustain_usd)}`}</summary>
+          {s.note && <p className="note">{s.note.charAt(0).toUpperCase() + s.note.slice(1)}.</p>}
           <DataBlock source="coingecko" className="stack">
             <Legend names={s.launchpads.map((l) => l.launchpad)} />
-            <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
+            <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={s.censoring === "last_sustained_hour" ? "Kaplan-Meier survival, censored at the last sustained hour" : `Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
             <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={s.censoring} />
           </DataBlock>
         </details>
