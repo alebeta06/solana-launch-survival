@@ -20,3 +20,14 @@ describe("StaggerTick", () => {
     expect(STAGGER_BELOW_PX).toBeLessThan(1158);
   });
 });
+
+describe("megafilter chart: log y axis", () => {
+  it("ticks at powers of 10 only, up to the first one ≥ the largest count (which closes the domain)", async () => {
+    const { logCountAxis } = await import("@/components/charts");
+    expect(logCountAxis([3, 45, 9876])).toEqual({ domain: [1, 10000], ticks: [1, 10, 100, 1000, 10000] });
+    expect(logCountAxis([1000])).toEqual({ domain: [1, 1000], ticks: [1, 10, 100, 1000] });
+    expect(logCountAxis([0, 7])).toEqual({ domain: [1, 10], ticks: [1, 10] });
+    expect(logCountAxis([])).toEqual({ domain: [1, 1], ticks: [1] });
+    for (const t of logCountAxis([123456]).ticks) expect(Math.log10(t) % 1).toBe(0);
+  });
+});

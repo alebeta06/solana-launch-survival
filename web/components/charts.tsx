@@ -76,16 +76,25 @@ function CountTip({ active, payload }: { active?: boolean; payload?: Array<{ pay
   return <div className="chart-tooltip" role="status" aria-live="polite">{p.label}: {num(p.n)}</div>;
 }
 
+/** Log axis for counts: ticks at the powers of 10 (1, 10, 100, …) up to the first one ≥ the largest count, which closes the domain. */
+export function logCountAxis(counts: readonly number[]): { domain: [number, number]; ticks: number[] } {
+  const max = Math.max(1, ...counts.filter((n) => Number.isFinite(n)));
+  const ticks = [1];
+  while (ticks.at(-1)! < max) ticks.push(ticks.at(-1)! * 10);
+  return { domain: [1, ticks.at(-1)!], ticks };
+}
+
 /** Counts on a LOG y axis, the figure above each bar. A count of 0 has no bar (log scale) but keeps its label. */
 export function CountChart({ points, color, label }: { points: CountPoint[]; color: string; label: string }) {
   const data = points.map((p) => ({ ...p, plot: p.n > 0 ? p.n : null }));
+  const y = logCountAxis(points.map((p) => p.n));
   return (
     <figure className="chart" aria-label={label}>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={data} margin={{ top: 28, right: 16, bottom: 4, left: 4 }}>
           <CartesianGrid stroke="var(--grid)" vertical={false} />
           <XAxis stroke="var(--rule)" dataKey="label" tick={axis} />
-          <YAxis stroke="var(--rule)" scale="log" domain={[1, "dataMax"]} allowDataOverflow tickFormatter={(n: number) => num(n)} tick={axis} width={64} />
+          <YAxis stroke="var(--rule)" scale="log" domain={y.domain} ticks={y.ticks} interval={0} allowDataOverflow tickFormatter={(n: number) => num(n)} tick={axis} width={64} />
           <Tooltip content={<CountTip />} cursor={{ fill: "var(--rule)", fillOpacity: 0.4 }} />
           <Bar dataKey="plot" fill={color} radius={[4, 4, 0, 0]} isAnimationActive={false}>
             <LabelList dataKey="n" position="top" formatter={(v: unknown) => num(typeof v === "number" ? v : null)} fill="var(--text-primary)" fontSize={15} />
