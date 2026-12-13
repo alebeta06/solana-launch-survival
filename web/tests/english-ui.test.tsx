@@ -49,3 +49,10 @@ describe("user-visible text is English (fixtures)", () => {
       expect(w, w).not.toMatch(SPANISH);
   });
 });
+
+describe("signals page subtitle", () => {
+  it("leads with S with and without the signal, its direction, n and period; precision / recall are secondary", () => {
+    const p = render(<Signals />).container.querySelector("[data-subtitle]")!;
+    expect(p.textContent).toBe("S with and without each signal, its direction, n and period — never an average. Discarded signals are published with their figures.");
+  });
+});

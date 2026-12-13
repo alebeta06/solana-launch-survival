@@ -6,7 +6,7 @@ export default function Signals() {
     <>
       <div>
         <h1>Signals: which ones predict survival, and which do not</h1>
-        <p>Precision, recall, n and period for each signal — never an average. Discarded signals are published with their figures.</p>
+        <p data-subtitle>S with and without each signal, its direction, n and period — never an average. Discarded signals are published with their figures.</p>
       </div>
       <SignalsView signals={dataOf(loadFinding("signals"))} />
       <section>
