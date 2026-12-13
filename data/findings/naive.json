@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": 1,
-    "generated_at": "2026-12-12T22:42:11.106Z",
+    "generated_at": "2026-12-13T20:54:44.726Z",
     "generator": "scripts/pipeline/publish.ts",
     "query": "one confusion set per batch (never pooled): data/derived/{1,2}/tokens.jsonl, reserve of the same pass",
     "params": {
@@ -12,7 +12,7 @@
           "cohorts": [
             "2026-12-02"
           ],
-          "derived_at": "2026-12-11T22:40:58.858Z",
+          "derived_at": "2026-12-13T20:18:45.261Z",
           "download": {
             "from": "2026-12-11T08:08:23.813Z",
             "to": "2026-12-11T22:32:59.970Z"
@@ -26,7 +26,7 @@
             "2026-12-07",
             "2026-12-11"
           ],
-          "derived_at": "2026-12-12T20:52:15.305Z",
+          "derived_at": "2026-12-13T20:19:45.731Z",
           "download": {
             "from": "2026-12-12T08:48:39.268Z",
             "to": "2026-12-12T17:36:36.842Z"
@@ -35,10 +35,11 @@
       ],
       "test_sample": false,
       "code": {
-        "commit": "164a70de8375eaa15320deac44a924f33b282f84",
+        "commit": "8473b401e3639628a62a2ec0b01cff226a54aaea",
         "dirty": false
       },
       "margin_h": 0,
+      "max_age_at_capture_h": 168,
       "pumpfun_fractions": {
         "2026-12-02": 0.03718419671639553,
         "2026-12-04": 0.03749043611323642,
@@ -72,7 +73,7 @@
         100,
         1000
       ],
-      "alive_by_rule": "deathOf censored (not dead) at the token's own download",
+      "alive_by_rule": "deathOf censored: still at risk at C = the token's own download − 48 h; dead = an event; not_followed_48h (C < 0) outside the matrix",
       "active_now": "some sustained hour in the last 48 observed hours",
       "excluded": {
         "Batch 1": {
@@ -89,7 +90,7 @@
       "megafilter_by_age_source": "data/raw/pipeline/naive/naive-counts.json",
       "megafilter_by_age_t0": "2026-12-05T19:01:31.521Z"
     },
-    "n": 67510
+    "n": 62230
   },
   "kind": "naive",
   "confusion_sets": [
@@ -482,7 +483,7 @@
           }
         }
       ],
-      "no_info": [
+      "not_followed_48h": [
         {
           "launchpad": "pump-fun",
           "n": 0
@@ -898,7 +899,7 @@
           }
         }
       ],
-      "no_info": [
+      "not_followed_48h": [
         {
           "launchpad": "pump-fun",
           "n": 0
@@ -938,406 +939,406 @@
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 0,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 2131,
+            "reserve_alive_activity_alive": 157,
             "reserve_alive_activity_dead": 10678,
-            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_alive": 25,
             "reserve_dead_activity_dead": 157
           },
           "active_now": {
-            "reserve_alive_activity_alive": 2170,
+            "reserve_alive_activity_alive": 196,
             "reserve_alive_activity_dead": 10639,
-            "reserve_dead_activity_alive": 65,
+            "reserve_dead_activity_alive": 28,
             "reserve_dead_activity_dead": 154
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 100,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 1838,
+            "reserve_alive_activity_alive": 155,
             "reserve_alive_activity_dead": 9220,
-            "reserve_dead_activity_alive": 355,
+            "reserve_dead_activity_alive": 27,
             "reserve_dead_activity_dead": 1615
           },
           "active_now": {
-            "reserve_alive_activity_alive": 1876,
+            "reserve_alive_activity_alive": 193,
             "reserve_alive_activity_dead": 9182,
-            "reserve_dead_activity_alive": 359,
+            "reserve_dead_activity_alive": 31,
             "reserve_dead_activity_dead": 1611
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 1000,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 1403,
+            "reserve_alive_activity_alive": 149,
             "reserve_alive_activity_dead": 7047,
-            "reserve_dead_activity_alive": 790,
+            "reserve_dead_activity_alive": 33,
             "reserve_dead_activity_dead": 3788
           },
           "active_now": {
-            "reserve_alive_activity_alive": 1440,
+            "reserve_alive_activity_alive": 186,
             "reserve_alive_activity_dead": 7010,
-            "reserve_dead_activity_alive": 795,
+            "reserve_dead_activity_alive": 38,
             "reserve_dead_activity_dead": 3783
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 0,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 615,
+            "reserve_alive_activity_alive": 83,
             "reserve_alive_activity_dead": 2411,
-            "reserve_dead_activity_alive": 1769,
+            "reserve_dead_activity_alive": 61,
             "reserve_dead_activity_dead": 11291
           },
           "active_now": {
-            "reserve_alive_activity_alive": 656,
+            "reserve_alive_activity_alive": 124,
             "reserve_alive_activity_dead": 2370,
-            "reserve_dead_activity_alive": 1772,
+            "reserve_dead_activity_alive": 64,
             "reserve_dead_activity_dead": 11288
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 100,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 545,
+            "reserve_alive_activity_alive": 81,
             "reserve_alive_activity_dead": 1942,
-            "reserve_dead_activity_alive": 1839,
+            "reserve_dead_activity_alive": 63,
             "reserve_dead_activity_dead": 11760
           },
           "active_now": {
-            "reserve_alive_activity_alive": 583,
+            "reserve_alive_activity_alive": 119,
             "reserve_alive_activity_dead": 1904,
-            "reserve_dead_activity_alive": 1845,
+            "reserve_dead_activity_alive": 69,
             "reserve_dead_activity_dead": 11754
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 1000,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 527,
+            "reserve_alive_activity_alive": 75,
             "reserve_alive_activity_dead": 1818,
-            "reserve_dead_activity_alive": 1857,
+            "reserve_dead_activity_alive": 69,
             "reserve_dead_activity_dead": 11884
           },
           "active_now": {
-            "reserve_alive_activity_alive": 564,
+            "reserve_alive_activity_alive": 112,
             "reserve_alive_activity_dead": 1781,
-            "reserve_dead_activity_alive": 1864,
+            "reserve_dead_activity_alive": 76,
             "reserve_dead_activity_dead": 11877
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 0,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 584,
+            "reserve_alive_activity_alive": 48,
             "reserve_alive_activity_dead": 3032,
-            "reserve_dead_activity_alive": 31,
+            "reserve_dead_activity_alive": 18,
             "reserve_dead_activity_dead": 20
           },
           "active_now": {
-            "reserve_alive_activity_alive": 598,
+            "reserve_alive_activity_alive": 62,
             "reserve_alive_activity_dead": 3018,
-            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_alive": 20,
             "reserve_dead_activity_dead": 18
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 100,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 582,
+            "reserve_alive_activity_alive": 47,
             "reserve_alive_activity_dead": 3023,
-            "reserve_dead_activity_alive": 33,
+            "reserve_dead_activity_alive": 19,
             "reserve_dead_activity_dead": 29
           },
           "active_now": {
-            "reserve_alive_activity_alive": 596,
+            "reserve_alive_activity_alive": 61,
             "reserve_alive_activity_dead": 3009,
-            "reserve_dead_activity_alive": 35,
+            "reserve_dead_activity_alive": 21,
             "reserve_dead_activity_dead": 27
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 1000,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 477,
+            "reserve_alive_activity_alive": 44,
             "reserve_alive_activity_dead": 2344,
-            "reserve_dead_activity_alive": 138,
+            "reserve_dead_activity_alive": 22,
             "reserve_dead_activity_dead": 708
           },
           "active_now": {
-            "reserve_alive_activity_alive": 491,
+            "reserve_alive_activity_alive": 58,
             "reserve_alive_activity_dead": 2330,
-            "reserve_dead_activity_alive": 140,
+            "reserve_dead_activity_alive": 24,
             "reserve_dead_activity_dead": 706
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 0,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 436,
-            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_alive": 2,
             "reserve_dead_activity_dead": 6
           },
           "active_now": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 436,
-            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 4
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 100,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 435,
-            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_alive": 2,
             "reserve_dead_activity_dead": 7
           },
           "active_now": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 435,
-            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 5
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 1000,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 434,
-            "reserve_dead_activity_alive": 3,
+            "reserve_dead_activity_alive": 2,
             "reserve_dead_activity_dead": 8
           },
           "active_now": {
-            "reserve_alive_activity_alive": 61,
+            "reserve_alive_activity_alive": 2,
             "reserve_alive_activity_dead": 434,
-            "reserve_dead_activity_alive": 5,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 6
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 0,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 275,
+            "reserve_alive_activity_alive": 49,
             "reserve_alive_activity_dead": 4230,
-            "reserve_dead_activity_alive": 52,
+            "reserve_dead_activity_alive": 49,
             "reserve_dead_activity_dead": 42
           },
           "active_now": {
-            "reserve_alive_activity_alive": 323,
+            "reserve_alive_activity_alive": 97,
             "reserve_alive_activity_dead": 4182,
-            "reserve_dead_activity_alive": 59,
+            "reserve_dead_activity_alive": 56,
             "reserve_dead_activity_dead": 35
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 100,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 273,
+            "reserve_alive_activity_alive": 48,
             "reserve_alive_activity_dead": 4225,
-            "reserve_dead_activity_alive": 54,
+            "reserve_dead_activity_alive": 50,
             "reserve_dead_activity_dead": 47
           },
           "active_now": {
-            "reserve_alive_activity_alive": 320,
+            "reserve_alive_activity_alive": 95,
             "reserve_alive_activity_dead": 4178,
-            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_alive": 58,
             "reserve_dead_activity_dead": 39
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 1000,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 265,
+            "reserve_alive_activity_alive": 43,
             "reserve_alive_activity_dead": 4145,
-            "reserve_dead_activity_alive": 62,
+            "reserve_dead_activity_alive": 55,
             "reserve_dead_activity_dead": 127
           },
           "active_now": {
-            "reserve_alive_activity_alive": 312,
+            "reserve_alive_activity_alive": 90,
             "reserve_alive_activity_dead": 4098,
-            "reserve_dead_activity_alive": 70,
+            "reserve_dead_activity_alive": 63,
             "reserve_dead_activity_dead": 119
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 0,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_alive": 9,
             "reserve_alive_activity_dead": 361,
-            "reserve_dead_activity_alive": 103,
+            "reserve_dead_activity_alive": 5,
             "reserve_dead_activity_dead": 591
           },
           "active_now": {
-            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_alive": 11,
             "reserve_alive_activity_dead": 359,
-            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_alive": 7,
             "reserve_dead_activity_dead": 589
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 100,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 100,
+            "reserve_alive_activity_alive": 9,
             "reserve_alive_activity_dead": 350,
-            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_alive": 5,
             "reserve_dead_activity_dead": 602
           },
           "active_now": {
-            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_alive": 11,
             "reserve_alive_activity_dead": 348,
-            "reserve_dead_activity_alive": 107,
+            "reserve_dead_activity_alive": 7,
             "reserve_dead_activity_dead": 600
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 1000,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 100,
+            "reserve_alive_activity_alive": 9,
             "reserve_alive_activity_dead": 350,
-            "reserve_dead_activity_alive": 105,
+            "reserve_dead_activity_alive": 5,
             "reserve_dead_activity_dead": 602
           },
           "active_now": {
-            "reserve_alive_activity_alive": 102,
+            "reserve_alive_activity_alive": 11,
             "reserve_alive_activity_dead": 348,
-            "reserve_dead_activity_alive": 107,
+            "reserve_dead_activity_alive": 7,
             "reserve_dead_activity_dead": 600
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         }
       ],
-      "no_info": [
+      "not_followed_48h": [
         {
           "launchpad": "pump-fun",
-          "n": 189
+          "n": 2200
         },
         {
           "launchpad": "meteora-dbc",
-          "n": 90
+          "n": 2330
         },
         {
           "launchpad": "raydium-launchlab",
-          "n": 24
+          "n": 573
         },
         {
           "launchpad": "letsbonk-fun",
-          "n": 1
+          "n": 61
         },
         {
           "launchpad": "stonkfun",
-          "n": 17
+          "n": 246
         },
         {
           "launchpad": "bags-fm",
-          "n": 1
+          "n": 192
         }
       ]
     },
@@ -1354,406 +1355,406 @@
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 0,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 2191,
+            "reserve_alive_activity_alive": 182,
             "reserve_alive_activity_dead": 10834,
-            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "active_now": {
-            "reserve_alive_activity_alive": 2233,
+            "reserve_alive_activity_alive": 224,
             "reserve_alive_activity_dead": 10792,
-            "reserve_dead_activity_alive": 2,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 100,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 1882,
+            "reserve_alive_activity_alive": 179,
             "reserve_alive_activity_dead": 9286,
-            "reserve_dead_activity_alive": 311,
+            "reserve_dead_activity_alive": 3,
             "reserve_dead_activity_dead": 1549
           },
           "active_now": {
-            "reserve_alive_activity_alive": 1922,
+            "reserve_alive_activity_alive": 219,
             "reserve_alive_activity_dead": 9246,
-            "reserve_dead_activity_alive": 313,
+            "reserve_dead_activity_alive": 5,
             "reserve_dead_activity_dead": 1547
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "pump-fun",
           "reserve_threshold_usd": 1000,
-          "n": 13028,
+          "n": 11017,
           "rule": {
-            "reserve_alive_activity_alive": 1447,
+            "reserve_alive_activity_alive": 173,
             "reserve_alive_activity_dead": 7111,
-            "reserve_dead_activity_alive": 746,
+            "reserve_dead_activity_alive": 9,
             "reserve_dead_activity_dead": 3724
           },
           "active_now": {
-            "reserve_alive_activity_alive": 1486,
+            "reserve_alive_activity_alive": 212,
             "reserve_alive_activity_dead": 7072,
-            "reserve_dead_activity_alive": 749,
+            "reserve_dead_activity_alive": 12,
             "reserve_dead_activity_dead": 3721
           },
           "revivals": {
             "k": 92,
-            "n": 13028
+            "n": 11017
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 0,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 2384,
+            "reserve_alive_activity_alive": 144,
             "reserve_alive_activity_dead": 13701,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "active_now": {
-            "reserve_alive_activity_alive": 2428,
+            "reserve_alive_activity_alive": 188,
             "reserve_alive_activity_dead": 13657,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 100,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 588,
+            "reserve_alive_activity_alive": 103,
             "reserve_alive_activity_dead": 2035,
-            "reserve_dead_activity_alive": 1796,
+            "reserve_dead_activity_alive": 41,
             "reserve_dead_activity_dead": 11667
           },
           "active_now": {
-            "reserve_alive_activity_alive": 627,
+            "reserve_alive_activity_alive": 142,
             "reserve_alive_activity_dead": 1996,
-            "reserve_dead_activity_alive": 1801,
+            "reserve_dead_activity_alive": 46,
             "reserve_dead_activity_dead": 11662
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "meteora-dbc",
           "reserve_threshold_usd": 1000,
-          "n": 16086,
+          "n": 13846,
           "rule": {
-            "reserve_alive_activity_alive": 566,
+            "reserve_alive_activity_alive": 99,
             "reserve_alive_activity_dead": 1894,
-            "reserve_dead_activity_alive": 1818,
+            "reserve_dead_activity_alive": 45,
             "reserve_dead_activity_dead": 11808
           },
           "active_now": {
-            "reserve_alive_activity_alive": 604,
+            "reserve_alive_activity_alive": 137,
             "reserve_alive_activity_dead": 1856,
-            "reserve_dead_activity_alive": 1824,
+            "reserve_dead_activity_alive": 51,
             "reserve_dead_activity_dead": 11802
           },
           "revivals": {
             "k": 63,
-            "n": 16086
+            "n": 13846
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 0,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 615,
+            "reserve_alive_activity_alive": 66,
             "reserve_alive_activity_dead": 3052,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "active_now": {
-            "reserve_alive_activity_alive": 631,
+            "reserve_alive_activity_alive": 82,
             "reserve_alive_activity_dead": 3036,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 100,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 614,
+            "reserve_alive_activity_alive": 66,
             "reserve_alive_activity_dead": 3041,
-            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 11
           },
           "active_now": {
-            "reserve_alive_activity_alive": 630,
+            "reserve_alive_activity_alive": 82,
             "reserve_alive_activity_dead": 3025,
-            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 11
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "raydium-launchlab",
           "reserve_threshold_usd": 1000,
-          "n": 3667,
+          "n": 3118,
           "rule": {
-            "reserve_alive_activity_alive": 509,
+            "reserve_alive_activity_alive": 63,
             "reserve_alive_activity_dead": 2361,
-            "reserve_dead_activity_alive": 106,
+            "reserve_dead_activity_alive": 3,
             "reserve_dead_activity_dead": 691
           },
           "active_now": {
-            "reserve_alive_activity_alive": 525,
+            "reserve_alive_activity_alive": 79,
             "reserve_alive_activity_dead": 2345,
-            "reserve_dead_activity_alive": 106,
+            "reserve_dead_activity_alive": 3,
             "reserve_dead_activity_dead": 691
           },
           "revivals": {
             "k": 36,
-            "n": 3667
+            "n": 3118
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 0,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_alive": 4,
             "reserve_alive_activity_dead": 442,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "active_now": {
-            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_alive": 6,
             "reserve_alive_activity_dead": 440,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 100,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_alive": 4,
             "reserve_alive_activity_dead": 441,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "active_now": {
-            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_alive": 6,
             "reserve_alive_activity_dead": 439,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 1
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "letsbonk-fun",
           "reserve_threshold_usd": 1000,
-          "n": 506,
+          "n": 446,
           "rule": {
-            "reserve_alive_activity_alive": 64,
+            "reserve_alive_activity_alive": 4,
             "reserve_alive_activity_dead": 440,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 2
           },
           "active_now": {
-            "reserve_alive_activity_alive": 66,
+            "reserve_alive_activity_alive": 6,
             "reserve_alive_activity_dead": 438,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 2
           },
           "revivals": {
             "k": 5,
-            "n": 506
+            "n": 446
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 0,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 327,
+            "reserve_alive_activity_alive": 98,
             "reserve_alive_activity_dead": 4264,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 8
           },
           "active_now": {
-            "reserve_alive_activity_alive": 382,
+            "reserve_alive_activity_alive": 153,
             "reserve_alive_activity_dead": 4209,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 8
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 100,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 326,
+            "reserve_alive_activity_alive": 98,
             "reserve_alive_activity_dead": 4261,
-            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 11
           },
           "active_now": {
-            "reserve_alive_activity_alive": 381,
+            "reserve_alive_activity_alive": 153,
             "reserve_alive_activity_dead": 4206,
-            "reserve_dead_activity_alive": 1,
+            "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 11
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "stonkfun",
           "reserve_threshold_usd": 1000,
-          "n": 4599,
+          "n": 4370,
           "rule": {
-            "reserve_alive_activity_alive": 319,
+            "reserve_alive_activity_alive": 94,
             "reserve_alive_activity_dead": 4180,
-            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 92
           },
           "active_now": {
-            "reserve_alive_activity_alive": 374,
+            "reserve_alive_activity_alive": 149,
             "reserve_alive_activity_dead": 4125,
-            "reserve_dead_activity_alive": 8,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 92
           },
           "revivals": {
             "k": 189,
-            "n": 4599
+            "n": 4370
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 0,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 205,
+            "reserve_alive_activity_alive": 14,
             "reserve_alive_activity_dead": 952,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "active_now": {
-            "reserve_alive_activity_alive": 209,
+            "reserve_alive_activity_alive": 18,
             "reserve_alive_activity_dead": 948,
             "reserve_dead_activity_alive": 0,
             "reserve_dead_activity_dead": 0
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 100,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_alive": 11,
             "reserve_alive_activity_dead": 354,
-            "reserve_dead_activity_alive": 101,
+            "reserve_dead_activity_alive": 3,
             "reserve_dead_activity_dead": 598
           },
           "active_now": {
-            "reserve_alive_activity_alive": 107,
+            "reserve_alive_activity_alive": 14,
             "reserve_alive_activity_dead": 351,
-            "reserve_dead_activity_alive": 102,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 597
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         },
         {
           "launchpad": "bags-fm",
           "reserve_threshold_usd": 1000,
-          "n": 1157,
+          "n": 966,
           "rule": {
-            "reserve_alive_activity_alive": 104,
+            "reserve_alive_activity_alive": 11,
             "reserve_alive_activity_dead": 354,
-            "reserve_dead_activity_alive": 101,
+            "reserve_dead_activity_alive": 3,
             "reserve_dead_activity_dead": 598
           },
           "active_now": {
-            "reserve_alive_activity_alive": 107,
+            "reserve_alive_activity_alive": 14,
             "reserve_alive_activity_dead": 351,
-            "reserve_dead_activity_alive": 102,
+            "reserve_dead_activity_alive": 4,
             "reserve_dead_activity_dead": 597
           },
           "revivals": {
             "k": 7,
-            "n": 1157
+            "n": 966
           }
         }
       ],
-      "no_info": [
+      "not_followed_48h": [
         {
           "launchpad": "pump-fun",
-          "n": 189
+          "n": 2200
         },
         {
           "launchpad": "meteora-dbc",
-          "n": 90
+          "n": 2330
         },
         {
           "launchpad": "raydium-launchlab",
-          "n": 24
+          "n": 573
         },
         {
           "launchpad": "letsbonk-fun",
-          "n": 1
+          "n": 61
         },
         {
           "launchpad": "stonkfun",
-          "n": 17
+          "n": 246
         },
         {
           "launchpad": "bags-fm",
-          "n": 1
+          "n": 192
         }
       ]
     }

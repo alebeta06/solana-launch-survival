@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": 1,
-    "generated_at": "2026-12-12T22:42:11.106Z",
+    "generated_at": "2026-12-13T20:54:44.726Z",
     "generator": "scripts/pipeline/publish.ts",
     "query": "union of the rows of data/derived/{1,2}/tokens.jsonl (deathOf, X = 10 USD; sensitivity X = 100 USD), recomputed together + series hour 0 + pools/multi completed_at + on-chain census (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl)",
     "params": {
@@ -12,7 +12,7 @@
           "cohorts": [
             "2026-12-02"
           ],
-          "derived_at": "2026-12-11T22:40:58.858Z",
+          "derived_at": "2026-12-13T20:18:45.261Z",
           "download": {
             "from": "2026-12-11T08:08:23.813Z",
             "to": "2026-12-11T22:32:59.970Z"
@@ -26,7 +26,7 @@
             "2026-12-07",
             "2026-12-11"
           ],
-          "derived_at": "2026-12-12T20:52:15.305Z",
+          "derived_at": "2026-12-13T20:19:45.731Z",
           "download": {
             "from": "2026-12-12T08:48:39.268Z",
             "to": "2026-12-12T17:36:36.842Z"
@@ -35,10 +35,11 @@
       ],
       "test_sample": false,
       "code": {
-        "commit": "164a70de8375eaa15320deac44a924f33b282f84",
+        "commit": "8473b401e3639628a62a2ec0b01cff226a54aaea",
         "dirty": false
       },
       "margin_h": 0,
+      "max_age_at_capture_h": 168,
       "pumpfun_fractions": {
         "2026-12-02": 0.03718419671639553,
         "2026-12-04": 0.03749043611323642,
@@ -112,7 +113,7 @@
       "plan": "docs/signals-plan.md",
       "min_at_risk": 30
     },
-    "n": 67513
+    "n": 62233
   },
   "kind": "signals",
   "multiple_testing": {
@@ -128,34 +129,34 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 1,
-      "n": 27728,
-      "n_positive": 24113,
-      "precision": 0.2369366133955827,
-      "recall": 0.8185483870967742,
+      "n": 25488,
+      "n_positive": 22252,
+      "precision": 0.2355639503507825,
+      "recall": 0.8318246784182944,
       "period": {
         "from": "2026-11-25T19:58:23Z",
-        "to": "2026-12-11T18:51:23Z"
+        "to": "2026-12-10T14:41:04Z"
       },
       "logrank": {
-        "chi2": 478.6893389703587,
+        "chi2": 281.41361630847416,
         "df": 1,
-        "p": 4.1204190474250107e-106
+        "p": 3.6944294319064556e-63
       },
       "passes_bonferroni": true,
       "launchpad": "meteora-dbc",
       "km": {
-        "with": 0.24391326401630573,
-        "without": 0.36565483695309164
+        "with": 0.2355998121157746,
+        "without": 0.32854968228994647
       },
       "km_at_risk": {
-        "with": 5278,
-        "without": 1170
+        "with": 5238,
+        "without": 1059
       },
-      "excluded_censored": 2114,
+      "excluded_censored": 25,
       "effect": {
         "direction": "lower",
         "source": "logrank_o_minus_e",
-        "o_minus_e": 682.729246140676,
+        "o_minus_e": 506.4812494691687,
         "crosses": null
       }
     },
@@ -164,36 +165,36 @@
       "label": "Mint on the Token-2022 program",
       "question": "P1",
       "status": "discarded",
-      "discard_reason": "log-rank p = 0.04393 ≥ Bonferroni threshold 0.004167",
+      "discard_reason": "log-rank p = 0.02252 ≥ Bonferroni threshold 0.004167",
       "horizon_h": 1,
-      "n": 6910,
-      "n_positive": 2230,
-      "precision": 0.22714285714285715,
-      "recall": 0.25909831613253664,
+      "n": 6361,
+      "n_positive": 2077,
+      "precision": 0.21745419479267117,
+      "recall": 0.2558139534883721,
       "period": {
         "from": "2026-11-25T19:57:43Z",
-        "to": "2026-12-11T18:43:04Z"
+        "to": "2026-12-10T15:55:37Z"
       },
       "logrank": {
-        "chi2": 4.059336360751714,
+        "chi2": 5.205235302927142,
         "df": 1,
-        "p": 0.04392775982866909
+        "p": 0.022518966699359537
       },
       "passes_bonferroni": false,
       "launchpad": "raydium-launchlab",
       "km": {
-        "with": 0.23320457321415466,
-        "without": 0.32042023663810687
+        "with": 0.21746005696216303,
+        "without": 0.30656155649182554
       },
       "km_at_risk": {
-        "with": 477,
-        "without": 1364
+        "with": 451,
+        "without": 1312
       },
-      "excluded_censored": 478,
+      "excluded_censored": 7,
       "effect": {
         "direction": "lower",
         "source": "logrank_o_minus_e",
-        "o_minus_e": 50.89569967971761,
+        "o_minus_e": 56.747356580766564,
         "crosses": null
       }
     },
@@ -202,32 +203,32 @@
       "label": "Mint on the Token-2022 program",
       "question": "P1",
       "status": "discarded",
-      "discard_reason": "page-bootstrap CI of S_with − S_without at 99.583 % = [-0.1694, 0.039] includes 0",
+      "discard_reason": "page-bootstrap CI of S_with − S_without at 99.583 % = [-0.1718, 0.04277] includes 0",
       "horizon_h": 1,
-      "n": 22576,
-      "n_positive": 22375,
-      "precision": 0.20663438256658595,
-      "recall": 0.987960175966659,
+      "n": 20565,
+      "n_positive": 20371,
+      "precision": 0.19533398821218076,
+      "recall": 0.9880745341614907,
       "period": {
         "from": "2026-11-25T19:52:29Z",
-        "to": "2026-12-11T18:39:31Z"
+        "to": "2026-12-10T13:58:42Z"
       },
       "logrank": {
-        "chi2": 54.30329153856787,
+        "chi2": 68.61022152720803,
         "df": 1,
-        "p": 1.7181378430182038e-13
+        "p": 1.1998060720695153e-16
       },
       "passes_bonferroni": true,
       "launchpad": "pump-fun",
       "km": {
-        "with": 0.21396127529648298,
-        "without": 0.26875239188672023
+        "with": 0.195768494428354,
+        "without": 0.24742268041237112
       },
       "km_at_risk": {
-        "with": 4267,
-        "without": 52
+        "with": 3977,
+        "without": 48
       },
-      "excluded_censored": 1728,
+      "excluded_censored": 11,
       "effect": {
         "direction": "lower",
         "source": "page_bootstrap_diff_S",
@@ -239,9 +240,9 @@
         "level": 0.9958333333333333,
         "B": 4000,
         "seed": 20261207,
-        "diff_S": -0.05479111659023725,
-        "ci_low": -0.16936645716892995,
-        "ci_high": 0.03899766920553047,
+        "diff_S": -0.05165418598401711,
+        "ci_low": -0.1718051531963505,
+        "ci_high": 0.042770761275674064,
         "excludes_zero": false,
         "invalid_resamples": 0
       }
@@ -253,34 +254,34 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 1,
-      "n": 6808,
-      "n_positive": 5448,
-      "precision": 0.3589791705760931,
-      "recall": 0.851357365376057,
+      "n": 6579,
+      "n_positive": 5301,
+      "precision": 0.3540090771558245,
+      "recall": 0.8544043815609311,
       "period": {
         "from": "2026-11-25T21:43:23Z",
-        "to": "2026-12-11T18:28:17Z"
+        "to": "2026-12-10T17:57:12Z"
       },
       "logrank": {
-        "chi2": 38.599209181970046,
+        "chi2": 52.65241141804092,
         "df": 1,
-        "p": 5.204000474891049e-10
+        "p": 3.981217791186826e-13
       },
       "passes_bonferroni": true,
       "launchpad": "stonkfun",
       "km": {
-        "with": 0.3616232381671305,
-        "without": 0.2686885119901619
+        "with": 0.3545817787303856,
+        "without": 0.25005529099862545
       },
       "km_at_risk": {
-        "with": 1913,
-        "without": 334
+        "with": 1872,
+        "without": 319
       },
-      "excluded_censored": 188,
+      "excluded_censored": 15,
       "effect": {
         "direction": "higher",
         "source": "logrank_o_minus_e",
-        "o_minus_e": -143.96770964571078,
+        "o_minus_e": -165.57085075496707,
         "crosses": null
       }
     },
@@ -289,36 +290,36 @@
       "label": "Token-2022 transfer fee > 0 bps",
       "question": "P1",
       "status": "discarded",
-      "discard_reason": "log-rank p = 0.1316 ≥ Bonferroni threshold 0.004167",
+      "discard_reason": "log-rank p = 0.195 ≥ Bonferroni threshold 0.004167",
       "horizon_h": 1,
-      "n": 6910,
-      "n_positive": 342,
-      "precision": 0.18862275449101795,
-      "recall": 0.034220532319391636,
+      "n": 6361,
+      "n_positive": 330,
+      "precision": 0.1787878787878788,
+      "recall": 0.033465683494044246,
       "period": {
         "from": "2026-11-25T19:57:43Z",
-        "to": "2026-12-11T18:43:04Z"
+        "to": "2026-12-10T15:55:37Z"
       },
       "logrank": {
-        "chi2": 2.2733768831460517,
+        "chi2": 1.6794254694087876,
         "df": 1,
-        "p": 0.1316128500384498
+        "p": 0.19500081160209837
       },
       "passes_bonferroni": false,
       "launchpad": "raydium-launchlab",
       "km": {
-        "with": 0.19108010991333751,
-        "without": 0.2973246023657418
+        "with": 0.1787878787878788,
+        "without": 0.2828862168741186
       },
       "km_at_risk": {
-        "with": 63,
-        "without": 1778
+        "with": 59,
+        "without": 1704
       },
-      "excluded_censored": 478,
+      "excluded_censored": 7,
       "effect": {
         "direction": "lower",
         "source": "logrank_o_minus_e",
-        "o_minus_e": 17.36750397079021,
+        "o_minus_e": 14.822575325192872,
         "crosses": null
       }
     },
@@ -327,36 +328,36 @@
       "label": "Token-2022 transfer fee > 0 bps",
       "question": "P1",
       "status": "discarded",
-      "discard_reason": "log-rank p = 0.02126 ≥ Bonferroni threshold 0.004167",
+      "discard_reason": "log-rank p = 0.01791 ≥ Bonferroni threshold 0.004167",
       "horizon_h": 1,
-      "n": 27728,
-      "n_positive": 404,
-      "precision": 0.0838150289017341,
-      "recall": 0.004497518610421836,
+      "n": 25488,
+      "n_positive": 343,
+      "precision": 0.07580174927113703,
+      "recall": 0.004128950293790694,
       "period": {
         "from": "2026-11-25T19:58:23Z",
-        "to": "2026-12-11T18:51:23Z"
+        "to": "2026-12-10T14:41:04Z"
       },
       "logrank": {
-        "chi2": 5.3053226905841475,
+        "chi2": 5.604708278778719,
         "df": 1,
-        "p": 0.02126036103155371
+        "p": 0.01791227704666934
       },
       "passes_bonferroni": false,
       "launchpad": "meteora-dbc",
       "km": {
         "with": null,
-        "without": 0.2620544613099176
+        "without": 0.2497086788218347
       },
       "km_at_risk": {
-        "with": 29,
-        "without": 6419
+        "with": 26,
+        "without": 6271
       },
-      "excluded_censored": 2114,
+      "excluded_censored": 25,
       "effect": {
         "direction": "lower",
         "source": "logrank_o_minus_e",
-        "o_minus_e": 23.934634769677245,
+        "o_minus_e": 24.21064995738999,
         "crosses": null
       }
     },
@@ -367,18 +368,18 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 168,
-      "n": 4319,
-      "n_positive": 2159,
-      "precision": 0.015303430079155673,
-      "recall": 0.8787878787878788,
+      "n": 4025,
+      "n_positive": 2012,
+      "precision": 0.011597258829731154,
+      "recall": 0.9565217391304348,
       "period": {
         "from": "2026-11-25T19:52:29Z",
-        "to": "2026-12-11T18:28:08Z"
+        "to": "2026-12-10T10:24:43Z"
       },
       "logrank": {
-        "chi2": 160.22614592302594,
+        "chi2": 164.63659859111056,
         "df": 1,
-        "p": 1.0098070262066472e-36
+        "p": 1.0982336166814656e-37
       },
       "passes_bonferroni": true,
       "launchpad": "pump-fun",
@@ -387,10 +388,10 @@
         "without": null
       },
       "km_at_risk": {
-        "with": 29,
-        "without": 4
+        "with": 22,
+        "without": 1
       },
-      "excluded_censored": 457,
+      "excluded_censored": 173,
       "effect": {
         "direction": "higher",
         "source": "page_bootstrap_diff_S",
@@ -399,16 +400,16 @@
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 4319,
-        "precision": 0.0010655301012253596,
-        "recall": 1,
-        "excluded_censored": 478,
+        "n": 4025,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 186,
         "km": {
           "with": null,
           "without": null
         },
         "km_at_risk": {
-          "with": 2,
+          "with": 0,
           "without": 0
         }
       },
@@ -417,9 +418,9 @@
         "level": 0.9958333333333333,
         "B": 4000,
         "seed": 20261207,
-        "diff_S": 0.027071804025471623,
-        "ci_low": 0.009286300656592071,
-        "ci_high": 0.046366903075743815,
+        "diff_S": 0.01888297438012788,
+        "ci_low": 0.007517025587351296,
+        "ci_high": 0.031282242904418965,
         "excludes_zero": true,
         "invalid_resamples": 0
       }
@@ -431,51 +432,51 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 168,
-      "n": 6448,
-      "n_positive": 3224,
-      "precision": 0.01536,
-      "recall": 0.7272727272727273,
+      "n": 6297,
+      "n_positive": 3148,
+      "precision": 0.010372771474878443,
+      "recall": 0.6956521739130435,
       "period": {
         "from": "2026-11-25T19:58:23Z",
-        "to": "2026-12-11T18:37:20Z"
+        "to": "2026-12-10T12:57:28Z"
       },
       "logrank": {
-        "chi2": 23.641061707091957,
+        "chi2": 16.07909463482826,
         "df": 1,
-        "p": 0.000001160838441259177
+        "p": 0.00006075099238909034
       },
       "passes_bonferroni": true,
       "launchpad": "meteora-dbc",
       "km": {
-        "with": 0.03356920387809831,
+        "with": 0.024590809323681958,
         "without": null
       },
       "km_at_risk": {
-        "with": 48,
-        "without": 18
+        "with": 32,
+        "without": 14
       },
-      "excluded_censored": 253,
+      "excluded_censored": 122,
       "effect": {
         "direction": "lower",
         "source": "logrank_o_minus_e",
-        "o_minus_e": 111.53474851445617,
+        "o_minus_e": 89.75290244434927,
         "crosses": {
-          "first_h": 39
+          "first_h": 37
         }
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 6448,
-        "precision": 0.0029145077720207253,
-        "recall": 0.8181818181818182,
-        "excluded_censored": 303,
+        "n": 6297,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 163,
         "km": {
           "with": null,
           "without": null
         },
         "km_at_risk": {
-          "with": 9,
-          "without": 2
+          "with": 0,
+          "without": 0
         }
       }
     },
@@ -486,18 +487,18 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 168,
-      "n": 1841,
-      "n_positive": 920,
-      "precision": 0.03202846975088968,
-      "recall": 0.7941176470588235,
+      "n": 1763,
+      "n_positive": 881,
+      "precision": 0.02494061757719715,
+      "recall": 0.84,
       "period": {
         "from": "2026-11-25T19:57:43Z",
-        "to": "2026-12-11T18:33:19Z"
+        "to": "2026-12-10T14:59:24Z"
       },
       "logrank": {
-        "chi2": 52.791567803074166,
+        "chi2": 47.38579355146344,
         "df": 1,
-        "p": 3.7089014244356175e-13
+        "p": 5.830370648548808e-12
       },
       "passes_bonferroni": true,
       "launchpad": "raydium-launchlab",
@@ -506,28 +507,28 @@
         "without": null
       },
       "km_at_risk": {
-        "with": 27,
-        "without": 7
+        "with": 21,
+        "without": 4
       },
-      "excluded_censored": 128,
+      "excluded_censored": 59,
       "effect": {
         "direction": "higher",
         "source": "logrank_o_minus_e",
-        "o_minus_e": -135.21961258693193,
+        "o_minus_e": -127.64419906929777,
         "crosses": null
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 1841,
-        "precision": 0.004830917874396135,
-        "recall": 1,
-        "excluded_censored": 149,
+        "n": 1763,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 75,
         "km": {
           "with": null,
           "without": null
         },
         "km_at_risk": {
-          "with": 4,
+          "with": 0,
           "without": 0
         }
       }
@@ -539,18 +540,18 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 168,
-      "n": 270,
-      "n_positive": 135,
-      "precision": 0.007751937984496124,
+      "n": 263,
+      "n_positive": 131,
+      "precision": 0.0078125,
       "recall": 1,
       "period": {
         "from": "2026-12-01T15:06:29Z",
-        "to": "2026-12-11T18:23:05Z"
+        "to": "2026-12-09T19:29:43Z"
       },
       "logrank": {
-        "chi2": 45.512240074768194,
+        "chi2": 47.7180730351433,
         "df": 1,
-        "p": 1.5168793637526638e-11
+        "p": 4.9213381380993794e-12
       },
       "passes_bonferroni": true,
       "launchpad": "letsbonk-fun",
@@ -562,19 +563,19 @@
         "with": 1,
         "without": 0
       },
-      "excluded_censored": 11,
+      "excluded_censored": 4,
       "effect": {
         "direction": "higher",
         "source": "logrank_o_minus_e",
-        "o_minus_e": -45.15980448583093,
+        "o_minus_e": -46.005315611430945,
         "crosses": null
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 270,
+        "n": 263,
         "precision": 0,
         "recall": null,
-        "excluded_censored": 12,
+        "excluded_censored": 5,
         "km": {
           "with": null,
           "without": null
@@ -592,48 +593,48 @@
       "status": "kept",
       "discard_reason": null,
       "horizon_h": 168,
-      "n": 2247,
-      "n_positive": 1123,
-      "precision": 0.04467680608365019,
-      "recall": 0.8545454545454545,
+      "n": 2191,
+      "n_positive": 1095,
+      "precision": 0.030828516377649325,
+      "recall": 0.8205128205128205,
       "period": {
         "from": "2026-11-26T00:20:22Z",
-        "to": "2026-12-11T18:28:17Z"
+        "to": "2026-12-10T15:24:30Z"
       },
       "logrank": {
-        "chi2": 70.50218603690877,
+        "chi2": 64.37229067009612,
         "df": 1,
-        "p": 4.597567355741682e-17
+        "p": 1.0299652065909912e-15
       },
       "passes_bonferroni": true,
       "launchpad": "stonkfun",
       "km": {
-        "with": 0.06685983341716806,
+        "with": 0.0554979111040779,
         "without": null
       },
       "km_at_risk": {
-        "with": 47,
-        "without": 8
+        "with": 32,
+        "without": 7
       },
-      "excluded_censored": 110,
+      "excluded_censored": 70,
       "effect": {
         "direction": "higher",
         "source": "logrank_o_minus_e",
-        "o_minus_e": -178.72897788470777,
+        "o_minus_e": -170.92792738837534,
         "crosses": null
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 2247,
-        "precision": 0.0009900990099009901,
-        "recall": 1,
-        "excluded_censored": 158,
+        "n": 2191,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 103,
         "km": {
           "with": null,
           "without": null
         },
         "km_at_risk": {
-          "with": 1,
+          "with": 0,
           "without": 0
         }
       }
@@ -643,20 +644,20 @@
       "label": "Hour-0 volume above the launchpad median (median over the tokens alive at +1 h)",
       "question": "P2",
       "status": "discarded",
-      "discard_reason": "log-rank p = 0.0276 ≥ Bonferroni threshold 0.004167",
+      "discard_reason": "log-rank p = 0.09263 ≥ Bonferroni threshold 0.004167",
       "horizon_h": 168,
-      "n": 387,
-      "n_positive": 193,
-      "precision": 0.04878048780487805,
+      "n": 347,
+      "n_positive": 173,
+      "precision": 0.04242424242424243,
       "recall": 1,
       "period": {
         "from": "2026-11-25T20:29:36Z",
-        "to": "2026-12-11T18:44:32Z"
+        "to": "2026-12-10T15:55:59Z"
       },
       "logrank": {
-        "chi2": 4.8527844752586216,
+        "chi2": 2.8280500816117025,
         "df": 1,
-        "p": 0.02760154057214308
+        "p": 0.09263076643911883
       },
       "passes_bonferroni": false,
       "launchpad": "bags-fm",
@@ -665,30 +666,30 @@
         "without": null
       },
       "km_at_risk": {
-        "with": 8,
+        "with": 7,
         "without": 0
       },
-      "excluded_censored": 51,
+      "excluded_censored": 12,
       "effect": {
         "direction": "higher",
         "source": "logrank_o_minus_e",
-        "o_minus_e": -15.469961611518613,
+        "o_minus_e": -11.228640880714636,
         "crosses": {
           "first_h": 8
         }
       },
       "secondary_horizon": {
         "horizon_h": 336,
-        "n": 387,
-        "precision": 0.025,
-        "recall": 1,
-        "excluded_censored": 55,
+        "n": 347,
+        "precision": 0,
+        "recall": null,
+        "excluded_censored": 19,
         "km": {
           "with": null,
           "without": null
         },
         "km_at_risk": {
-          "with": 4,
+          "with": 0,
           "without": 0
         }
       }
@@ -699,7 +700,7 @@
       "id": "mint_freeze_authority",
       "label": "Mint or freeze authority active",
       "reason": "0 active when dropped (6 Dec); 19 of 68,613 after the 11 Dec census, all meteora-dbc: too rare to test",
-      "datum": "19 of 68613 mints (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl); when dropped: 0 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
+      "datum": "19 of 68,613 mints (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl); when dropped: 0 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
     },
     {
       "id": "is_honeypot",
@@ -723,7 +724,7 @@
       "id": "transfer_hook",
       "label": "Token-2022 transfer hook",
       "reason": "dropped before testing on 6 Dec (56 mints then); kept out after the 11 Dec census raised it to 186 of 68,613 (descriptive only, m unchanged)",
-      "datum": "186 of 68613 mints (0.27 %), launchpads: meteora-dbc; when dropped: 56 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
+      "datum": "186 of 68,613 mints (0.27%), launchpads: meteora-dbc; when dropped: 56 (6 Dec, data/raw/rpc/census-2026-12-04.jsonl: 39,708 mints)"
     },
     {
       "id": "graduated_1h",
@@ -752,22 +753,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 5.225193998500496e-31,
+            "p": 4.848457350369399e-31,
             "n": 11642,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 7.038607575832317e-75,
-            "n": 16086,
+            "p": 3.1744881886896213e-34,
+            "n": 13846,
             "effect": "lower"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 4.1204190474250107e-106,
-            "n": 27728,
+            "p": 3.6944294319064556e-63,
+            "n": 25488,
             "effect": "lower"
           }
         ]
@@ -778,22 +779,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 4.206490908077236e-54,
+            "p": 3.5518352075786594e-54,
             "n": 3242,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 1.6953794789721396e-23,
-            "n": 3668,
+            "p": 2.969506298357943e-25,
+            "n": 3119,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "discarded",
-            "p": 0.04392775982866909,
-            "n": 6910,
+            "p": 0.022518966699359537,
+            "n": 6361,
             "effect": "lower"
           }
         ]
@@ -804,22 +805,22 @@
           {
             "lote": "1",
             "status": "discarded",
-            "p": 5.77561593431455e-9,
+            "p": 5.339495253389145e-9,
             "n": 9548,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "discarded",
-            "p": 7.260548485803899e-7,
-            "n": 13028,
+            "p": 2.352568838025827e-9,
+            "n": 11017,
             "effect": "lower"
           },
           {
             "lote": "union",
             "status": "discarded",
-            "p": 1.7181378430182038e-13,
-            "n": 22576,
+            "p": 1.1998060720695153e-16,
+            "n": 20565,
             "effect": "lower"
           }
         ]
@@ -830,22 +831,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 0.0001432291502878031,
+            "p": 0.0001394128547860605,
             "n": 2208,
             "effect": "higher"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 2.562033145116397e-10,
-            "n": 4600,
+            "p": 2.630026550501899e-13,
+            "n": 4371,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 5.204000474891049e-10,
-            "n": 6808,
+            "p": 3.981217791186826e-13,
+            "n": 6579,
             "effect": "higher"
           }
         ]
@@ -856,22 +857,22 @@
           {
             "lote": "1",
             "status": "discarded",
-            "p": 0.14856061078887728,
+            "p": 0.14481894109776738,
             "n": 3242,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "discarded",
-            "p": 0.9067455712816893,
-            "n": 3668,
-            "effect": "higher"
+            "p": 0.866739188211874,
+            "n": 3119,
+            "effect": "lower"
           },
           {
             "lote": "union",
             "status": "discarded",
-            "p": 0.1316128500384498,
-            "n": 6910,
+            "p": 0.19500081160209837,
+            "n": 6361,
             "effect": "lower"
           }
         ]
@@ -882,22 +883,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 7.461131030895948e-8,
+            "p": 7.110499622614635e-8,
             "n": 11642,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "discarded",
-            "p": 0.16714810294810256,
-            "n": 16086,
+            "p": 0.138723320878807,
+            "n": 13846,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "discarded",
-            "p": 0.02126036103155371,
-            "n": 27728,
+            "p": 0.01791227704666934,
+            "n": 25488,
             "effect": "lower"
           }
         ]
@@ -908,22 +909,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 3.685412653896078e-19,
+            "p": 3.629176100533894e-19,
             "n": 1899,
             "effect": "higher"
           },
           {
             "lote": "2",
             "status": "discarded",
-            "p": 3.272775486150853e-23,
-            "n": 2420,
+            "p": 3.811076580460644e-20,
+            "n": 2126,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 1.0098070262066472e-36,
-            "n": 4319,
+            "p": 1.0982336166814656e-37,
+            "n": 4025,
             "effect": "higher"
           }
         ]
@@ -934,22 +935,22 @@
           {
             "lote": "1",
             "status": "discarded",
-            "p": 0.10070416821750028,
+            "p": 0.10044501259593996,
             "n": 2886,
             "effect": "lower"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 6.03597403635983e-7,
-            "n": 3562,
+            "p": 0.000121771562785714,
+            "n": 3411,
             "effect": "lower"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 0.000001160838441259177,
-            "n": 6448,
+            "p": 0.00006075099238909034,
+            "n": 6297,
             "effect": "lower"
           }
         ]
@@ -960,22 +961,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 1.1316575988205847e-8,
+            "p": 1.0549033506304473e-8,
             "n": 885,
             "effect": "higher"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 7.303353775597706e-8,
-            "n": 956,
+            "p": 0.0000018594852802584854,
+            "n": 878,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 3.7089014244356175e-13,
-            "n": 1841,
+            "p": 5.830370648548808e-12,
+            "n": 1763,
             "effect": "higher"
           }
         ]
@@ -992,16 +993,16 @@
           },
           {
             "lote": "2",
-            "status": "kept",
-            "p": 0.0015111508002890364,
-            "n": 61,
-            "effect": "higher"
+            "status": "discarded",
+            "p": null,
+            "n": 54,
+            "effect": null
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 1.5168793637526638e-11,
-            "n": 270,
+            "p": 4.9213381380993794e-12,
+            "n": 263,
             "effect": "higher"
           }
         ]
@@ -1012,22 +1013,22 @@
           {
             "lote": "1",
             "status": "kept",
-            "p": 0.0006395735986454853,
+            "p": 0.0006965931525338175,
             "n": 665,
             "effect": "higher"
           },
           {
             "lote": "2",
             "status": "kept",
-            "p": 5.4706609199612105e-17,
-            "n": 1582,
+            "p": 3.907840417544568e-16,
+            "n": 1526,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "kept",
-            "p": 4.597567355741682e-17,
-            "n": 2247,
+            "p": 1.0299652065909912e-15,
+            "n": 2191,
             "effect": "higher"
           }
         ]
@@ -1045,15 +1046,15 @@
           {
             "lote": "2",
             "status": "discarded",
-            "p": 0.018335435085630094,
-            "n": 250,
+            "p": 0.07903363792678815,
+            "n": 210,
             "effect": "higher"
           },
           {
             "lote": "union",
             "status": "discarded",
-            "p": 0.02760154057214308,
-            "n": 387,
+            "p": 0.09263076643911883,
+            "n": 347,
             "effect": "higher"
           }
         ]
