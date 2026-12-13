@@ -329,6 +329,22 @@ export function setHeading(set: NaiveFile["confusion_sets"][number], params: Rec
   return c ? `${set.label} · ${c.length === 1 ? "cohort" : "cohorts"} ${c.join(", ")}` : set.label;
 }
 
+/**
+ * meteora-dbc (docs/FINDINGS.md § F2): a graduated token's destination pool keeps dust, so with the destination counted almost every
+ * token is "alive" by reserve at > $0. Shown on the curve + destination set, with that row, the same row on the curve alone (same
+ * batch) and the next threshold, all from naive.json; null when a row is missing.
+ */
+export const DUST_LAUNCHPAD = "meteora-dbc";
+export function dustNote(set: NaiveFile["confusion_sets"][number], sets: NaiveFile["confusion_sets"]): string | null {
+  if (set.reserve !== "curve+destination") return null;
+  const curve = sets.find((s) => s.lote === set.lote && s.reserve === "curve");
+  const rows = set.rows.filter((r) => r.launchpad === DUST_LAUNCHPAD).sort((a, b) => a.reserve_threshold_usd - b.reserve_threshold_usd);
+  const lo = rows[0], next = rows[1];
+  const c = curve?.rows.find((r) => r.launchpad === DUST_LAUNCHPAD && lo && r.reserve_threshold_usd === lo.reserve_threshold_usd);
+  if (!lo || !next || !c) return null;
+  return `${DUST_LAUNCHPAD}: a graduated token's destination pool keeps a few dollars of reserve (dust), so with the destination counted ${kOfN(reserveAlive(lo.rule), lo.n)} look “alive” at ${thresholdLabel(lo.reserve_threshold_usd)}, against ${kOfN(reserveAlive(c.rule), c.n)} with the curve alone. Read the ${thresholdLabel(next.reserve_threshold_usd)} row: ${kOfN(reserveAlive(next.rule), next.n)}.`;
+}
+
 export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
   if (!naive || !naive.confusion_sets.length) return <NoData what="Reserve vs activity" />;
   const quietH = numParam(naive.meta.params, "quiet_h");
@@ -343,6 +359,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
             <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} quietH={quietH} /></details>
           </>
         ) : <NoData />}
+        {dustNote(set, naive.confusion_sets) && <p className="note" data-dust-note>{dustNote(set, naive.confusion_sets)}</p>}
         {set.rows.length > 0 && <p className="provenance" data-rule-note>Alive by rule: still at risk at download − {hours(quietH)} (censored there; the rule needs {hours(quietH)} of silence to call a death). Dead by rule: died before that. Tokens with fewer than {hours(quietH)} observed are not followed {hours(quietH)} and stay outside the matrix.</p>}
         {set.not_followed_48h.length > 0 && <p className="provenance">Not followed {hours(quietH)} (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
       </DataBlock>

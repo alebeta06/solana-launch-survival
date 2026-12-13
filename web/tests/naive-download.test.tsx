@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { ConfusionTables, MegafilterByAge, OverviewView, setHeading } from "@/components/views";
+import { ConfusionTables, dustNote, MegafilterByAge, OverviewView, setHeading } from "@/components/views";
 import { SCHEMAS, type NaiveFile } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -100,5 +100,24 @@ describe("naive: set heading", () => {
     expect(setHeading({ ...s0, population: "megafilter_tail" }, withLotes)).toBe("Batch 2 · curve reserve · megafilter tail, not the cohort");
     const { container } = render(<ConfusionTables naive={{ ...n, meta: { ...n.meta, params: withLotes }, confusion_sets: [s0] }} />);
     expect(container.querySelector("h3")!.textContent).toBe("Batch 2 · curve reserve · cohorts 2026-12-04, 2026-12-07, 2026-12-11");
+  });
+});
+
+describe("naive: meteora-dbc destination dust note", () => {
+  const cells = (alive: number, n: number) => ({ reserve_alive_activity_alive: 0, reserve_alive_activity_dead: alive, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: n - alive });
+  const row = (th: number, alive: number, n = 1000) => ({ launchpad: "meteora-dbc", reserve_threshold_usd: th, n, rule: cells(alive, n), active_now: cells(alive, n), revivals: { k: 0, n } });
+  const set = (reserve: "curve" | "curve+destination", rows: unknown[]) => ({ population: "cohort", label: `Batch 2 · ${reserve}`, lote: "2", reserve, rows, not_followed_48h: [] });
+  it("on the curve + destination set: > $0 with the destination vs the curve alone, and the ≥ $100 row, all from the file", () => {
+    const n = SCHEMAS.naive.parse({ ...raw, confusion_sets: [set("curve", [row(0, 180), row(100, 150)]), set("curve+destination", [row(100, 210), row(0, 999), row(1000, 90)])] });
+    const nb = (s: string | null) => (s ?? "").replace(/ /g, " ");
+    const { container } = render(<ConfusionTables naive={n} />);
+    const notes = [...container.querySelectorAll("[data-dust-note]")].map((p) => nb(p.textContent));
+    expect(notes).toEqual(["meteora-dbc: a graduated token's destination pool keeps a few dollars of reserve (dust), so with the destination counted 999 of 1,000 look “alive” at > $0, against 180 of 1,000 with the curve alone. Read the ≥ $100 row: 210 of 1,000."]);
+  });
+  it("no note without the curve set of the same batch, or without meteora-dbc rows", () => {
+    expect(dustNote(set("curve+destination", [row(0, 999), row(100, 210)]) as any, [])).toBeNull();
+    const other = { ...set("curve", [row(0, 180)]), lote: "1" };
+    expect(dustNote(set("curve+destination", [row(0, 999), row(100, 210)]) as any, [other] as any)).toBeNull();
+    expect(dustNote(set("curve", [row(0, 180), row(100, 150)]) as any, [] as any)).toBeNull();
   });
 });
