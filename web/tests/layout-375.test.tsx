@@ -8,7 +8,7 @@ import { chromeBin, openPage } from "./browser";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/signals" }));
 const { Nav } = await import("@/components/Nav");
-const { SignalsView } = await import("@/components/views");
+const { KmView, SignalsView } = await import("@/components/views");
 const { SCHEMAS } = await import("@/lib/schemas");
 
 const BIN = chromeBin();
@@ -39,6 +39,20 @@ describe.skipIf(!BIN)(`layout at 375 px (chromium: ${BIN ?? "not found, skipped"
       const r = await p.evaluate<{ wraps: { scroll: number; client: number }[]; doc: number; vw: number }>(`(() => ({ vw: innerWidth,
         doc: document.documentElement.scrollWidth,
         wraps: [...document.querySelectorAll("table.stackable")].map((t) => ({ scroll: t.parentElement.scrollWidth, client: t.parentElement.clientWidth })) }))()`);
+      expect(r.wraps.length).toBeGreaterThan(0);
+      for (const w of r.wraps) expect(w.scroll).toBeLessThanOrEqual(w.client);
+      expect(r.doc).toBeLessThanOrEqual(r.vw);
+    } finally { p.close(); }
+  }, 30_000);
+
+  it("launchpads: the KM cards (a withheld cell on two lines) do not scroll sideways", async () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "km.json"), "utf8"));
+    const html = renderToStaticMarkup(<main style={{ padding: "0 20px" }}><KmView km={SCHEMAS.km.parse(raw)} /></main>);
+    const p = await openPage(BIN!, page(html), 375);
+    try {
+      const r = await p.evaluate<{ wraps: { scroll: number; client: number }[]; doc: number; vw: number }>(`(() => ({ vw: innerWidth,
+        doc: document.documentElement.scrollWidth,
+        wraps: [...document.querySelectorAll("table.km")].map((t) => ({ scroll: t.parentElement.scrollWidth, client: t.parentElement.clientWidth })) }))()`);
       expect(r.wraps.length).toBeGreaterThan(0);
       for (const w of r.wraps) expect(w.scroll).toBeLessThanOrEqual(w.client);
       expect(r.doc).toBeLessThanOrEqual(r.vw);

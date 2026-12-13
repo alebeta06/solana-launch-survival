@@ -133,6 +133,11 @@ td .ci { display: block; }
 /* stackable tables: headers wrap (they fit a desktop column); under 720 px every row is a card of "column: value" lines (data-label) */
 table.stackable th { white-space: normal; vertical-align: bottom; min-width: 5.5rem; }
 /* signals: 14 columns in one desktop column — narrower secondary columns, text cells wrap */
+/* KM horizon tables: 7 d and 14 d fit a 1280 px desktop column; a withheld cell is "< 30 at risk (k of n)" + its counts below */
+table.km th, table.km td { padding: 0.5rem 0.55rem; }
+table.km th { min-width: 4.25rem; }
+table.km td.withheld-cell { min-width: 9rem; }
+table.km td .ci { font-size: 13px; }
 table.signals { font-size: 15px; }
 table.signals th, table.signals td { padding: 0.4rem 0.4rem; min-width: 0; white-space: normal; }
 table.signals tr.group th { color: var(--text-primary); font-size: 16px; text-align: left; padding-top: 1.1rem; border-bottom-color: var(--rule); }

@@ -33,9 +33,14 @@ type HorizonPoint = Lp["horizons"][number];
  * out of the tokens in KM, how many died and how many left follow-up (censored) before the horizon. Separates "few survivors" from
  * "not followed long enough". "no data" when the file lacks a count.
  */
-export function withheldCell(p: HorizonPoint, nInKm: number, minAtRisk: number | null): string {
-  if (minAtRisk === null) return num(null);
-  return `fewer than ${num(minAtRisk)} at risk (${kOfN(p.n_at_risk, nInKm)}) · ${num(p.events)} died, ${num(p.censored)} left follow-up before ${horizon(p.horizon_h)}`;
+export function withheldCell(p: HorizonPoint, nInKm: number, minAtRisk: number | null): { head: string; detail: string | null } {
+  if (minAtRisk === null) return { head: num(null), detail: null };
+  return { head: `< ${num(minAtRisk)} at risk (${kOfN(p.n_at_risk, nInKm)})`,
+    detail: `${num(p.events)} died · ${num(p.censored)} left follow-up before ${horizon(p.horizon_h)}` };
+}
+function WithheldCell({ p, nInKm, minAtRisk }: { p: HorizonPoint; nInKm: number; minAtRisk: number | null }) {
+  const { head, detail } = withheldCell(p, nInKm, minAtRisk);
+  return <span className="withheld">{head}{detail && <span className="ci">{detail}</span>}</span>;
 }
 function HorizonTables({ lps, ci, minAtRisk, censoring, quietH }: { lps: Lp[]; ci: number | null; minAtRisk: number | null; censoring: KmFile["variants"][number]["censoring"]; quietH: number | null }) {
   const hs = ticksOf(lps);
@@ -45,14 +50,14 @@ function HorizonTables({ lps, ci, minAtRisk, censoring, quietH }: { lps: Lp[]; c
   return (
     <>
       <h3>Survival S(t) with its {pct(ci, 0)} CI</h3>
-      <TableWrap><table className="numeric stackable">
+      <TableWrap><table className="numeric stackable km">
         <thead><tr>{["Launchpad", ...KM_COUNT_COLS].map((c) => <th key={c}>{c}</th>)}{hs.map((h) => <th key={h}>{horizon(h)}</th>)}</tr></thead>
         <tbody>{lps.map((lp) => (
           <tr key={lp.launchpad}>
             <td><LaunchpadName name={lp.launchpad} /></td>
             {[lp.n_tokens, lp.n_in_km, lp.n_out_of_km, lp.n_dead_T0].map((v, i) => <td key={KM_COUNT_COLS[i]} className="num" data-label={KM_COUNT_COLS[i]}>{num(v)}</td>)}
             {hs.map((h) => { const p = at(lp, h); return (
-              <td key={h} className={p?.no_data ? "num wrap" : "num"} data-label={horizon(h)}>{p?.no_data ? <span className="withheld">{withheldCell(p, lp.n_in_km, minAtRisk)}</span>
+              <td key={h} className={p?.no_data ? "num wrap withheld-cell" : "num"} data-label={horizon(h)}>{p?.no_data ? <WithheldCell p={p} nInKm={lp.n_in_km} minAtRisk={minAtRisk} />
                 : <span>{pct(p?.S)}{p && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</span>}</td>
             ); })}
           </tr>

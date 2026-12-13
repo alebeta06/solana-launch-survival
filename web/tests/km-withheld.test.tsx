@@ -15,25 +15,30 @@ const sp = (s: string | null | undefined) => (s ?? "").replace(/ /g, " ");
 function cells(km: unknown) {
   const { container } = render(<KmView km={SCHEMAS.km.parse(km)} compact />);
   const row = container.querySelector("table.stackable tbody tr")!;
-  return { d7: sp(row.querySelector('td[data-label="7\u00a0d"]')!.textContent), d14: sp(row.querySelector('td[data-label="14\u00a0d"]')!.textContent) };
+  const td14 = row.querySelector('td[data-label="14\u00a0d"]')!;
+  return { d7: sp(row.querySelector('td[data-label="7\u00a0d"]')!.textContent), d14: sp(td14.textContent),
+    d14ci: td14.querySelector(".withheld > .ci") ? sp(td14.querySelector(".withheld > .ci")!.textContent) : null };
 }
 
 describe("KM: withheld points", () => {
   it("say how many are at risk out of the tokens in KM, and how many died or left follow-up before the horizon", () => {
-    const { d7, d14 } = cells(raw);
-    expect(d14).toBe("fewer than 30 at risk (20 of 900) · 10 died, 100 left follow-up before 14 d");
+    const { d7, d14, d14ci } = cells(raw);
+    expect(d14).toBe("< 30 at risk (20 of 900)10 died · 100 left follow-up before 14 d");
+    expect(d14ci).toBe("10 died · 100 left follow-up before 14 d"); // the second line, in .ci (display: block)
     expect(d7).toBe("20.0%15.0%–25.0%"); // a published point keeps S and its CI
     expect(d14).not.toContain("no data");
   });
   it("the minimum comes from the file (25 → 25); without it the cell is 'no data'", () => {
-    expect(cells({ ...raw, meta: { ...raw.meta, params: { ...raw.meta.params, min_at_risk: 25 } } }).d14).toMatch(/^fewer than 25 at risk/);
+    expect(cells({ ...raw, meta: { ...raw.meta, params: { ...raw.meta.params, min_at_risk: 25 } } }).d14).toMatch(/^< 25 at risk/);
     cleanup();
     const { min_at_risk: _m, ...params } = raw.meta.params;
     expect(cells({ ...raw, meta: { ...raw.meta, params } }).d14).toBe("no data");
   });
   it("withheldCell uses the point's own counts and horizon", () => {
     const p = { t_h: 168, horizon_h: 168, S: null, ci_low: null, ci_high: null, n_at_risk: 8, events: 1685, censored: 203, no_data: true };
-    expect(sp(withheldCell(p, 1896, 30))).toBe("fewer than 30 at risk (8 of 1,896) · 1,685 died, 203 left follow-up before 7 d");
+    const c = withheldCell(p, 1896, 30);
+    expect([sp(c.head), sp(c.detail)]).toEqual(["< 30 at risk (8 of 1,896)", "1,685 died · 203 left follow-up before 7 d"]);
+    expect(withheldCell(p, 1896, null)).toEqual({ head: "no data", detail: null });
   });
 });
 
