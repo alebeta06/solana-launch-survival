@@ -1,4 +1,4 @@
-# STATUS — 2026-12-13 (censura administrativa; web; dry-run sin publicar. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
+# STATUS — 2026-12-13 (censura administrativa publicada en `174d981`; web. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -38,7 +38,12 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
   7 d de la captura 1) y nota del polvo de meteora-dbc. Commits `aff7ddd`..`5d5d64f`.
 - `data/derived/{test,1,2}` re-derivados en local con la regla nueva. **Dry-run de `publish.ts --lotes 1,2` sobre `5d5d64f`**: cambian los 4
   ficheros (chain solo por `meta.params.code`). km 67.842 tokens; not_followed_48h: pump-fun 2.200, meteora-dbc 2.330, raydium-launchlab
-  573, letsbonk-fun 61, stonkfun 246, bags-fm 192; señales 12, 7 se mantienen (los mismos). **Falta**: aprobación de Alejandro y `--write`.
+  573, letsbonk-fun 61, stonkfun 246, bags-fm 192; señales 12, 7 se mantienen (los mismos).
+- **Publicado** (aprobación de Alejandro): `publish.ts --lotes 1,2 --write` sobre `8473b40` (árbol limpio, 0 llamadas) → commit de datos
+  `174d981`. `meta.params.code` = `8473b40` con `dirty: false` en los 4 ficheros; las cifras son las del dry-run (solo cambian
+  `generated_at`, `code`, el nuevo `max_age_at_capture_h` y el formato del datum de exclusión). Antes, `8473b40`: el "no data" de Check
+  a token toma el mínimo en riesgo de `km.json`.
+- **Siguiente**: push (lo hace Alejandro).
 - Borde de 1 h medido: censurar en C + 1 en vez de C cambia S en ≤ 0,13 pp.
 - `npm test` 236 de 236; web 189 de 189. Mutaciones de la tanda: todas detectadas (las que sobrevivieron al principio llevaron a tests nuevos;
   una equivalente en `check.ts`, documentada).
