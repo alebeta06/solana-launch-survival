@@ -1,4 +1,4 @@
-# STATUS — 2026-12-12 (lotes 1 y 2 completos; diagnóstico y cambios previos a publicar; sesiones del 11, 9 y 7 al 8-dic, abajo)
+# STATUS — 2026-12-13 (censura administrativa; web; dry-run sin publicar. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,21 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 13-dic: censura administrativa y revisión de la web (0 llamadas; `data/findings/` SIN escribir)
+
+- **Regla corregida** (decisión de Alejandro, opción ii del diagnóstico; evidencia en FINDINGS § C1): lo que no es evento se censura en
+  C = lastObservedHour − 48; `not_followed_48h` (C < 0) fuera de KM. La regla anterior (censura en h\*) es una variante de sensibilidad
+  de `km.json`. naive: "vivo por la regla" = sigue en riesgo en C. Commits `c3c24c4`..`b3a9d9a`.
+- **Web**: celda retenida corta (7 d y 14 d caben a 1280 px, medido en Chromium), Check desactivado, subtítulo de Signals, cohortes en
+  la cabecera de cada conjunto, datum con separadores, ticks log en potencias de 10, nota del periodo (empieza el 25-11 por el corte de
+  7 d de la captura 1) y nota del polvo de meteora-dbc. Commits `aff7ddd`..`5d5d64f`.
+- `data/derived/{test,1,2}` re-derivados en local con la regla nueva. **Dry-run de `publish.ts --lotes 1,2` sobre `5d5d64f`**: cambian los 4
+  ficheros (chain solo por `meta.params.code`). km 67.842 tokens; not_followed_48h: pump-fun 2.200, meteora-dbc 2.330, raydium-launchlab
+  573, letsbonk-fun 61, stonkfun 246, bags-fm 192; señales 12, 7 se mantienen (los mismos). **Falta**: aprobación de Alejandro y `--write`.
+- Borde de 1 h medido: censurar en C + 1 en vez de C cambia S en ≤ 0,13 pp.
+- `npm test` 236 de 236; web 189 de 189. Mutaciones de la tanda: todas detectadas (las que sobrevivieron al principio llevaron a tests nuevos;
+  una equivalente en `check.ts`, documentada).
 
 ## 12-dic: diagnóstico de los lotes 1 y 2 y cambios antes de publicar (0 llamadas; `data/findings/` sin escribir)
 
