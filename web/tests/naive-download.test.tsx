@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { ConfusionTables, MegafilterByAge, OverviewView } from "@/components/views";
+import { ConfusionTables, MegafilterByAge, OverviewView, setHeading } from "@/components/views";
 import { SCHEMAS, type NaiveFile } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -86,5 +86,19 @@ describe("naive: download range and megafilter t0", () => {
   it("megafilter by age shows the t0 read from meta.params", () => {
     const { container } = render(<MegafilterByAge naive={withDownload()} />);
     expect(container.querySelector("[data-megafilter-t0]")?.textContent).toContain("2026-12-05 19:01 UTC");
+  });
+});
+
+describe("naive: set heading", () => {
+  it("names the batch's cohorts from meta.params.lotes; without them, no bare 'cohort'", () => {
+    const n = withDownload();
+    const s0 = { ...n.confusion_sets[0]!, lote: "2", label: "Batch 2 · curve reserve" };
+    const withLotes = { ...n.meta.params, lotes: [{ lote: "1", cohorts: ["2026-12-02"] }, { lote: "2", cohorts: ["2026-12-04", "2026-12-07", "2026-12-11"] }] };
+    expect(setHeading(s0, withLotes)).toBe("Batch 2 · curve reserve · cohorts 2026-12-04, 2026-12-07, 2026-12-11");
+    expect(setHeading({ ...s0, lote: "1", label: "Batch 1 · curve reserve" }, withLotes)).toBe("Batch 1 · curve reserve · cohort 2026-12-02");
+    expect(setHeading(s0, n.meta.params)).toBe("Batch 2 · curve reserve");
+    expect(setHeading({ ...s0, population: "megafilter_tail" }, withLotes)).toBe("Batch 2 · curve reserve · megafilter tail, not the cohort");
+    const { container } = render(<ConfusionTables naive={{ ...n, meta: { ...n.meta, params: withLotes }, confusion_sets: [s0] }} />);
+    expect(container.querySelector("h3")!.textContent).toBe("Batch 2 · curve reserve · cohorts 2026-12-04, 2026-12-07, 2026-12-11");
   });
 });

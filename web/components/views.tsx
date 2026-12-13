@@ -299,13 +299,28 @@ function ContrastCard({ r, quietH }: { r: Row; quietH: number | null }) {
   );
 }
 
+/** The cohorts of a set's batch, read from meta.params.lotes (publish.ts); null when the file does not say. */
+export function setCohorts(params: Record<string, unknown>, lote: string | undefined): string[] | null {
+  const lotes = params.lotes;
+  if (!lote || !Array.isArray(lotes)) return null;
+  const l = lotes.find((x) => typeof x === "object" && x !== null && (x as { lote?: unknown }).lote === lote) as { cohorts?: unknown } | undefined;
+  const c = l?.cohorts;
+  return Array.isArray(c) && c.length && c.every((x) => typeof x === "string") ? (c as string[]) : null;
+}
+/** "Batch 2 · curve reserve · cohorts 2026-12-04, 2026-12-07" (cohorts from the file); without them, no "cohort" word at all. */
+export function setHeading(set: NaiveFile["confusion_sets"][number], params: Record<string, unknown>): string {
+  if (set.population === "megafilter_tail") return `${set.label} · megafilter tail, not the cohort`;
+  const c = setCohorts(params, set.lote);
+  return c ? `${set.label} · ${c.length === 1 ? "cohort" : "cohorts"} ${c.join(", ")}` : set.label;
+}
+
 export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
   if (!naive || !naive.confusion_sets.length) return <NoData what="Reserve vs activity" />;
   const quietH = numParam(naive.meta.params, "quiet_h");
   return (
     <div className="stack">{naive.confusion_sets.map((set) => (
       <DataBlock key={set.label} source="coingecko" className="stack">
-        <h3>{set.label} · {set.population === "megafilter_tail" ? "megafilter tail, not the cohort" : "cohort"}</h3>
+        <h3>{setHeading(set, naive.meta.params)}</h3>
         <Downloaded set={set} />
         {set.rows.length ? (
           <>
