@@ -208,6 +208,20 @@ function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGrou
   );
 }
 
+/**
+ * Why the periods start before the first cohort's date: each capture also takes the pools megafilter still lists that are younger
+ * than max_age_at_capture_h. Every figure from the file (earliest period start, first cohort, max age); null when one is missing.
+ */
+export function periodNote(signals: SignalsFile): string | null {
+  const maxAge = numParam(signals.meta.params, "max_age_at_capture_h");
+  const lotes = signals.meta.params.lotes;
+  const cohorts = Array.isArray(lotes) ? lotes.flatMap((l) => (Array.isArray((l as { cohorts?: unknown })?.cohorts) ? (l as { cohorts: unknown[] }).cohorts : []))
+    .filter((c): c is string => typeof c === "string").sort() : [];
+  const from = signals.signals.map((s) => s.period.from).sort()[0];
+  if (maxAge === null || !cohorts.length || !from) return null;
+  return `Periods start on ${isoDate(from)}, before the first cohort (${cohorts[0]}): each capture also takes the pools megafilter still lists that are younger than ${horizon(maxAge)}, so the first one reaches back about that far.`;
+}
+
 export function SignalsView({ signals }: { signals: SignalsFile | null }) {
   if (!signals) return <NoData what="Signals" />;
   const m = signals.multiple_testing;
@@ -225,6 +239,7 @@ export function SignalsView({ signals }: { signals: SignalsFile | null }) {
       <SignalTable rows={signals.signals.filter((s) => s.question === "P1")} minGroup={minGroup} minAtRisk={minAtRisk} />
       <h3>P2 · among tokens alive at the landmark (+{hours(landmark)}), reaching the long horizons</h3>
       <SignalTable rows={signals.signals.filter((s) => s.question === "P2")} minGroup={minGroup} minAtRisk={minAtRisk} />
+      {periodNote(signals) && <p className="note" data-period-note>{periodNote(signals)}</p>}
       </DataBlock>
       <Provenance meta={signals.meta} />
     </div>

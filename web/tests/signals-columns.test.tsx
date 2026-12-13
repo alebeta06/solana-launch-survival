@@ -87,3 +87,20 @@ describe("signals table columns", () => {
       "At 14 d: S with fewer than 30 at risk (2) · S without fewer than 30 at risk (0) · precision 10.0% (complete cases, 478 censored excluded)");
   });
 });
+
+describe("signals: where the period starts", () => {
+  it("explains a period that starts before the first cohort, every figure from the file; nothing without them", async () => {
+    const { periodNote, SignalsView } = await import("@/components/views");
+    const { SCHEMAS } = await import("@/lib/schemas");
+    const fs = await import("node:fs"), path = await import("node:path");
+    const raw = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "signals.json"), "utf8"));
+    const s = SCHEMAS.signals.parse({ ...raw, meta: { ...raw.meta, params: { ...raw.meta.params, max_age_at_capture_h: 168,
+      lotes: [{ lote: "2", cohorts: ["2026-12-04", "2026-12-11"] }, { lote: "1", cohorts: ["2026-12-02"] }] } },
+      signals: raw.signals.map((x: any, i: number) => ({ ...x, period: { ...x.period, from: i === 1 ? "2026-11-25T19:52:29Z" : "2026-11-26T00:00:00Z" } })) });
+    const t = (periodNote(s) ?? "").replace(/ /g, " ");
+    expect(t).toBe("Periods start on 2026-11-25, before the first cohort (2026-12-02): each capture also takes the pools megafilter still lists that are younger than 7 d, so the first one reaches back about that far.");
+    expect(periodNote(SCHEMAS.signals.parse(raw))).toBeNull();
+    const { container } = render(<SignalsView signals={s} />);
+    expect(container.querySelector("[data-period-note]")).not.toBeNull();
+  });
+});

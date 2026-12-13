@@ -160,6 +160,7 @@ test("b) two lotes give exactly what all their rows give derived together, whate
   assert.ok(Math.abs(pf.sampling_fraction! - 160 / (90 / 0.0372 + 70 / 0.0375)) < 1e-15);
   assert.deepEqual(ab.km.meta.params.pumpfun_fractions, { "2026-12-02": 1 / (1 / 0.0372), "2026-12-04": 1 / (1 / 0.0375) });
   assert.deepEqual(ab.km.meta.params.code, { commit: "abc", dirty: false });
+  for (const f of [ab.km, ab.naive, ab.signals]) assert.equal(f.meta.params.max_age_at_capture_h, 168, "the capture age cut, from MAX_AGE_MS");
 });
 
 test("b) the fixture can tell pooling rows from averaging per-lote results", () => {

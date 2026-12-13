@@ -21,6 +21,7 @@ import { buildKm, buildNaive, checkSamplingFractions, downloadRange, ruleParams,
 import { buildChain, buildSignals, M_TESTS, MIN_GROUP, P1_HORIZON_H, P2_HORIZON_H, P2_SECONDARY_H, SIGNAL_BOOTSTRAP, SIGNAL_DEFS,
   signalInputs, type CensusRow, type ContrastFRow } from "./lib/signals-out.js";
 import { MARGIN_H, type TokenRow } from "./lib/tokens.js";
+import { MAX_AGE_MS } from "./lib/population.js";
 
 export interface SeriesLine { mint: string; h0: number; volumes: number[] }
 export interface LoteInput { lote: string; tokens: TokenRow[]; series: SeriesLine[]; params: Record<string, unknown>; derived_at: string }
@@ -127,7 +128,8 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
     derived_at: l.derived_at, download: downloadRange(l.tokens) ?? null }));
   const names = lotes.map((l) => l.lote).join(",");
   const base = { schema_version: 1 as const, generated_at: ctx.generated_at, generator: "scripts/pipeline/publish.ts" };
-  const common = { lotes: lotesMeta, test_sample: isTest, code: ctx.code, margin_h: MARGIN_H, pumpfun_fractions: sampling.by_cohort,
+  // max_age_at_capture_h: a capture also takes the pools megafilter still lists that are younger than this (spike.md § Regla de análisis)
+  const common = { lotes: lotesMeta, test_sample: isTest, code: ctx.code, margin_h: MARGIN_H, max_age_at_capture_h: MAX_AGE_MS / 3.6e6, pumpfun_fractions: sampling.by_cohort,
     pumpfun_fraction_spread: sampling.relative_spread, pilots_check: { listed: ctx.pilots.listed, matched: 0 },
     shared_pools: { n: shared_pools.length, rule: "a pool in two tokens only as the extra pool of its base token and the curve or destination of the other study token; its volume counts for both", pools: shared_pools } };
   const note = isTest ? "TEST SAMPLE, NOT THE STUDY. " : "";
