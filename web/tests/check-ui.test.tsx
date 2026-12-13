@@ -13,7 +13,7 @@ const ok = (over: Record<string, unknown>) => ({ ...base, kind: "ok", launchpad:
   reserve: { curve_usd: 1500, destination_usd: null, total_usd: 1500, alive_by_activity: false,
     alive_by_reserve: [{ threshold_usd: 0, alive: true }, { threshold_usd: 100, alive: true }, { threshold_usd: 1000, alive: true }] },
   position: { available: true, launchpad: "pump-fun", at_h: 8, S: 0.123, ci_low: 0.1, ci_high: 0.15, n_at_risk: 812, no_data: false,
-    beyond_published: false, km_generated_at: "2026-12-06T00:00:00Z", test_sample: false }, ...over });
+    beyond_published: false, km_generated_at: "2026-12-06T00:00:00Z", test_sample: false, min_at_risk: 30 }, ...over });
 const text = (http: number, body: unknown) => render(<CheckResult http={http} body={body} />).container.textContent ?? "";
 
 describe("CheckResult", () => {
@@ -59,5 +59,14 @@ describe("CheckResult", () => {
     const { container } = render(<CheckResult http={200} body={ok({ status: { value: "dead", withheld_reasons: [], T: 8, h_star: 7, revivals: 0 } })} />);
     expect(container.querySelectorAll(".attribution").length).toBe(1);
     expect(container.querySelector(".data-block .attribution")).not.toBeNull();
+  });
+  it("no-data position: the minimum at risk comes from km.json (min_at_risk), 'no data' when the file lacks it", () => {
+    const pos = (ok({}) as any).position;
+    const st = { status: { value: "censored", withheld_reasons: [], T: 200, h_star: 260, revivals: 0 } };
+    expect(text(200, ok({ ...st, position: { ...pos, S: null, no_data: true, min_at_risk: 25 } }))).toContain("no data (fewer than 25 tokens at risk)");
+    cleanup();
+    const t = text(200, ok({ ...st, position: { ...pos, S: null, no_data: true, min_at_risk: null } }));
+    expect(t).toContain("curve at hour 8: no data.");
+    expect(t).not.toContain("fewer than");
   });
 });

@@ -17,7 +17,7 @@ function statusLine(s: NonNullable<CheckBody["status"]>): string {
 function PositionLine({ p, status }: { p: Position | undefined; status: string | null | undefined }) {
   if (!p || !p.available) return <p className="nodata">Position on the curve: no data{p && !p.available ? ` (${p.reason})` : ""}.</p>;
   if (p.beyond_published) return <p>Hour {num(p.at_h)} is beyond the published horizons of {p.launchpad}.</p>;
-  if (p.no_data || p.S === null) return <p className="nodata">Position on the {p.launchpad} curve at hour {num(p.at_h)}: no data (fewer than 30 tokens at risk).</p>;
+  if (p.no_data || p.S === null) return <p className="nodata">Position on the {p.launchpad} curve at hour {num(p.at_h)}: no data{p.min_at_risk === null ? "" : ` (fewer than ${num(p.min_at_risk)} tokens at risk)`}.</p>;
   const ci = `95% CI ${pct(p.ci_low)}–${pct(p.ci_high)}, ${num(p.n_at_risk)} at risk`;
   return (
     <p>

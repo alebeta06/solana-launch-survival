@@ -165,7 +165,8 @@ describe("the flow and its call count", () => {
   it("position on the launchpad's KM curve (main variant of km.json); 'no data' without km.json", async () => {
     const lp = km.variants.find((v) => v.main)!.launchpads[0]!;
     const p = positionOf(km, lp.launchpad, "dead", 1);
-    expect(p).toMatchObject({ available: true, at_h: 1, S: lp.curve.find((x) => x.t_h === 1)!.S, beyond_published: false });
+    expect(p).toMatchObject({ available: true, at_h: 1, S: lp.curve.find((x) => x.t_h === 1)!.S, beyond_published: false, min_at_risk: km.meta.params.min_at_risk });
+    expect(positionOf({ ...km, meta: { ...km.meta, params: { ...km.meta.params, min_at_risk: undefined } } }, lp.launchpad, "dead", 1)).toMatchObject({ min_at_risk: null });
     expect(positionOf(km, lp.launchpad, "censored", 10_000)).toMatchObject({ available: true, beyond_published: true, S: null });
     expect(positionOf(null, lp.launchpad, "dead", 1)).toEqual({ available: false, reason: "no survival curves published yet" });
     expect(positionOf(km, "pump-fun", "dead", 1)).toMatchObject({ available: false });

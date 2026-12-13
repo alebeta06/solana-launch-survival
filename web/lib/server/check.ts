@@ -171,7 +171,9 @@ export interface CheckBody {
 export type Position =
   | { available: false; reason: string }
   | { available: true; launchpad: string; at_h: number; S: number | null; ci_low: number | null; ci_high: number | null;
-      n_at_risk: number | null; no_data: boolean; beyond_published: boolean; km_generated_at: string; test_sample: boolean };
+      n_at_risk: number | null; no_data: boolean; beyond_published: boolean; km_generated_at: string; test_sample: boolean;
+      /** km.json meta.params.min_at_risk (null when the file lacks it): the "no data" threshold the curve used */
+      min_at_risk: number | null };
 
 async function runCheck(mint: string, ctx: CheckContext, store: KvStore): Promise<CheckBody> {
   const up = caller(ctx, store);
@@ -267,8 +269,9 @@ export function positionOf(km: KmFile | null, launchpad: string, status: Status,
   const last = Math.max(...lp.horizons.map((h) => h.horizon_h), ...lp.curve.map((p) => p.t_h));
   const pt = [...lp.curve].reverse().find((p) => p.t_h <= T) ?? null;
   const test_sample = km.meta.params.test_sample === true;
+  const min_at_risk = typeof km.meta.params.min_at_risk === "number" ? km.meta.params.min_at_risk : null;
   if (T > last) return { available: true, launchpad, at_h: T, S: null, ci_low: null, ci_high: null, n_at_risk: null, no_data: true,
-    beyond_published: true, km_generated_at: km.meta.generated_at, test_sample };
+    beyond_published: true, km_generated_at: km.meta.generated_at, test_sample, min_at_risk };
   return { available: true, launchpad, at_h: T, S: pt?.S ?? null, ci_low: pt?.ci_low ?? null, ci_high: pt?.ci_high ?? null,
-    n_at_risk: pt?.n_at_risk ?? null, no_data: !pt || pt.no_data, beyond_published: false, km_generated_at: km.meta.generated_at, test_sample };
+    n_at_risk: pt?.n_at_risk ?? null, no_data: !pt || pt.no_data, beyond_published: false, km_generated_at: km.meta.generated_at, test_sample, min_at_risk };
 }
