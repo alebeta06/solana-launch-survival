@@ -1,7 +1,7 @@
 // Synthetic tests with known answers for the death rule (src/survival/death.ts). No network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deathOf } from "../src/survival/death.js";
+import { activeNow, deathOf, lastSustainedCensoring, sustainedHours } from "../src/survival/death.js";
 
 /** Hourly series of `len` hours with the given {hour: usd} entries, the rest 0. */
 const series = (len: number, entries: Record<number, number>) => {
@@ -35,22 +35,22 @@ test("activity, 72 h of silence, activity again → dead at the first run, reviv
   assert.equal(r.revivals, 3);
 });
 
-test("activity until 20 h before the last observed hour → censored at T = h* (the last sustained hour)", () => {
-  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 79, h_star: 79, revivals: 0 });
+test("activity until 20 h before the last observed hour → censored at C = lastObservedHour − 48, not at h*", () => {
+  assert.deepEqual(deathOf(series(100, range(0, 79, 100)), 99), { status: "censored", T: 51, h_star: 79, revivals: 0 });
 });
 
-test("active until 5 h before the end → censored at T = the last sustained hour", () => {
-  assert.deepEqual(deathOf(series(100, range(0, 94, 100)), 99), { status: "censored", T: 94, h_star: 94, revivals: 0 });
+test("active until 5 h before the end → censored at C = lastObservedHour − 48", () => {
+  assert.deepEqual(deathOf(series(100, range(0, 94, 100)), 99), { status: "censored", T: 51, h_star: 94, revivals: 0 });
 });
 
-test("30 h of silence after h* = 10 (hours 0..40 observed) → censored at T = 10, not at the end of observation", () => {
-  assert.deepEqual(deathOf(series(41, range(0, 10, 100)), 40), { status: "censored", T: 10, h_star: 10, revivals: 0 });
+test("30 h of silence after h* = 10 with hours 0..40 observed → C = −8 < 0: not_followed_48h, out of KM", () => {
+  assert.deepEqual(deathOf(series(41, range(0, 10, 100)), 40), { status: "not_followed_48h", T: null, h_star: 10, revivals: 0 });
 });
 
-test("boundary: exactly 48 h of observed silence → dead; 47 h → censored", () => {
+test("boundary: exactly 48 h of observed silence → dead; 47 h → censored at C", () => {
   const v = series(100, range(0, 9, 100));
   assert.deepEqual(deathOf(v, 9 + 48), { status: "dead", T: 10, h_star: 9, revivals: 0 });
-  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 9, h_star: 9, revivals: 0 });
+  assert.deepEqual(deathOf(v, 9 + 47), { status: "censored", T: 8, h_star: 9, revivals: 0 });
 });
 
 test("$10 spread over 10 hours of $1 → sustained (at the 10th hour)", () => {
@@ -87,14 +87,14 @@ test("virtual creation hour: no activity and 48 h observed → dead, T = 0", () 
   assert.deepEqual(deathOf(series(48, {}), 47), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
-test("h* = −1 with 20 h observed → no_info (out of KM), T = null", () => {
-  assert.deepEqual(deathOf(series(20, {}), 19), { status: "no_info", T: null, h_star: -1, revivals: 0 });
+test("h* = −1 with 20 h observed → not_followed_48h (out of KM), T = null", () => {
+  assert.deepEqual(deathOf(series(20, {}), 19), { status: "not_followed_48h", T: null, h_star: -1, revivals: 0 });
   // a $5 buy (never sustained) is the same: nothing is known yet
-  assert.deepEqual(deathOf(series(20, { 0: 5 }), 19), { status: "no_info", T: null, h_star: -1, revivals: 0 });
+  assert.deepEqual(deathOf(series(20, { 0: 5 }), 19), { status: "not_followed_48h", T: null, h_star: -1, revivals: 0 });
 });
 
-test("h* = −1 with 47 h observed → no_info; with 48 h → dead, T = 0 (boundary)", () => {
-  assert.deepEqual(deathOf(series(47, {}), 46), { status: "no_info", T: null, h_star: -1, revivals: 0 });
+test("h* = −1 with 47 h observed → not_followed_48h; with 48 h → dead, T = 0 (boundary)", () => {
+  assert.deepEqual(deathOf(series(47, {}), 46), { status: "not_followed_48h", T: null, h_star: -1, revivals: 0 });
   assert.deepEqual(deathOf(series(48, {}), 47), { status: "dead", T: 0, h_star: -1, revivals: 0 });
 });
 
@@ -132,4 +132,37 @@ test("sustain threshold X is a parameter: default $10, sensitivity $100", () => 
   v[1] = 60; // 24 h sum 110 at hour 1
   assert.deepEqual(deathOf(v, 99, 100), { status: "dead", T: 2, h_star: 1, revivals: 0 });
   assert.throws(() => deathOf(v, 99, 0), /sustainUsd/);
+});
+
+// ---- Administrative censoring at C = lastObservedHour − 48 (13-dic) ----------------------------------------------
+test("C boundary: h* = C → dead at T = C + 1 (an event); h* = C + 1 → censored at C", () => {
+  const L = 100, C = L - 48;
+  assert.deepEqual(deathOf(series(L + 1, range(0, C, 100)), L), { status: "dead", T: C + 1, h_star: C, revivals: 0 });
+  assert.deepEqual(deathOf(series(L + 1, range(0, C + 1, 100)), L), { status: "censored", T: C, h_star: C + 1, revivals: 0 });
+});
+
+test("C < 0: a token with a sustained hour and 47 h observed is not_followed_48h; with 48 h (C = 0) it is censored at 0", () => {
+  assert.deepEqual(deathOf(series(48, { 0: 50, 30: 50 }), 47), { status: "not_followed_48h", T: null, h_star: 30, revivals: 0 });
+  assert.deepEqual(deathOf(series(49, { 0: 50, 30: 50 }), 48), { status: "censored", T: 0, h_star: 30, revivals: 0 });
+});
+
+test("a token active now is censored at C, not at its last sustained hour", () => {
+  const v = series(200, range(0, 199, 100)), L = 199;
+  const r = deathOf(v, L);
+  assert.ok(activeNow(sustainedHours(v, L), L));
+  assert.deepEqual(r, { status: "censored", T: L - 48, h_star: L, revivals: 0 });
+});
+
+test("the censoring time depends only on lastObservedHour: two tokens with different h* share C", () => {
+  const a = deathOf(series(120, range(0, 80, 100)), 119), b = deathOf(series(120, range(0, 110, 100)), 119);
+  assert.equal(a.T, 71);
+  assert.equal(b.T, 71);
+  assert.notEqual(a.h_star, b.h_star);
+});
+
+test("lastSustainedCensoring (old rule, sensitivity only): censored at h*, h* = −1 → no_info, dead unchanged", () => {
+  assert.deepEqual(lastSustainedCensoring(deathOf(series(100, range(0, 79, 100)), 99)), { status: "censored", T: 79 });
+  assert.deepEqual(lastSustainedCensoring(deathOf(series(41, range(0, 10, 100)), 40)), { status: "censored", T: 10 });
+  assert.deepEqual(lastSustainedCensoring(deathOf(series(20, {}), 19)), { status: "no_info", T: null });
+  assert.deepEqual(lastSustainedCensoring(deathOf(series(200, { 0: 50 }), 199)), { status: "dead", T: 1 });
 });

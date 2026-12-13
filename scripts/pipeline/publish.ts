@@ -152,7 +152,7 @@ export function combine(lotes: readonly LoteInput[], ctx: Context): { files: Fin
     lotes: lotesMeta, tokens: union.length, code: ctx.code,
     checks: { duplicates: 0, shared_pools, pilots: 0, pumpfun_fractions: sampling.by_cohort, pumpfun_fraction_spread: sampling.relative_spread,
       census_files: ctx.census.files, in_km_without_census: 0, rule: Object.fromEntries(RULE_KEYS.map((k) => [k, currentRule()[k]])) },
-    km: { n: km.meta.n, launchpads: v.launchpads.map((l) => ({ launchpad: l.launchpad, n_tokens: l.n_tokens, n_in_km: l.n_in_km, n_no_info: l.n_no_info,
+    km: { n: km.meta.n, launchpads: v.launchpads.map((l) => ({ launchpad: l.launchpad, n_tokens: l.n_tokens, n_in_km: l.n_in_km, n_out_of_km: l.n_out_of_km,
       n_dead_T0: l.n_dead_T0, sampling_fraction: l.sampling_fraction })) },
     naive: { n: naive.meta.n, sets: naive.confusion_sets.map((s) => ({ label: s.label, download: s.download ?? null, n: s.rows.filter((r) => r.reserve_threshold_usd === 0).reduce((a, r) => a + r.n, 0) })),
       excluded: naive.meta.params.excluded, megafilter_t0: ctx.megafilter.t0 },

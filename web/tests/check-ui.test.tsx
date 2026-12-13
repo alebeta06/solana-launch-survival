@@ -28,8 +28,8 @@ describe("CheckResult", () => {
     expect(t).toContain("3 API calls");
   });
   it("censored: 'alive (censored)', position as 'still alive at'", () => {
-    const t = text(200, ok({ active_now: true, status: { value: "censored", withheld_reasons: [], T: 100, h_star: 100, revivals: 0 } }));
-    expect(t).toContain("Alive (censored): it has lived at least 100\u00a0h");
+    const t = text(200, ok({ active_now: true, status: { value: "censored", withheld_reasons: [], T: 100, h_star: 148, revivals: 0 } }));
+    expect(t).toContain("Alive (censored): followed through 100\u00a0h (its download − 48 h)");
     expect(t).toContain("were still alive at 8\u00a0h");
     expect(t).toContain("last 48 observed hours): yes");
   });
@@ -39,9 +39,11 @@ describe("CheckResult", () => {
     expect(t).toContain("Not computed: older than 1,000 h");
     expect(t).toContain("Position on the curve: no data (no status)");
   });
-  it("no information, no km.json, test-sample curve and beyond the horizons", () => {
-    expect(text(200, ok({ status: { value: "no_info", withheld_reasons: [], T: null, h_star: -1, revivals: 0 },
-      position: { available: false, reason: "no survival curves published yet" } }))).toContain("no data (no survival curves published yet)");
+  it("not followed 48 h, no km.json, test-sample curve and beyond the horizons", () => {
+    const nf = text(200, ok({ status: { value: "not_followed_48h", withheld_reasons: [], T: null, h_star: -1, revivals: 0 },
+      position: { available: false, reason: "no survival curves published yet" } }));
+    expect(nf).toContain("no data (no survival curves published yet)");
+    expect(nf).toContain("Not followed 48 h yet: fewer than 48 h observed");
     const pos = (ok({}) as any).position;
     expect(text(200, ok({ status: { value: "dead", withheld_reasons: [], T: 8, h_star: 7, revivals: 0 }, position: { ...pos, test_sample: true } })))
       .toContain("Curve from the test sample, not the study.");

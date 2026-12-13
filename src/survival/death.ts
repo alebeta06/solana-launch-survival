@@ -7,11 +7,14 @@
 // - The creation is a VIRTUAL sustained hour at h = −1, under the same rule.
 // - h* = the FIRST sustained hour (virtual one included) not followed by any other sustained hour in the next
 //   48 h (h*+1..h*+48). DEATH at T = h* + 1. With h* = −1 (no sustained hour in 0..47): DEAD at T = 0.
-// - If h*+1..h*+48 is not fully observed (h* + 48 > lastObservedHour), the token is CENSORED at T = h*: death is
-//   back-dated to h* + 1, so all that is known is "true T > h*" (KM convention: censored at T = alive through T).
-//   Censoring at lastObservedHour + 1 instead inflated survival (corrected 2026-12-04).
-//   With h* = −1 (no sustained hour and fewer than 48 h observed) nothing is known: status "no_info", T = null;
-//   the token stays out of KM and is counted apart. (The caller already subtracts the stability margin.)
+// - CENSORING (corrected 2026-12-13, administrative): every token that is not an event is censored at
+//   C = lastObservedHour − 48, the last hour at which every token's state is decided (its own download − 48 h). A token
+//   that is not dead has h* + 48 > lastObservedHour, so h* > C and its true T > C: "alive through C" always holds. The
+//   censoring time depends only on the age at download, never on the token's activity. (Before 13-dic tokens were censored
+//   at T = h*, their last sustained hour: informative, the censored ones were those that had just gone quiet. That rule
+//   survives only as a sensitivity variant: lastSustainedCensoring.) An event at T = C + 1 (h* = C) is valid.
+//   If C < 0 (fewer than 48 h observed) and the token is not dead: status "not_followed_48h", T = null; out of KM and
+//   counted apart. (The caller already subtracts the stability margin.)
 // - A sustained hour after h* + 48 is a REVIVAL: T does not change; revivals = number of such hours.
 
 export const ACTIVE_HOUR_USD = 1;
@@ -20,8 +23,8 @@ export const SUSTAIN_USD = 10;
 export const QUIET_H = 48;
 
 export interface DeathResult {
-  status: "dead" | "censored" | "no_info";
-  /** null only for "no_info" */
+  status: "dead" | "censored" | "not_followed_48h";
+  /** null only for "not_followed_48h" */
   T: number | null;
   /** −1 = the virtual creation hour (no real sustained hour in 0..47). */
   h_star: number;
@@ -74,11 +77,23 @@ export function deathOf(volumes: ArrayLike<number>, lastObservedHour: number, su
     const s = sustained[i]!;
     const next = sustained[i + 1];
     if (next !== undefined && next - s <= QUIET_H) continue;
-    if (s + QUIET_H > lastObservedHour)
-      return s === -1 ? { status: "no_info", T: null, h_star: s, revivals: 0 } : { status: "censored", T: s, h_star: s, revivals: 0 };
+    if (s + QUIET_H > lastObservedHour) {
+      const C = lastObservedHour - QUIET_H;
+      return C < 0 ? { status: "not_followed_48h", T: null, h_star: s, revivals: 0 } : { status: "censored", T: C, h_star: s, revivals: 0 };
+    }
     const revivals = sustained.filter((h) => h > s + QUIET_H).length;
     return { status: "dead", T: s + 1, h_star: s, revivals };
   }
   /* c8 ignore next */
   throw new Error("unreachable");
+}
+
+/**
+ * The rule before 13-dic, kept ONLY as a sensitivity variant (km.json): a token that is not dead is censored at its last sustained
+ * hour, T = h*; with h* = −1 it is "no_info" (out of KM). Informative: the censored tokens are the ones that went quiet.
+ * Derived from deathOf's result alone (the death condition is the same in both rules).
+ */
+export function lastSustainedCensoring(r: Pick<DeathResult, "status" | "T" | "h_star">): { status: "dead" | "censored" | "no_info"; T: number | null } {
+  if (r.status === "dead") return { status: "dead", T: r.T };
+  return r.h_star === -1 ? { status: "no_info", T: null } : { status: "censored", T: r.h_star };
 }

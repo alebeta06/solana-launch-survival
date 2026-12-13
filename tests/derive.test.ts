@@ -110,14 +110,14 @@ test("tokens: a missing OHLCV leaves the token out (unobserved), never half-coun
 test("km: Greenwood off pump-fun, horizons with < 30 at risk are no data, events/censored up to the horizon", () => {
   const rows = [...Array.from({ length: 10 }, () => tok({ launchpad: "meteora-dbc", status: "dead", T: 0 })),
     ...Array.from({ length: 30 }, () => tok({ launchpad: "meteora-dbc", status: "censored", T: 100, h_star: 100 })),
-    tok({ launchpad: "meteora-dbc", status: "no_info", T: null })];
+    tok({ launchpad: "meteora-dbc", status: "not_followed_48h", T: null })];
   const km = SCHEMAS.km.parse(buildKm(rows, meta));
   const lp = km.variants[0]!.launchpads[0]!;
-  assert.deepEqual([lp.n_tokens, lp.n_in_km, lp.n_no_info, lp.n_dead_T0], [41, 40, 1, 10]);
+  assert.deepEqual([lp.n_tokens, lp.n_in_km, lp.n_out_of_km, lp.n_dead_T0], [41, 40, 1, 10]);
   const h1 = lp.horizons.find((h) => h.horizon_h === 1)!;
   assert.equal(h1.no_data, false);
   assert.equal(h1.S, 0.75);
-  const obs = rows.filter((r) => r.status !== "no_info").map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
+  const obs = rows.filter((r) => r.status !== "not_followed_48h").map((r) => ({ T: r.T!, event: (r.status === "dead" ? 1 : 0) as 0 | 1 }));
   const g = survivalAt(kaplanMeier(obs), obs, 1) as { lower: number; upper: number };
   assert.deepEqual([h1.ci_low, h1.ci_high], [g.lower, g.upper]);
   const h168 = lp.horizons.find((h) => h.horizon_h === 168)!;
@@ -195,13 +195,14 @@ test("km: where Greenwood is undefined (S = 1) the CI is exact binomial on the r
   assert.ok((km.meta.params.ci_exact_edges as number) > 0);
 });
 
-test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, flagged and no_info rows apart", () => {
+test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, flagged and not-followed-48-h rows apart", () => {
   const rows = [
     tok({ launchpad: "stonkfun", status: "censored", T: 10, active_now: true, reserve: { curve_usd: 100, destination_usd: null, t_pm_curve: null, t_pm_destination: null } }),
     tok({ launchpad: "stonkfun", status: "dead", T: 1, revivals: 2, active_now: true, reserve: { curve_usd: 99, destination_usd: null, t_pm_curve: null, t_pm_destination: null } }),
     tok({ launchpad: "stonkfun", status: "dead", T: 0, reserve: { curve_usd: 0, destination_usd: 500, t_pm_curve: null, t_pm_destination: null }, destination: "d" }),
     tok({ launchpad: "stonkfun", status: "dead", T: 0, pm_gap_flag: true }),
-    tok({ launchpad: "stonkfun", status: "no_info", T: null }),
+    tok({ launchpad: "stonkfun", status: "not_followed_48h", T: null }),
+    tok({ launchpad: "stonkfun", status: "not_followed_48h", T: null, h_star: 5 }),
   ];
   const n = SCHEMAS.naive.parse(buildNaive([{ lote: "t", label: "t", tokens: rows }], { t0: null, source: "none", windows: [] }, meta));
   const [curve, both] = n.confusion_sets;
@@ -212,7 +213,7 @@ test("naive: rule and active now in the same row, thresholds > $0 / ≥ $100, fl
   assert.deepEqual(r100.rule, { reserve_alive_activity_alive: 1, reserve_alive_activity_dead: 0, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: 2 });
   assert.deepEqual(r0.revivals, { k: 1, n: 3 });
   assert.equal(both!.rows.find((r) => r.reserve_threshold_usd === 0)!.rule.reserve_alive_activity_dead, 2, "curve + destination: the graduated one is alive by reserve");
-  assert.deepEqual(curve!.no_info, [{ launchpad: "stonkfun", n: 1 }]);
+  assert.deepEqual(curve!.not_followed_48h, [{ launchpad: "stonkfun", n: 2 }]);
   assert.equal((n.meta.params.excluded as Record<string, { pm_gap_over_1h: number }>).t!.pm_gap_over_1h, 1);
 });
 

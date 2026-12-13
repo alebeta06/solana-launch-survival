@@ -8,8 +8,8 @@ const yesNo = (b: boolean | null | undefined) => (b === null || b === undefined 
 function statusLine(s: NonNullable<CheckBody["status"]>): string {
   switch (s.value) {
     case "dead": return `Dead at hour ${num(s.T)}: its last sustained hour was ${num(s.h_star)}, and none followed in the next 48 h.`;
-    case "censored": return `Alive (censored): it has lived at least ${hours(s.T)} by the study's rule.`;
-    case "no_info": return "No information: fewer than 48 h observed and no sustained hour yet.";
+    case "censored": return `Alive (censored): followed through ${hours(s.T)} (its download − 48 h), alive by the study's rule.`;
+    case "not_followed_48h": return "Not followed 48 h yet: fewer than 48 h observed, so the study's rule cannot decide.";
     default: return `Not computed: ${s.withheld_reasons.join("; ")}.`;
   }
 }

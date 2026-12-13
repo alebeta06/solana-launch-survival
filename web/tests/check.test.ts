@@ -169,7 +169,7 @@ describe("the flow and its call count", () => {
     expect(positionOf(km, lp.launchpad, "censored", 10_000)).toMatchObject({ available: true, beyond_published: true, S: null });
     expect(positionOf(null, lp.launchpad, "dead", 1)).toEqual({ available: false, reason: "no survival curves published yet" });
     expect(positionOf(km, "pump-fun", "dead", 1)).toMatchObject({ available: false });
-    expect(positionOf(km, lp.launchpad, "no_info", null)).toMatchObject({ available: false });
+    expect(positionOf(km, lp.launchpad, "not_followed_48h", null)).toMatchObject({ available: false, reason: "not followed 48 h yet: fewer than 48 h observed" });
     cg.candles.set(CURVE, cdl(alive()));
     expect((await check(MINT, "1.1.1.1", ctx({ km: null }))).body.position).toEqual({ available: false, reason: "no survival curves published yet" });
   });

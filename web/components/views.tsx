@@ -24,7 +24,9 @@ const lowestRows = (rows: Row[]) => {
 };
 
 // ---- Kaplan-Meier ------------------------------------------------------------------------------------------------
-const KM_COUNT_COLS = ["Tokens", "In KM", "No info", "Dead at T = 0"] as const;
+/** The out-of-KM column says what the variant leaves out: "Not followed 48 h" (download − 48 h censoring) or the old rule's "No info". */
+const outOfKmCol = (c: KmFile["variants"][number]["censoring"]) => (c === "download_minus_48h" ? "Not followed 48 h" : "No info (old rule)");
+const kmCountCols = (c: KmFile["variants"][number]["censoring"]) => ["Tokens", "In KM", outOfKmCol(c), "Dead at T = 0"] as const;
 type HorizonPoint = Lp["horizons"][number];
 /**
  * A withheld point (fewer than min_at_risk at risk after the horizon) says why, from the file's counts: how many are still at risk
@@ -35,8 +37,9 @@ export function withheldCell(p: HorizonPoint, nInKm: number, minAtRisk: number |
   if (minAtRisk === null) return num(null);
   return `fewer than ${num(minAtRisk)} at risk (${kOfN(p.n_at_risk, nInKm)}) · ${num(p.events)} died, ${num(p.censored)} left follow-up before ${horizon(p.horizon_h)}`;
 }
-function HorizonTables({ lps, ci, minAtRisk }: { lps: Lp[]; ci: number | null; minAtRisk: number | null }) {
+function HorizonTables({ lps, ci, minAtRisk, censoring }: { lps: Lp[]; ci: number | null; minAtRisk: number | null; censoring: KmFile["variants"][number]["censoring"] }) {
   const hs = ticksOf(lps);
+  const KM_COUNT_COLS = kmCountCols(censoring);
   if (!hs.length) return <NoData what="Horizons" />;
   const at = (lp: Lp, h: number) => lp.horizons.find((x) => x.horizon_h === h);
   return (
@@ -47,7 +50,7 @@ function HorizonTables({ lps, ci, minAtRisk }: { lps: Lp[]; ci: number | null; m
         <tbody>{lps.map((lp) => (
           <tr key={lp.launchpad}>
             <td><LaunchpadName name={lp.launchpad} /></td>
-            {[lp.n_tokens, lp.n_in_km, lp.n_no_info, lp.n_dead_T0].map((v, i) => <td key={KM_COUNT_COLS[i]} className="num" data-label={KM_COUNT_COLS[i]}>{num(v)}</td>)}
+            {[lp.n_tokens, lp.n_in_km, lp.n_out_of_km, lp.n_dead_T0].map((v, i) => <td key={KM_COUNT_COLS[i]} className="num" data-label={KM_COUNT_COLS[i]}>{num(v)}</td>)}
             {hs.map((h) => { const p = at(lp, h); return (
               <td key={h} className={p?.no_data ? "num wrap" : "num"} data-label={horizon(h)}>{p?.no_data ? <span className="withheld">{withheldCell(p, lp.n_in_km, minAtRisk)}</span>
                 : <span>{pct(p?.S)}{p && <span className="ci">{pct(p.ci_low)}–{pct(p.ci_high)}</span>}</span>}</td>
@@ -83,7 +86,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
       <DataBlock source="coingecko" className="stack">
         <Legend names={names} />
         <KmChart series={series(v.launchpads)} ticks={ticksOf(v.launchpads)} label="Kaplan-Meier survival by launchpad" height={compact ? 360 : 460} />
-        <HorizonTables lps={v.launchpads} ci={ci} minAtRisk={minAtRisk} />
+        <HorizonTables lps={v.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={v.censoring} />
       </DataBlock>
       {!compact && (
         <details>
@@ -104,7 +107,7 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
           <DataBlock source="coingecko" className="stack">
             <Legend names={s.launchpads.map((l) => l.launchpad)} />
             <KmChart series={series(s.launchpads)} ticks={ticksOf(s.launchpads)} height={360} label={`Kaplan-Meier survival, threshold ${usd(s.sustain_usd)}`} />
-            <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} />
+            <HorizonTables lps={s.launchpads} ci={ci} minAtRisk={minAtRisk} censoring={s.censoring} />
           </DataBlock>
         </details>
       ))}
@@ -301,7 +304,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
             <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} /></details>
           </>
         ) : <NoData />}
-        {set.no_info.length > 0 && <p className="provenance">No info (outside the matrix): {set.no_info.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
+        {set.not_followed_48h.length > 0 && <p className="provenance">Not followed 48 h (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
       </DataBlock>
     ))}
     <Provenance meta={naive.meta} />

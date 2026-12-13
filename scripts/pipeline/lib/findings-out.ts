@@ -93,7 +93,7 @@ export function kmLaunchpad(lp: string, all: readonly TokenRow[], stats: KmStats
   });
   return {
     launchpad: lp, sampled, sampling_fraction: sampled && rows.length ? pooledFraction(rows) : null,
-    n_tokens: rows.length, n_in_km: inKm.length, n_no_info: rows.filter((t) => t.status === "no_info").length,
+    n_tokens: rows.length, n_in_km: inKm.length, n_out_of_km: rows.filter((t) => t.status === "not_followed_48h").length,
     n_dead_T0: rows.filter((t) => t.status === "dead" && t.T === 0).length, curve, horizons,
   };
 }
@@ -108,13 +108,18 @@ export function rawHorizons(tokens: readonly TokenRow[]) {
   });
 }
 
+/** What n_out_of_km counts in the variants censored at download − 48 h. */
+export const OUT_OF_KM_ADMIN = "not followed 48 h: fewer than 48 h observed and not dead (C = lastObservedHour − 48 < 0)";
+
 export const ruleParams = { active_hour_usd: ACTIVE_HOUR_USD, sustain_window_h: SUSTAIN_WINDOW_H, quiet_h: QUIET_H, min_at_risk: MIN_AT_RISK, ci_level: 1 - ALPHA };
 
 export function buildKm(tokens: readonly TokenRow[], meta: Omit<Meta, "n">): KmFile {
   const stats: KmStats = { ci_exact_edges: 0, ci_widened_to_include_S: 0 };
   const lps = LAUNCHPADS.filter((lp) => tokens.some((t) => t.launchpad === lp));
   const variant = (usd: number) => { const ts = tokens.map((t) => atSustain(t, usd)); return lps.map((lp) => kmLaunchpad(lp, ts, stats)); };
-  const variants = [{ sustain_usd: SUSTAIN_USD, main: true, launchpads: variant(SUSTAIN_USD) }, { sustain_usd: SENSITIVITY_USD, main: false, launchpads: variant(SENSITIVITY_USD) }]; // before meta: it fills stats
+  const admin = { censoring: "download_minus_48h" as const, out_of_km: OUT_OF_KM_ADMIN, note: null };
+  const variants = [{ sustain_usd: SUSTAIN_USD, main: true, ...admin, launchpads: variant(SUSTAIN_USD) },
+    { sustain_usd: SENSITIVITY_USD, main: false, ...admin, launchpads: variant(SENSITIVITY_USD) }]; // before meta: it fills stats
   return {
     meta: { ...meta, n: tokens.length, params: { ...meta.params, ...ruleParams, horizons_h: [...HORIZONS_H],
       ci: "Greenwood log-log; pump-fun: percentile bootstrap by megafilter page; where Greenwood is undefined (S = 0 or 1): exact binomial on the rows at risk",
@@ -171,7 +176,7 @@ export function buildNaive(groups: readonly NaiveGroup[], megafilter: Megafilter
           active_now: cells(xs.map((t) => ({ r: aliveByReserve(res(t), th), a: t.active_now }))),
           revivals: { k: xs.filter((t) => t.revivals > 0).length, n: xs.length } };
       })),
-      no_info: lps.map((lp) => ({ launchpad: lp, n: tokens.filter((t) => t.launchpad === lp && t.status === "no_info").length })),
+      not_followed_48h: lps.map((lp) => ({ launchpad: lp, n: tokens.filter((t) => t.launchpad === lp && t.status === "not_followed_48h").length })),
     }));
   });
   const excluded = (tokens: readonly TokenRow[]) => ({ pm_gap_over_1h: tokens.filter((t) => t.pm_gap_flag).length,

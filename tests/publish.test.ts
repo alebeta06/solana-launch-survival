@@ -19,7 +19,7 @@ function makeLote(s: LoteSpec): LoteInput & { census: CensusRow[] } {
   const tokens: TokenRow[] = [], census: CensusRow[] = [];
   for (const lp of LPS) for (let i = 0; i < s.n; i++) {
     const mint = `${s.name}-${lp}-${String(i).padStart(3, "0")}`;
-    const status: TokenRow["status"] = i % 37 === 5 ? "no_info" : i % 41 === 7 ? "unobserved" : i % s.deadEvery === 0 ? "dead" : "censored";
+    const status: TokenRow["status"] = i % 37 === 5 ? "not_followed_48h" : i % 41 === 7 ? "unobserved" : i % s.deadEvery === 0 ? "dead" : "censored";
     const T = status === "dead" ? (i * 7) % 60 : status === "censored" ? 200 + ((i * 13) % 150) : null;
     const pf = lp === "pump-fun";
     const d = { status, T, h_star: T === null ? null : T - 1, revivals: i % 11 === 0 ? 1 : 0, last_sustained_hour: T, active_now: status === "censored" && i % 3 === 0 };

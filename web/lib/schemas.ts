@@ -46,20 +46,26 @@ export const KmLaunchpad = z.object({
   sampling_fraction: z.number().gt(0).max(1).nullable(),
   n_tokens: int,
   n_in_km: int,
-  /** h* = −1 without 48 h observed: out of KM, counted apart. */
-  n_no_info: int,
+  /** Out of KM, counted apart; what it counts is the variant's `out_of_km` (main: not followed 48 h). */
+  n_out_of_km: int,
   n_dead_T0: int,
   curve: z.array(KmPoint).min(1),
   horizons: z.array(KmPoint.and(z.object({ horizon_h: z.number().positive() }))),
-}).refine((l) => l.n_in_km + l.n_no_info <= l.n_tokens, { message: "n_in_km + n_no_info ≤ n_tokens" })
+}).refine((l) => l.n_in_km + l.n_out_of_km <= l.n_tokens, { message: "n_in_km + n_out_of_km ≤ n_tokens" })
   .refine((l) => l.sampled === (l.sampling_fraction !== null), { message: "sampling_fraction iff sampled" });
 
 export const KmFile = z.object({
   meta: Meta,
   kind: z.literal("km"),
-  /** One variant per sustained-hour threshold (main X and the sensitivity X). */
-  variants: z.array(z.object({ sustain_usd: z.number().positive(), main: z.boolean(), launchpads: z.array(KmLaunchpad) })).min(1),
-}).refine((f) => f.variants.filter((v) => v.main).length === 1, { message: "exactly one main variant" });
+  /**
+   * One variant per (sustained-hour threshold, censoring). Main: X = 10 USD, censored at download − 48 h. censoring
+   * "last_sustained_hour" is the rule before 13-dic, published only as sensitivity (informative censoring; `note` says why).
+   */
+  variants: z.array(z.object({ sustain_usd: z.number().positive(), main: z.boolean(),
+    censoring: z.enum(["download_minus_48h", "last_sustained_hour"]), out_of_km: z.string().min(1), note: z.string().min(1).nullable(),
+    launchpads: z.array(KmLaunchpad) })).min(1),
+}).refine((f) => f.variants.filter((v) => v.main).length === 1, { message: "exactly one main variant" })
+  .refine((f) => f.variants.every((v) => !v.main || v.censoring === "download_minus_48h"), { message: "the main variant censors at download − 48 h" });
 export type KmFile = z.infer<typeof KmFile>;
 
 // ---- Signals P1 / P2 ---------------------------------------------------------------------------------------------
@@ -166,7 +172,8 @@ export const NaiveFile = z.object({
     /** When the set's tokens were downloaded (first to last OHLCV request, UTC): "active now" and the rule refer to it. */
     download: z.object({ from: ts, to: ts }).optional(),
     rows: z.array(ConfusionRow),
-    no_info: z.array(z.object({ launchpad: z.string(), n: int })),
+    /** Not dead and fewer than 48 h observed: outside the matrix, counted apart. */
+    not_followed_48h: z.array(z.object({ launchpad: z.string(), n: int })),
   })),
   megafilter_by_age: z.array(z.object({ dex: z.string(), age_d: z.number().nonnegative(), n: int, window_from: ts, window_to: ts })),
 });

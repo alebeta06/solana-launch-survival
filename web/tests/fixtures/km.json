@@ -20,6 +20,9 @@
   {
    "sustain_usd": 10,
    "main": true,
+   "censoring": "download_minus_48h",
+   "out_of_km": "not followed 48 h: fewer than 48 h observed and not dead (C = lastObservedHour − 48 < 0)",
+   "note": null,
    "launchpads": [
     {
      "launchpad": "synthetic-a",
@@ -27,7 +30,6 @@
      "sampling_fraction": 0.5,
      "n_tokens": 1000,
      "n_in_km": 900,
-     "n_no_info": 100,
      "n_dead_T0": 300,
      "curve": [
       {
@@ -147,7 +149,8 @@
        "no_data": true,
        "horizon_h": 336
       }
-     ]
+     ],
+     "n_out_of_km": 100
     },
     {
      "launchpad": "synthetic-b",
@@ -155,7 +158,6 @@
      "sampling_fraction": null,
      "n_tokens": 1000,
      "n_in_km": 900,
-     "n_no_info": 100,
      "n_dead_T0": 300,
      "curve": [
       {
@@ -275,13 +277,17 @@
        "no_data": true,
        "horizon_h": 336
       }
-     ]
+     ],
+     "n_out_of_km": 100
     }
    ]
   },
   {
    "sustain_usd": 100,
    "main": false,
+   "censoring": "download_minus_48h",
+   "out_of_km": "not followed 48 h: fewer than 48 h observed and not dead (C = lastObservedHour − 48 < 0)",
+   "note": null,
    "launchpads": [
     {
      "launchpad": "synthetic-a",
@@ -289,7 +295,6 @@
      "sampling_fraction": 0.5,
      "n_tokens": 1000,
      "n_in_km": 900,
-     "n_no_info": 100,
      "n_dead_T0": 300,
      "curve": [
       {
@@ -409,7 +414,8 @@
        "no_data": true,
        "horizon_h": 336
       }
-     ]
+     ],
+     "n_out_of_km": 100
     }
    ]
   }

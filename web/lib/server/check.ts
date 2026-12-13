@@ -141,7 +141,7 @@ function caller(ctx: CheckContext, store: KvStore) {
 }
 
 // ---- the check -----------------------------------------------------------------------------------------------------
-export type Status = "dead" | "censored" | "no_info";
+export type Status = "dead" | "censored" | "not_followed_48h";
 
 export interface CheckBody {
   kind: "ok" | "no_pools" | "not_launchpad";
@@ -261,7 +261,7 @@ function reserveOf(curve: PoolRec, dest: PoolRec | null) {
 /** Where T falls on the launchpad's KM curve (main variant of data/findings/km.json); "no data" is kept as such. */
 export function positionOf(km: KmFile | null, launchpad: string, status: Status, T: number | null): Position {
   if (!km) return { available: false, reason: "no survival curves published yet" };
-  if (status === "no_info" || T === null) return { available: false, reason: "no information on this token's survival" };
+  if (status === "not_followed_48h" || T === null) return { available: false, reason: "not followed 48 h yet: fewer than 48 h observed" };
   const lp = km.variants.find((v) => v.main)?.launchpads.find((l) => l.launchpad === launchpad);
   if (!lp) return { available: false, reason: `no survival curve for ${launchpad}` };
   const last = Math.max(...lp.horizons.map((h) => h.horizon_h), ...lp.curve.map((p) => p.t_h));
