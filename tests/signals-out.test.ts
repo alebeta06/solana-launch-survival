@@ -442,6 +442,13 @@ test("excluded before testing: transfer_hook and mint/freeze reasons quote the d
   const e2 = ex([...rows, row("stonkfun", { mintAuthority: "B" }), ...big], [files[0]!, "data/raw/rpc/census-2026-12-09.jsonl"], [...then, row("pump-fun", { freezeAuthority: "G" })]);
   assert.equal(by(e2, "mint_freeze_authority").reason, "1 active when dropped (6 Dec); 3 of 1,208 after the 9 Dec census, in meteora-dbc, stonkfun: too rare to test");
   assert.equal(by(e2, "transfer_hook").reason, "dropped before testing on 6 Dec (2 mints then); kept out after the 9 Dec census raised it to 3 of 1,208 (descriptive only, m unchanged)");
+  // the datum, like the rest of the web: thousands separators and "0.25%" with no space
+  assert.match(by(e2, "transfer_hook").datum, /^3 of 1,208 mints \(0\.25%\), launchpads: meteora-dbc; /);
+  assert.match(by(e2, "mint_freeze_authority").datum, /^3 of 1,208 mints \(/);
+  const many = Array.from({ length: 1500 }, () => row("meteora-dbc", { mintAuthority: "M" }));
+  assert.match(by(ex([...rows, ...big], files, [...then, ...many]), "mint_freeze_authority").datum, /when dropped: 1,500 \(6 Dec/);
+  const hooks = Array.from({ length: 1100 }, () => row("meteora-dbc", { extensions: hook }));
+  assert.match(by(ex([...rows, ...big], files, [...then, ...hooks]), "transfer_hook").datum, /when dropped: 1,102 \(6 Dec/);
 });
 
 test("excluded before testing on the real census: 56 hooks and 0 active when dropped (census of 4 Dec), read from the file",

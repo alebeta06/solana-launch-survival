@@ -38,7 +38,8 @@ export function loadCensus(root: string): CensusSet {
   return { rows: [...byMint.values()], files, decision: { file: DECISION_CENSUS.file, rows: jsonl<CensusRow>(path.join(root, DECISION_CENSUS.file)) } };
 }
 
-const pct = (k: number, n: number) => `${((100 * k) / n).toFixed(2)} %`;
+/** "0.27%": no space before %, like every percentage of the web (web/lib/format.ts). */
+const pct = (k: number, n: number) => `${((100 * k) / n).toFixed(2)}%`;
 
 /** Candidates dropped before any test (methodology): each with its reason and, where a file has it, its datum. */
 /** Q1/Q2 overlap measured on run/test (data/derived/test), the datum of Q2's exclusion (decision 10), whatever the lote. */
@@ -74,7 +75,7 @@ export function excludedBeforeTesting(census: CensusSet, spikeF: any, q2Datum: s
     { id: "mint_freeze_authority", label: "Mint or freeze authority active", reason:
       `${en(thenActive)} active when dropped (${DECISION_CENSUS.decided}); ${en(active.length)} of ${en(rows.length)} after the ${last} census` +
       `${activeLps.length === 1 ? `, all ${activeLps[0]}` : activeLps.length ? `, in ${activeLps.join(", ")}` : ""}: too rare to test`,
-      datum: `${active.length} of ${rows.length} mints (${files.join(", ")}); when dropped: ${thenActive} (${then})` },
+      datum: `${en(active.length)} of ${en(rows.length)} mints (${files.join(", ")}); when dropped: ${en(thenActive)} (${then})` },
     { id: "is_honeypot", label: "CoinGecko is_honeypot", reason: "always \"unknown\" on Solana",
       datum: Object.entries(hp).map(([k, v]) => `"${k}" ${v} of ${hpN}`).join(", ") + " (data/raw/spike/f/summary.json, docs/spike.md § f)" },
     { id: "holders_at_creation", label: "Holder concentration at creation", reason: "CoinGecko has no holder history backwards (docs/spike.md § d)", datum: "" },
@@ -83,7 +84,7 @@ export function excludedBeforeTesting(census: CensusSet, spikeF: any, q2Datum: s
     { id: "transfer_hook", label: "Token-2022 transfer hook", reason:
       `dropped before testing on ${DECISION_CENSUS.decided} (${en(thenHooks)} mints then); kept out after the ${last} census raised it to ` +
       `${en(hooks.length)} of ${en(rows.length)} (descriptive only, m unchanged)`,
-      datum: `${hooks.length} of ${rows.length} mints (${pct(hooks.length, rows.length)}), launchpads: ${hookLps.join(", ") || "none"}; when dropped: ${thenHooks} (${then})` },
+      datum: `${en(hooks.length)} of ${en(rows.length)} mints (${pct(hooks.length, rows.length)}), launchpads: ${hookLps.join(", ") || "none"}; when dropped: ${en(thenHooks)} (${then})` },
     { id: "graduated_1h", label: "Graduated before the end of hour 0 (Q2)", reason:
       "redundant with Q1: graduating in the first hour requires volume (dropped before seeing the real data)", datum: q2Datum },
     { id: "socials", label: "Website / X / Telegram listed (token info)", reason:
