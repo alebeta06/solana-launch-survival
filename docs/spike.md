@@ -127,8 +127,13 @@ Ficheros raw en `c/`. Resumen por token en `c/setA-2026-12-02T19-26-45-476Z.json
 
 ### Conjunto A: 17 tokens del 2026-09-26 (~67 días)
 
-Los mints y pools salen sin red de `data/raw/demo-20260926.jsonl.gz` (eventos `token_create` y
-`graduation`), y la lista está en `data/raw/spike/c/setA.txt`. **[medido] Los 17 son lanzamientos de
+**Origen (aclarado el 13-dic):** los mints y pools salen sin red de `data/raw/demo-20260926.jsonl.gz`, que es la **grabación demo
+pública de solana-rug-radar**, el proyecto anterior del autor (repo público con licencia MIT: github.com/alebeta06/solana-rug-radar,
+`samples/demo-20260926.jsonl.gz`; 34.744 tramas de 17 tokens). Se usaron sus eventos `token_create` y `graduation` como un conjunto
+de pools que se sabe muertos, para comprobar si un pool muerto sigue respondiendo. La grabación no está en este repo (`data/raw/` está
+en `.gitignore`). Ningún script de este repo la lee: la lista se extrajo con un comando suelto y está en `data/raw/spike/c/setA.txt`.
+Ningún token suyo está en los lotes 1, 2 ni test, así que no entra en ninguna cifra publicada (km, naive, signals, chain). Sí entra en
+la muestra forzada de la prueba H-TM (FINDINGS F3). **[medido] Los 17 son lanzamientos de
 Meteora DBC, no de pump-fun, y los 17 graduaron a `meteora_damm2`** según la grabación. Por decisión
 de Alejandro se usa la curva DBC en lugar de la de pump-fun, y además el pool de destino.
 
