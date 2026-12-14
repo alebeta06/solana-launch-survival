@@ -271,9 +271,11 @@ The whole repository was created during the build window (from 1 December 2026):
 - **11–12 Dec:** the final downloads (batches 1 and 2); `data/findings/` published for the first time (`d7bb249`).
 - **13 Dec:** method correction (administrative censoring), review of the web, the descriptive 24 h horizon, this README.
 
-No code was reused from earlier projects: the methodology of a previous project of the author
-(solana-rug-radar) is cited where it applies — e.g. "liquidity left in a bonding curve after graduation is not tradable" — but no file
-or code from it is in this repository.
+No code was reused from earlier projects. The feasibility spike (2 Dec) took 17 meteora-dbc tokens (34 pools) from the public demo
+recording of the author's earlier project [solana-rug-radar](https://github.com/alebeta06/solana-rug-radar) (MIT;
+`samples/demo-20260926.jsonl.gz`) as a set of pools known to be dead, to test whether dead pools still answer. The recording is not
+in this repository, and no published figure (km, naive, signals, chain) uses those tokens. The method lesson "liquidity left in a
+curve after graduation is not tradable" also comes from that project.
 
 ## Limitations
 
