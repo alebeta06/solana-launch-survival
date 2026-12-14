@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": 1,
-    "generated_at": "2026-12-13T20:54:44.726Z",
+    "generated_at": "2026-12-14T00:41:15.998Z",
     "generator": "scripts/pipeline/publish.ts",
     "query": "union of the rows of data/derived/{1,2}/tokens.jsonl (deathOf, X = 10 USD; sensitivity X = 100 USD), recomputed together + series hour 0 + pools/multi completed_at + on-chain census (data/raw/rpc/census-2026-12-04.jsonl, data/raw/rpc/census-2026-12-07.jsonl, data/raw/rpc/census-2026-12-11.jsonl)",
     "params": {
@@ -35,7 +35,7 @@
       ],
       "test_sample": false,
       "code": {
-        "commit": "8473b401e3639628a62a2ec0b01cff226a54aaea",
+        "commit": "0d6f368ae964b6e0311a0a7270b76531cfc946dd",
         "dirty": false
       },
       "margin_h": 0,
@@ -203,7 +203,7 @@
       "label": "Mint on the Token-2022 program",
       "question": "P1",
       "status": "discarded",
-      "discard_reason": "page-bootstrap CI of S_with − S_without at 99.583 % = [-0.1718, 0.04277] includes 0",
+      "discard_reason": "page-bootstrap CI of S_with − S_without at 99.583% = [-0.1718, 0.04277] includes 0",
       "horizon_h": 1,
       "n": 20565,
       "n_positive": 20371,
@@ -413,6 +413,19 @@
           "without": 0
         }
       },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 4025,
+        "km": {
+          "with": 0.22325791595371242,
+          "without": 0.09415884831554572
+        },
+        "km_at_risk": {
+          "with": 413,
+          "without": 176
+        }
+      },
       "logrank_assumes_independence": true,
       "cluster_bootstrap": {
         "level": 0.9958333333333333,
@@ -478,6 +491,19 @@
           "with": 0,
           "without": 0
         }
+      },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 6297,
+        "km": {
+          "with": 0.05090435420434234,
+          "without": 0.07577746002596084
+        },
+        "km_at_risk": {
+          "with": 151,
+          "without": 222
+        }
       }
     },
     {
@@ -530,6 +556,19 @@
         "km_at_risk": {
           "with": 0,
           "without": 0
+        }
+      },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 1763,
+        "km": {
+          "with": 0.2372846218671572,
+          "without": 0.1540114740735965
+        },
+        "km_at_risk": {
+          "with": 201,
+          "without": 130
         }
       }
     },
@@ -584,6 +623,19 @@
           "with": 0,
           "without": 0
         }
+      },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 263,
+        "km": {
+          "with": 0.2728601591684261,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 35,
+          "without": 9
+        }
       }
     },
     {
@@ -636,6 +688,19 @@
         "km_at_risk": {
           "with": 0,
           "without": 0
+        }
+      },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 2191,
+        "km": {
+          "with": 0.33548667155743433,
+          "without": 0.2648032419289825
+        },
+        "km_at_risk": {
+          "with": 360,
+          "without": 286
         }
       }
     },
@@ -691,6 +756,19 @@
         "km_at_risk": {
           "with": 0,
           "without": 0
+        }
+      },
+      "early_horizon": {
+        "since_landmark_h": 24,
+        "horizon_h": 25,
+        "n": 347,
+        "km": {
+          "with": null,
+          "without": null
+        },
+        "km_at_risk": {
+          "with": 23,
+          "without": 7
         }
       }
     }

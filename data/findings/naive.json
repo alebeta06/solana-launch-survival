@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": 1,
-    "generated_at": "2026-12-13T20:54:44.726Z",
+    "generated_at": "2026-12-14T00:41:15.998Z",
     "generator": "scripts/pipeline/publish.ts",
     "query": "one confusion set per batch (never pooled): data/derived/{1,2}/tokens.jsonl, reserve of the same pass",
     "params": {
@@ -35,7 +35,7 @@
       ],
       "test_sample": false,
       "code": {
-        "commit": "8473b401e3639628a62a2ec0b01cff226a54aaea",
+        "commit": "0d6f368ae964b6e0311a0a7270b76531cfc946dd",
         "dirty": false
       },
       "margin_h": 0,
