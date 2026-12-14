@@ -1,4 +1,4 @@
-# STATUS — 2026-12-13 (censura administrativa publicada en `174d981`; web. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
+# STATUS — 2026-12-13 (horizonte descriptivo de P2 a 24 h publicado en `db9608b`; antes, censura administrativa en `174d981`. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,26 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 13-dic (tarde): revisión de la web publicada (0 llamadas, sin red; publicado en `db9608b`)
+
+- **Nota del polvo, por regla** (`80a243e`): sale para cada launchpad del conjunto "curve + destination" donde "vivo por reserva" con
+  > $0 supera al de ≥ $100 en más de n/2. Salen **meteora-dbc y bags-fm en los dos lotes**. Texto nuevo, solo con lo que dan las cifras
+  ("some reserve but less than $100"); el polvo en dólares del destino está medido solo en meteora-dbc (FINDINGS § F2).
+- **"99.583%"** sin espacio en el motivo de descarte del bootstrap por páginas (`d91c01b`, en el generador).
+- **Señales P2, horizonte DESCRIPTIVO a 24 h desde el landmark** (25 h desde la creación; `early_horizon`): S con / sin con la regla de
+  30 y `km_at_risk`. No es un test: m = 12, los estados, n, p e IC no cambian (signals-plan, punto 13). Motivo: a 7 d, 10 de los 12
+  valores de S están retenidos. Commits `5571fc3` (generador) y `0d6f368` (web).
+  - A 24 h: pump-fun 22,3% / 9,4% · meteora-dbc 5,1% / 7,6% · raydium-launchlab 23,7% / 15,4% · letsbonk-fun 27,3% / retenido (9 en
+    riesgo) · stonkfun 33,5% / 26,5% · bags-fm retenido / retenido (23 y 7). Fuente: `data/findings/signals.json` de `db9608b`.
+  - **Medido a 1280 px** (Chromium): en la celda del 14 d cada fila de P2 crecía de 314 a 536 px; en columna propia la altura no cambia
+    y la tabla gana 122 px. Va en columna propia, solo en la tabla de P2. **Pendiente:** las tablas de señales ya desbordaban su
+    columna antes (P1 1.378 px y P2 1.350 en 1.158; P2 ahora 1.472), con scroll horizontal dentro de la tabla; la página no desborda.
+- **Publicado** (aprobación de Alejandro): `publish.ts --lotes 1,2 --write` sobre `0d6f368` (árbol limpio, 0 llamadas) → `db9608b`.
+  `meta.params.code` = `0d6f368` con `dirty: false` en los 4. Diff contra `174d981`: solo `generated_at`, `code`, los 6 `early_horizon`
+  y "99.583%"; ninguna otra cifra cambia (comparado campo a campo, igual que el dry-run).
+- `npm test` 237 de 237; web 194 de 194. Mutaciones: 7 de 7 detectadas (nota del polvo 2, "%" 1, horizonte de 24 h 2, columna web 2).
+- **Siguiente**: push (lo hace Alejandro).
 
 ## 13-dic: censura administrativa y revisión de la web (0 llamadas; `data/findings/` SIN escribir)
 
