@@ -172,7 +172,7 @@ Hecha el 9-dic a las 18:50Z (estaba prevista para el 8). Detalle: `docs/spike.md
   - las señales van agrupadas por señal; "not testable" se ve como "43 with · 7 without", con una nota cuyo mínimo sale de `min_group`;
   - la tabla de cadena usa "k (x.x%)" en todas las columnas de recuento, y hay una sola línea "Source: Solana RPC (Helius)".
   - [medido] Detector Playwright (scratchpad): 0 desbordes, 0 solapes de marcas y 0 tablas con scroll en las 6 páginas, a 375 y a 1280 px,
-    con `run/test` y con los fixtures. Capturas en `C:\Users\Usuario\Pictures\sls-shots\` (las de señales, con el sufijo -v2).
+    con `run/test` y con los fixtures. Capturas guardadas en local, fuera del repo (las de señales, con el sufijo -v2).
 - **Texto visible en inglés:**
   - `naiveLabel` da "Batch N"; los conjuntos son "curve reserve" / "curve + destination reserve";
   - `test` es "Test sample, Dec 6 (50 per launchpad, not the study)" y `rehearsal` "Night-kit rehearsal (not the study)";
