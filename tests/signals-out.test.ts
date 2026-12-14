@@ -277,6 +277,8 @@ test("pump-fun: log-rank flagged; kept only if the page-bootstrap CI at 1 − 0.
   assert.equal(d.cluster_bootstrap!.excludes_zero, false);
   assert.equal(d.status, "discarded");
   assert.match(d.discard_reason!, /page-bootstrap CI .* includes 0/);
+  // the level as the web writes percentages: no space before "%" (e.g. "at 99.64% = [")
+  assert.match(d.discard_reason!, / at \d+(\.\d+)?% = \[/);
   // the CI is at the Bonferroni-adjusted level, recomputed here from the same rows
   const g = none.ts.map((t) => ({ T: t.T!, event: 1 as const, cluster: t.cluster!, group: (none.inputs.get(t.mint)!.census!.program === "spl-token-2022" ? 1 : 0) as 0 | 1 }));
   const ref = clusterBootstrapDiffS(g, 1, { B: 4000, seed: d.cluster_bootstrap!.seed, alpha: thr });

@@ -200,7 +200,7 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
       keep = testable && excludesZero === true;
       if (!keep) entry.discard_reason = !testable || diff === null ? null
         : excludesZero === null ? "page bootstrap without valid resamples"
-          : `page-bootstrap CI of S_with − S_without at ${fmt(level * 100, 5)} % = [${fmt(boot.lower!)}, ${fmt(boot.upper!)}] includes 0`;
+          : `page-bootstrap CI of S_with − S_without at ${fmt(level * 100, 5)}% = [${fmt(boot.lower!)}, ${fmt(boot.upper!)}] includes 0`;
     } else if (!keep && testable) {
       entry.discard_reason = lr ? `log-rank p = ${fmt(lr.p)} ≥ Bonferroni threshold ${fmt(thr)}` : "log-rank undefined (no event in the pair)";
     }
