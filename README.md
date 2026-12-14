@@ -318,3 +318,5 @@ data/raw/         raw API answers and ledgers (not committed)
 data/findings/    generated findings the app reads
 docs/             spike, pilot, plans, FINDINGS (evidence for every figure), STATUS, screenshots
 ```
+
+License: MIT
