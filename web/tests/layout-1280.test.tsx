@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { chromeBin, openPage } from "./browser";
-import { KmView } from "@/components/views";
+import { KmView, SignalsView } from "@/components/views";
 import { SCHEMAS } from "@/lib/schemas";
 
 const BIN = chromeBin();
@@ -56,5 +56,20 @@ describe.skipIf(!BIN)(`layout at 1280 px (chromium: ${BIN ?? "not found, skipped
   it("the widest real case (long names, 5-digit counts, 7 d and 14 d withheld) fits too", async () => {
     const r = await measureKm(1280, path.join(import.meta.dirname, "fixtures", "km.json"), wide);
     for (const t of r.tables) { expect(t.scroll).toBeLessThanOrEqual(t.client); expect(t.d14).toBeLessThanOrEqual(t.wrapRight + 0.5); }
+  }, 30_000);
+  it("Signals P2: the descriptive 24 h column keeps the row height (in the 14 d cell it made each row ~70% taller, 13-dic)", async () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "fixtures", "signals.json"), "utf8"));
+    const early = { ...raw, signals: raw.signals.map((s: any) => (s.question === "P2" ? { ...s, early_horizon: { since_landmark_h: 24, horizon_h: 25, n: s.n,
+      km: { with: null, without: 0.123 }, km_at_risk: { with: 29, without: 12345 } } } : s)) };
+    const rowH = async (x: unknown) => {
+      const p = await openPage(BIN!, page(`<main>${renderToStaticMarkup(<SignalsView signals={SCHEMAS.signals.parse(x)} />)}</main>`), 1280);
+      try {
+        return await p.evaluate<number[]>(`[...document.querySelectorAll("table.signals")].at(-1).querySelectorAll("tbody tr:not(.group)")
+          .values().map((r) => Math.round(r.getBoundingClientRect().height)).toArray()`);
+      } finally { p.close(); }
+    };
+    const [without, withCol] = [await rowH(raw), await rowH(early)];
+    expect(withCol.length).toBeGreaterThan(0);
+    expect(withCol).toEqual(without);
   }, 30_000);
 });

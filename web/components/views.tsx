@@ -127,11 +127,14 @@ export function KmView({ km, compact = false }: { km: KmFile | null; compact?: b
 // ---- Signals -----------------------------------------------------------------------------------------------------
 // Main reading: S with and S without the signal (KM at the horizon) and the direction of the effect. Precision and recall are
 // secondary: they are complete cases (the tokens censored before the horizon are left out), so they say how many.
-const SIGNAL_COLS = ["Launchpad", "Status", "S with", "S without", "Effect", "Horizon", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)",
-  "Precision / recall (complete cases)", "Why discarded", "2nd horizon (descriptive)", "Period"] as const;
+/** P2's descriptive 24 h column: shown only in a table where some row has it (measured at 1280 px, 13-dic: a column of its own keeps
+ *  the row height; in the 14 d cell it made each P2 row ~70% taller). */
+const EARLY_COL = "+24 h after landmark (descriptive)";
+const ALL_SIGNAL_COLS = ["Launchpad", "Status", "S with", "S without", "Effect", "Horizon", "n", "n+", "Log-rank p", "Bonferroni", "Page bootstrap CI (ΔS)",
+  "Precision / recall (complete cases)", "Why discarded", EARLY_COL, "2nd horizon (descriptive)", "Period"] as const;
 /** Text columns (left-aligned); the rest are numeric. "wrap" cells may break lines so the table fits a desktop column. */
 const SIGNAL_TEXT = new Set(["Launchpad", "Status", "Effect", "Bonferroni", "Why discarded"]);
-const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision / recall (complete cases)", "2nd horizon (descriptive)", "Period", "Why discarded"]);
+const SIGNAL_WRAP = new Set(["S with", "S without", "Effect", "Log-rank p", "Page bootstrap CI (ΔS)", "Precision / recall (complete cases)", EARLY_COL, "2nd horizon (descriptive)", "Period", "Why discarded"]);
 type SignalRow = SignalsFile["signals"][number];
 /** S of one group, or "fewer than <min> at risk (k)" when the file withholds it; "no data" when the file lacks the count. */
 export function sCell(S: number | null | undefined, atRisk: number | undefined, minAtRisk: number | null): string {
@@ -143,6 +146,10 @@ const EFFECT_SOURCE = { logrank_o_minus_e: "log-rank", page_bootstrap_diff_S: "p
 /** "↓ lower with the signal (log-rank) · curves cross at +X h": direction, where it comes from and, when S_with − S_without changes
  *  sign before the horizon (hours since the landmark, only hours with enough at risk in both groups), the first hour of the change. */
 /** p-values for every signal table (main and by batch): 4 decimals, "< 0.0001" below that. */
+/** P2's descriptive early horizon (column EARLY_COL): "S with … · S without …" with the rule of the minimum at risk; "" when absent. */
+export const earlyCell = (e: SignalRow["early_horizon"], minAtRisk: number | null) => (e
+  ? `S with ${sCell(e.km.with, e.km_at_risk.with, minAtRisk)} · S without ${sCell(e.km.without, e.km_at_risk.without, minAtRisk)}`
+  : "");
 export const pValue = (p: number | null) => (p === null ? num(null) : p < 1e-4 ? "< 0.0001" : num(p, 4));
 export const effectCell = (e: SignalRow["effect"]) => (e
   ? `${EFFECT_TEXT[e.direction]} (${EFFECT_SOURCE[e.source]})${e.crosses ? ` · curves cross at +${e.crosses.first_h} h` : ""}`
@@ -170,14 +177,15 @@ function bySignal(rows: SignalRow[]): { key: string; label: string; rows: Signal
 function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGroup: number | null; minAtRisk: number | null }) {
   if (!rows.length) return <NoData />;
   const anyNotTestable = rows.some((s) => notTestableCell(s.discard_reason) !== null);
+  const cols: readonly string[] = rows.some((s) => s.early_horizon) ? ALL_SIGNAL_COLS : ALL_SIGNAL_COLS.filter((c) => c !== EARLY_COL);
   return (
     <>
     {anyNotTestable && <p className="note" data-not-testable-note>Not testable: fewer than {num(minGroup)} tokens with or without the signal (minimum {num(minGroup)} per group).</p>}
     <TableWrap><table className="stackable signals">
-      <thead><tr>{SIGNAL_COLS.map((c) => <th key={c} className={SIGNAL_TEXT.has(c) ? undefined : "num"}>{c}</th>)}</tr></thead>
+      <thead><tr>{cols.map((c) => <th key={c} className={SIGNAL_TEXT.has(c) ? undefined : "num"}>{c}</th>)}</tr></thead>
       {bySignal(rows).map((g) => (
         <tbody key={g.key}>
-          <tr className="group"><th colSpan={SIGNAL_COLS.length} scope="colgroup">{g.label}</th></tr>
+          <tr className="group"><th colSpan={cols.length} scope="colgroup">{g.label}</th></tr>
           {g.rows.map((s) => {
             const cc = completeCases(s.excluded_censored), sec = s.secondary_horizon, secCc = completeCases(sec?.excluded_censored);
             const cells: ReactNode[] = [s.status,
@@ -188,14 +196,14 @@ function SignalTable({ rows, minGroup, minAtRisk }: { rows: SignalRow[]; minGrou
               s.cluster_bootstrap ? `${num(s.cluster_bootstrap.ci_low, 3)} – ${num(s.cluster_bootstrap.ci_high, 3)}` : "",
               <span>{pct(s.precision)} / {pct(s.recall)}{cc && <span className="ci"> ({cc})</span>}</span>,
               notTestableCell(s.discard_reason) ?? s.discard_reason ?? "",
+              earlyCell(s.early_horizon, minAtRisk),
               sec ? <span>At {horizon(sec.horizon_h)}: S with {sCell(sec.km.with, sec.km_at_risk?.with, minAtRisk)} · S without {sCell(sec.km.without, sec.km_at_risk?.without, minAtRisk)}
                 {" "}· precision {pct(sec.precision)}{secCc && <span className="ci"> ({secCc})</span>}</span> : "",
               <span><span className="nowrap">{isoDate(s.period.from)}</span> – <span className="nowrap">{isoDate(s.period.to)}</span></span>];
             return (
               <tr key={s.id}>
                 <td>{s.launchpad ? <LaunchpadName name={s.launchpad} /> : num(null)}</td>
-                {cells.map((v, i) => {
-                  const c = SIGNAL_COLS[i + 1];
+                {cells.map((v, i) => [v, ALL_SIGNAL_COLS[i + 1]] as const).filter(([, c]) => cols.includes(c)).map(([v, c]) => {
                   return <td key={c} data-label={c} className={[SIGNAL_TEXT.has(c) ? "" : "num", SIGNAL_WRAP.has(c) ? "wrap" : ""].filter(Boolean).join(" ") || undefined}>{v}</td>;
                 })}
               </tr>

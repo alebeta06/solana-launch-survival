@@ -104,3 +104,25 @@ describe("signals: where the period starts", () => {
     expect(container.querySelector("[data-period-note]")).not.toBeNull();
   });
 });
+
+describe("signals P2: descriptive horizon 24 h after the landmark", () => {
+  const EARLY = "+24 h after landmark (descriptive)";
+  const withEarly = (km: { with: number | null; without: number | null }, atRisk = { with: 29, without: 812 }) => ({ ...raw,
+    signals: raw.signals.map((s: { id: string; n: number }) => (s.id === "s3" ? { ...s, early_horizon: { since_landmark_h: 24, horizon_h: 25, n: s.n, km, km_at_risk: atRisk } } : s)) });
+  const heads = (t: Element) => [...t.querySelectorAll("thead th")].map((th) => th.textContent);
+  it("its own column, only in the table that has it (P2), right before the 14 d one; P1 keeps its columns", () => {
+    const { container } = render(<SignalsView signals={parse(withEarly({ with: 0.5, without: 0.25 }))} />);
+    const [p1, p2] = [...container.querySelectorAll("table.signals")];
+    expect(heads(p1!)).not.toContain(EARLY);
+    expect(heads(p2!).slice(-3)).toEqual([EARLY, "2nd horizon (descriptive)", "Period"]);
+    expect(cellsOf(container, EARLY)).toEqual(["S with 50.0% · S without 25.0%"]);
+  });
+  it("same rule of the minimum at risk as the main S (from the file); absent → no column at all", () => {
+    const { container } = render(<SignalsView signals={parse(withEarly({ with: null, without: 0.25 }))} />);
+    expect(cellsOf(container, EARLY)).toEqual(["S with fewer than 30 at risk (29) · S without 25.0%"]);
+    cleanup();
+    const { container: c2 } = render(<SignalsView signals={parse(raw)} />);
+    expect(cellsOf(c2, EARLY)).toEqual([]);
+    for (const t of c2.querySelectorAll("table.signals")) expect(heads(t)).not.toContain(EARLY);
+  });
+});
