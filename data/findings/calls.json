@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "schema_version": 1,
+    "generated_at": "2026-12-14T00:57:42.059Z",
+    "generator": "scripts/pipeline/calls-summary.ts",
+    "query": "count of the lines of data/raw/{spike,pipeline,rpc}/ledger.jsonl (one line per attempt, retries and failures included)",
+    "n": 181623,
+    "params": {
+      "ledgers": [
+        "data/raw/spike/ledger.jsonl",
+        "data/raw/pipeline/ledger.jsonl",
+        "data/raw/rpc/ledger.jsonl"
+      ],
+      "unit": "attempt",
+      "note": "CoinGecko ledgers record the request path, so endpoints are told apart; the Helius ledger records the JSON-RPC method. The live check of the web app (/api/check) keeps its own budget in its store and is not in these ledgers."
+    }
+  },
+  "kind": "calls",
+  "providers": {
+    "coingecko": {
+      "attempts": 180934,
+      "ok_200": 180721,
+      "by_endpoint": {
+        "/onchain/networks/solana/pools/{pool}/ohlcv/hour": 105823,
+        "/onchain/networks/solana/tokens/{mint}/pools": 68375,
+        "/onchain/pools/megafilter": 3914,
+        "/onchain/networks/solana/pools/multi/{pools}": 2442,
+        "/onchain/networks/solana/tokens/{mint}/info": 155,
+        "/onchain/networks/solana/tokens/{mint}/holders_chart": 60,
+        "/onchain/networks/solana/pools/{pool}/ohlcv/day": 55,
+        "/onchain/networks/solana/pools/{pool}": 37,
+        "/onchain/networks/solana/tokens/{mint}/top_holders": 30,
+        "/onchain/networks/solana/new_pools": 27,
+        "/onchain/networks/solana/tokens/multi/{mints}": 9,
+        "/key": 5,
+        "/onchain/networks/solana/dexes": 2
+      },
+      "by_scope": {
+        "pipeline": 178283,
+        "spike": 2651
+      }
+    },
+    "helius": {
+      "attempts": 689,
+      "ok_200": 689,
+      "by_endpoint": {
+        "getMultipleAccounts": 688,
+        "getAccountInfo": 1
+      },
+      "by_scope": {
+        "rpc": 689
+      }
+    }
+  }
+}
