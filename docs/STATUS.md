@@ -1,4 +1,4 @@
-# STATUS — 2026-12-13 (horizonte descriptivo de P2 a 24 h publicado en `db9608b`; antes, censura administrativa en `174d981`. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
+# STATUS — 2026-12-13 (README final; horizonte descriptivo de P2 a 24 h publicado en `db9608b`; antes, censura administrativa en `174d981`. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
@@ -27,6 +27,24 @@ Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naiv
 - **Contraste on-chain**: `scripts/rpc/mint-info.ts <mint> [meta|contrast]` (un `getAccountInfo` jsonParsed) y el **censo**
   `scripts/rpc/census.ts plan|run` + `scripts/rpc/census-analyze.ts` (`getMultipleAccounts`, 100 mints por llamada, reanudable).
 - Piloto (`docs/pilot.md`), excluido del análisis final; hook pre-commit con gitleaks + comprobación literal de `.env`.
+
+## 13-dic (noche): README final (0 llamadas, sin red)
+
+- **README en inglés, sin ningún TODO**: hallazgos clave, llamadas, censo, Setup por componente, historia del hackathon sacada de
+  `git log`, Limitations (la lista de Methodology), capturas y atribución de CoinGecko junto a cada bloque con sus datos.
+  FINDINGS sigue en español.
+- **`tests/readme-figures.test.ts`**: reconstruye cada cifra del README desde `data/findings/`; 9 de 9 mutaciones del README detectadas.
+- **`data/findings/calls.json`** (`scripts/pipeline/calls-summary.ts`, desde los ledgers, que no se commitean): CoinGecko 180.934
+  intentos (180.721 con 200), por endpoint; Helius 689. Una línea del ledger = un intento (reintentos incluidos).
+- **Capturas** en `docs/screenshots/` (Overview, Launchpads, Signals P2, Obvious vs correct), a 1280 px contra `next dev` local.
+- **Variables de entorno, desde el código** (sin leer ningún `.env*`). Pipeline: `COINGECKO_API_KEY` y `HELIUS_API_KEY`, desde
+  `.env` en la raíz. Web: `CHECK_ENABLED`, `COINGECKO_API_KEY` y `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (o
+  `KV_REST_API_*`), solo para `/check`; `FINDINGS_DIR` es opcional. En Vercel no hace falta ninguna mientras `/check` esté desactivado.
+- **Pendiente:**
+  - enlace del vídeo;
+  - revisar `web/.env.example`: según `git log --stat` tiene 1 línea, y la web lee 4 variables para `/check`;
+  - push (lo hace Alejandro).
+- gitleaks sobre todo el historial: 210 commits revisados, ninguna fuga.
 
 ## 13-dic (tarde): revisión de la web publicada (0 llamadas, sin red; publicado en `db9608b`)
 
