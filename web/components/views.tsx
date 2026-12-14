@@ -330,19 +330,26 @@ export function setHeading(set: NaiveFile["confusion_sets"][number], params: Rec
 }
 
 /**
- * meteora-dbc (docs/FINDINGS.md § F2): a graduated token's destination pool keeps dust, so with the destination counted almost every
- * token is "alive" by reserve at > $0. Shown on the curve + destination set, with that row, the same row on the curve alone (same
- * batch) and the next threshold, all from naive.json; null when a row is missing.
+ * Destination dust (docs/FINDINGS.md § F2, first seen in meteora-dbc): on the curve + destination set, a launchpad gets a note when
+ * its "alive by reserve" count at the lowest threshold (> $0) exceeds the next one (≥ $100) by more than half of n, i.e. most of its
+ * tokens hold some reserve but less than the next threshold. One note per such launchpad, every figure from naive.json; the curve
+ * alone (same batch, same threshold) is quoted when that row exists.
  */
-export const DUST_LAUNCHPAD = "meteora-dbc";
-export function dustNote(set: NaiveFile["confusion_sets"][number], sets: NaiveFile["confusion_sets"]): string | null {
-  if (set.reserve !== "curve+destination") return null;
+export function dustNotes(set: NaiveFile["confusion_sets"][number], sets: NaiveFile["confusion_sets"]): string[] {
+  if (set.reserve !== "curve+destination") return [];
   const curve = sets.find((s) => s.lote === set.lote && s.reserve === "curve");
-  const rows = set.rows.filter((r) => r.launchpad === DUST_LAUNCHPAD).sort((a, b) => a.reserve_threshold_usd - b.reserve_threshold_usd);
-  const lo = rows[0], next = rows[1];
-  const c = curve?.rows.find((r) => r.launchpad === DUST_LAUNCHPAD && lo && r.reserve_threshold_usd === lo.reserve_threshold_usd);
-  if (!lo || !next || !c) return null;
-  return `${DUST_LAUNCHPAD}: a graduated token's destination pool keeps a few dollars of reserve (dust), so with the destination counted ${kOfN(reserveAlive(lo.rule), lo.n)} look “alive” at ${thresholdLabel(lo.reserve_threshold_usd)}, against ${kOfN(reserveAlive(c.rule), c.n)} with the curve alone. Read the ${thresholdLabel(next.reserve_threshold_usd)} row: ${kOfN(reserveAlive(next.rule), next.n)}.`;
+  const lps = [...new Set(set.rows.map((r) => r.launchpad))];
+  return lps.flatMap((lp) => {
+    const rows = set.rows.filter((r) => r.launchpad === lp).sort((a, b) => a.reserve_threshold_usd - b.reserve_threshold_usd);
+    const lo = rows[0], next = rows[1];
+    if (!lo || !next) return [];
+    const a = reserveAlive(lo.rule), b = reserveAlive(next.rule);
+    if (!(a - b > lo.n / 2)) return [];
+    const c = curve?.rows.find((r) => r.launchpad === lp && r.reserve_threshold_usd === lo.reserve_threshold_usd);
+    return [`${lp}: with the destination counted, ${kOfN(a, lo.n)} look “alive” at ${thresholdLabel(lo.reserve_threshold_usd)}`
+      + (c ? `, against ${kOfN(reserveAlive(c.rule), c.n)} with the curve alone` : "")
+      + `. ${num(a - b)} of them hold some reserve but less than ${usd(next.reserve_threshold_usd)} (dust): read the ${thresholdLabel(next.reserve_threshold_usd)} row, ${kOfN(b, next.n)}.`];
+  });
 }
 
 export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
@@ -359,7 +366,7 @@ export function ConfusionTables({ naive }: { naive: NaiveFile | null }) {
             <details><summary>Full matrix (every reserve threshold)</summary><MatrixTable rows={set.rows} quietH={quietH} /></details>
           </>
         ) : <NoData />}
-        {dustNote(set, naive.confusion_sets) && <p className="note" data-dust-note>{dustNote(set, naive.confusion_sets)}</p>}
+        {dustNotes(set, naive.confusion_sets).map((t) => <p key={t} className="note" data-dust-note>{t}</p>)}
         {set.rows.length > 0 && <p className="provenance" data-rule-note>Alive by rule: still at risk at download − {hours(quietH)} (censored there; the rule needs {hours(quietH)} of silence to call a death). Dead by rule: died before that. Tokens with fewer than {hours(quietH)} observed are not followed {hours(quietH)} and stay outside the matrix.</p>}
         {set.not_followed_48h.length > 0 && <p className="provenance">Not followed {hours(quietH)} (outside the matrix): {set.not_followed_48h.map((x) => `${x.launchpad} ${num(x.n)}`).join(" · ")}</p>}
       </DataBlock>

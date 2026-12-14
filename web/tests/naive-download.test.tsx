@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
-import { ConfusionTables, dustNote, MegafilterByAge, OverviewView, setHeading } from "@/components/views";
+import { ConfusionTables, dustNotes, MegafilterByAge, OverviewView, setHeading } from "@/components/views";
 import { SCHEMAS, type NaiveFile } from "@/lib/schemas";
 
 afterEach(cleanup);
@@ -103,21 +103,29 @@ describe("naive: set heading", () => {
   });
 });
 
-describe("naive: meteora-dbc destination dust note", () => {
+describe("naive: destination dust note, per launchpad", () => {
   const cells = (alive: number, n: number) => ({ reserve_alive_activity_alive: 0, reserve_alive_activity_dead: alive, reserve_dead_activity_alive: 0, reserve_dead_activity_dead: n - alive });
-  const row = (th: number, alive: number, n = 1000) => ({ launchpad: "meteora-dbc", reserve_threshold_usd: th, n, rule: cells(alive, n), active_now: cells(alive, n), revivals: { k: 0, n } });
+  const row = (th: number, alive: number, n = 1000, launchpad = "meteora-dbc") => ({ launchpad, reserve_threshold_usd: th, n, rule: cells(alive, n), active_now: cells(alive, n), revivals: { k: 0, n } });
   const set = (reserve: "curve" | "curve+destination", rows: unknown[]) => ({ population: "cohort", label: `Batch 2 · ${reserve}`, lote: "2", reserve, rows, not_followed_48h: [] });
+  const nb = (s: string | null) => (s ?? "").replace(/\u00a0/g, " ");
   it("on the curve + destination set: > $0 with the destination vs the curve alone, and the ≥ $100 row, all from the file", () => {
     const n = SCHEMAS.naive.parse({ ...raw, confusion_sets: [set("curve", [row(0, 180), row(100, 150)]), set("curve+destination", [row(100, 210), row(0, 999), row(1000, 90)])] });
-    const nb = (s: string | null) => (s ?? "").replace(/ /g, " ");
     const { container } = render(<ConfusionTables naive={n} />);
     const notes = [...container.querySelectorAll("[data-dust-note]")].map((p) => nb(p.textContent));
-    expect(notes).toEqual(["meteora-dbc: a graduated token's destination pool keeps a few dollars of reserve (dust), so with the destination counted 999 of 1,000 look “alive” at > $0, against 180 of 1,000 with the curve alone. Read the ≥ $100 row: 210 of 1,000."]);
+    expect(notes).toEqual(["meteora-dbc: with the destination counted, 999 of 1,000 look “alive” at > $0, against 180 of 1,000 with the curve alone. 789 of them hold some reserve but less than $100 (dust): read the ≥ $100 row, 210 of 1,000."]);
   });
-  it("no note without the curve set of the same batch, or without meteora-dbc rows", () => {
-    expect(dustNote(set("curve+destination", [row(0, 999), row(100, 210)]) as any, [])).toBeNull();
-    const other = { ...set("curve", [row(0, 180)]), lote: "1" };
-    expect(dustNote(set("curve+destination", [row(0, 999), row(100, 210)]) as any, [other] as any)).toBeNull();
-    expect(dustNote(set("curve", [row(0, 180), row(100, 150)]) as any, [] as any)).toBeNull();
+  it("one note per launchpad where > $0 exceeds ≥ $100 by more than half of n; none at exactly half, none for the others", () => {
+    const rows = [row(0, 739, 739, "bags-fm"), row(100, 351, 739, "bags-fm"), // 388 > 369.5 → note
+      row(0, 1000, 1000, "stonkfun"), row(100, 500, 1000, "stonkfun"), // 500 = n/2 → no note
+      row(0, 1000, 1000, "pump-fun"), row(100, 499, 1000, "pump-fun"), // 501 > 500 → note
+      row(0, 3242, 3242, "raydium-launchlab"), row(100, 3237, 3242, "raydium-launchlab")];
+    const notes = dustNotes(set("curve+destination", rows) as any, []);
+    expect(notes.map((t) => t.split(":")[0])).toEqual(["bags-fm", "pump-fun"]);
+    // without the curve set of the same batch, the note keeps its own figures and drops the comparison
+    expect(nb(notes[0]!)).toBe("bags-fm: with the destination counted, 739 of 739 look “alive” at > $0. 388 of them hold some reserve but less than $100 (dust): read the ≥ $100 row, 351 of 739.");
+  });
+  it("no note on the curve set, or for a launchpad with a single threshold", () => {
+    expect(dustNotes(set("curve", [row(0, 999), row(100, 150)]) as any, [] as any)).toEqual([]);
+    expect(dustNotes(set("curve+destination", [row(0, 999)]) as any, [] as any)).toEqual([]);
   });
 });
