@@ -102,6 +102,10 @@ export const Signal = z.object({
   /** Descriptive second horizon (P2: 14 d). Not a test: it does not count in signals_tested. */
   secondary_horizon: z.object({ horizon_h: z.number().positive(), n: int, precision: prob.nullable(), recall: prob.nullable(),
     excluded_censored: int.optional(), km: z.object({ with: prob.nullable(), without: prob.nullable() }), km_at_risk: AtRisk.optional() }).optional(),
+  /** DESCRIPTIVE early horizon (P2, 13-dic): S with / without `since_landmark_h` after the landmark (`horizon_h` since creation), with
+   *  the same minimum at risk. Not a test: no p, does not count in signals_tested, never changes a status. */
+  early_horizon: z.object({ since_landmark_h: z.number().positive(), horizon_h: z.number().positive(), n: int,
+    km: z.object({ with: prob.nullable(), without: prob.nullable() }), km_at_risk: AtRisk }).optional(),
   /** true when the log-rank p assumes independent tokens but the sample is clustered (pump-fun pages). */
   logrank_assumes_independence: z.boolean().optional(),
   /** Page (cluster) bootstrap CI of S_with − S_without at the horizon, at the Bonferroni-adjusted level. */

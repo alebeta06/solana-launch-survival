@@ -118,6 +118,28 @@ test("P2 horizon: 7 d since creation = 167 h after the landmark (dead at T = 168
   assert.equal(e.precision, null);
   assert.equal(e.recall, 0);
   assert.equal(e.secondary_horizon!.horizon_h, 336);
+  assert.equal(e.early_horizon!.horizon_h, 25);
+  assert.equal(e.early_horizon!.since_landmark_h, 24);
+});
+
+test("P2 descriptive 24 h after the landmark: S with / without and km_at_risk at 24 h on the landmark scale; P1 has none; no status, m or p changes", () => {
+  // landmark set: T − 1. "with" (vol0 1): T 20 (dies before 24 h after the landmark) or 26 (dies after: 25 > 24); "without" (vol0 0): T 100
+  const mk = (T: number, vol0: number) => tok({ launchpad: "meteora-dbc", T });
+  const ts = [...Array.from({ length: 40 }, (_, i) => mk(i < 10 ? 20 : 26, 1)), ...Array.from({ length: 40 }, () => mk(100, 0))];
+  const vol = [...Array(40).fill(1), ...Array(40).fill(0)];
+  const inputs = new Map<string, SignalInputs>(ts.map((t, i) => [t.mint, { census: cen("spl-token"), h0: 0, vol0: vol[i] }]));
+  const f = SCHEMAS.signals.parse(buildSignals(ts, inputs, [], meta));
+  const e = byId(f, "vol_h0_high@meteora-dbc");
+  assert.deepEqual(e.early_horizon!.km_at_risk, { with: 30, without: 40 });
+  assert.deepEqual(e.early_horizon!.km, { with: 30 / 40, without: 1 });
+  assert.equal(e.early_horizon!.n, 80);
+  // one token fewer above 24 h in "with" → 29 at risk → its S is withheld (rule of 30)
+  const ts29 = ts.map((t, i) => (i === 10 ? { ...t, T: 20 } : t));
+  assert.deepEqual(byId(buildSignals(ts29, inputs, [], meta), "vol_h0_high@meteora-dbc").early_horizon!.km, { with: null, without: 1 });
+  for (const s of f.signals.filter((x) => x.question === "P1")) assert.equal(s.early_horizon, undefined);
+  // descriptive: no new entry, no p of its own
+  assert.equal(f.multiple_testing.signals_tested, M_TESTS);
+  assert.deepEqual(Object.keys(e.early_horizon!).sort(), ["horizon_h", "km", "km_at_risk", "n", "since_landmark_h"]);
 });
 
 function pairWith(lp: string, effect: boolean, n = 40, cluster = false) {

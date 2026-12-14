@@ -20,6 +20,8 @@ type Value = 0 | 1 | null;
 export const P1_HORIZON_H = 1;
 /** P2 horizons in hours since creation; on the landmark set they are shifted by LANDMARK_H (168 → 167). */
 export const P2_HORIZON_H = 168, P2_SECONDARY_H = 336;
+/** P2, DESCRIPTIVE only (13-dic): S with / without 24 h after the landmark (25 h since creation). Not a test: m and every status unchanged. */
+export const P2_EARLY_SINCE_LANDMARK_H = 24;
 /** A pair is testable with at least this many tokens with AND without the signal. */
 export const MIN_GROUP = MIN_AT_RISK;
 export const SIGNAL_BOOTSTRAP = { B: 4000, seed: 20261207 } as const;
@@ -179,6 +181,9 @@ export function buildSignals(tokens: readonly TokenRow[], inputs: ReadonlyMap<st
       entry.secondary_horizon = { horizon_h: P2_SECONDARY_H, n: sec.n, precision: sec.precision, recall: sec.recall,
         excluded_censored: sec.excluded_censored, km: { with: sOf(sec.km.with), without: sOf(sec.km.without) },
         km_at_risk: { with: atRiskOf(sec.km.with), without: atRiskOf(sec.km.without) } };
+      const early = signalTable(rows, [def.id], P2_EARLY_SINCE_LANDMARK_H, { alpha: ALPHA }).signals[0]!;
+      entry.early_horizon = { since_landmark_h: P2_EARLY_SINCE_LANDMARK_H, horizon_h: LANDMARK_H + P2_EARLY_SINCE_LANDMARK_H, n: early.n,
+        km: { with: sOf(early.km.with), without: sOf(early.km.without) }, km_at_risk: { with: atRiskOf(early.km.with), without: atRiskOf(early.km.without) } };
     }
     let keep = passes === true;
     if (PAGE_SAMPLED.has(lp)) {

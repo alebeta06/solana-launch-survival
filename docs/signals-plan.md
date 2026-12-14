@@ -48,6 +48,14 @@ Funciones ya escritas: `src/survival/signals.ts` (precisión, recall, n, KM por 
     tests. **Los 12 estados no cambian** (diagnóstico del 13-dic: los mismos 7 se mantienen y 5 se descartan); sí cambian n, las p y
     ΔS. m = 12, el umbral, el log-rank y el bootstrap son los mismos.
 
+### Horizonte descriptivo de P2 a 24 h (Alejandro, 13-dic): sin cambiar ningún test
+
+13. **Se añade a cada par de P2 un horizonte DESCRIPTIVO a 24 h desde el landmark** (25 h desde la creación; `early_horizon` en
+    `signals.json`): S con y S sin, con la regla de 30 en riesgo y `km_at_risk`. Motivo: a 7 d, S queda retenido (< 30 en riesgo) en
+    casi todos los pares [medido: 10 de los 12 valores de S, 6 pares × con/sin, en `data/findings/signals.json` de `174d981`].
+    **No es un test:** no tiene p, no cuenta en m y no cambia ningún estado. **Ningún test cambia:** m = 12, el umbral, el horizonte
+    de 7 d, el log-rank, el bootstrap y los 12 estados son los mismos. En la web va en su propia columna, solo en la tabla de P2.
+
 ## 1. Las dos preguntas
 
 - **P1 — ¿sobrevive a la primera hora?** Desenlace: T > 1 (con la convención de final de hora, muerto en T ≤ 1 = ninguna hora sostenida
