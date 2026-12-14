@@ -222,6 +222,15 @@ Son 402 tokens: 102 de una muestra forzada hacia tokens con pools extra (`htm-sa
 | **Los 10 son de meteora-dbc y su pool es de `pumpswap`** (4 de los aleatorios y 6 de la muestra forzada). | [medido] | `tokens_multi_top_pool.neither_curve_nor_destination[]` (mint, pool, dex). |
 | Hay pools extra con volumen (token como base, ni curva ni destino, OHLCV > 0) en 43 tokens. **`tokens/multi` no lista ninguno de ellos en 33 de los 43**; `tokens/{mint}/pools` no pierde ninguno. | [medido] | `htm-report.json` → `n.with_volume_outside`, `decision.k_missed_by_tm`, `n.missed_by_tp`; lista en `discrepancies[]`. |
 
+**Nota de origen (13-dic): parte de la muestra forzada viene de solana-rug-radar.** Los 17 tokens del conjunto A de `spike.md` § c salen
+de la grabación demo pública de solana-rug-radar, el proyecto anterior del autor (MIT; `samples/demo-20260926.jsonl.gz`). **Los 17 están
+entre los 102 de la muestra forzada**: 12 en el grupo A (pools extra asegurados) y 5 en el B. Los 2 tokens de los 104 de `htm-sample.json`
+que no se comparan se quitaron por estar ya en los 300 aleatorios. **Las cifras de arriba los incluyen**: 9 de los 33 que `tokens/multi`
+no lista, 3 de los 10 pools de `pumpswap` (los 3 de la muestra forzada que vienen de la grabación) y, por tanto, 12 de los 43 con
+volumen fuera de curva y destino. **"Un solo pool por token" se cumple también en los 300 aleatorios** (402 de 402 lo cumplen). No se ha
+recalculado nada. Recuento: cruce de los mints de la grabación con `htm-sample.json`, `htm-report.json` → `discrepancies[]` y
+`o-by-launchpad.json` → `tokens_multi_top_pool.neither_curve_nor_destination[]` (los dos últimos, en git hasta `df2769f`).
+
 ### Lectura
 
 - **No es un fallo de CoinGecko:** la doc ya describe `top_pools` como "el pool más líquido". Es una **trampa de método**: el plural invita
