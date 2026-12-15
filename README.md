@@ -9,7 +9,9 @@ A live survival study of tokens launched on six Solana launchpads: what fraction
 and which signals visible at launch predict it — measured with right-censoring, never with a naive "% alive".
 
 - **Live app:** https://solana-launch-survival.vercel.app
-- **Video (≤ 3 min, audio dubbed from Spanish):** link pending
+- **Video (≤ 3 min, audio dubbed from Spanish):** https://youtu.be/noBPcxvz4uE
+
+[![Demo video: Solana Launch Survival (≤ 3 min)](https://img.youtube.com/vi/noBPcxvz4uE/hqdefault.jpg)](https://youtu.be/noBPcxvz4uE)
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), track Analytics, Data & Media.
 
