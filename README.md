@@ -1,5 +1,16 @@
 # Solana Launch Survival
 
+[![Node](https://img.shields.io/badge/node-%E2%89%A524-339933?style=flat&logo=nodedotjs&logoColor=white)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.0.2-3178C6?style=flat&logo=typescript&logoColor=white)](package.json)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.0-000000?style=flat&logo=nextdotjs&logoColor=white)](web/package.json)
+[![Tests](https://img.shields.io/badge/tests-245%20%2B%20194%20passing-brightgreen?style=flat)](tests)
+[![Typecheck](https://img.shields.io/badge/typecheck-clean-brightgreen?style=flat)](package.json)
+[![Data: CoinGecko API](https://img.shields.io/badge/data-CoinGecko%20API-8DC63F?style=flat)](#how-the-coingecko-api-is-used)
+[![Data: Solana mainnet](https://img.shields.io/badge/data-Solana%20mainnet%20%28read--only%2C%20Helius%29-9945FF?style=flat&logo=solana&logoColor=white)](#how-solana-is-used)
+[![Demo: live](https://img.shields.io/badge/demo-live-blue?style=flat)](https://solana-launch-survival.vercel.app)
+[![Demo: video](https://img.shields.io/badge/demo-video-FF0000?style=flat&logo=youtube&logoColor=white)](https://youtu.be/noBPcxvz4uE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat)](LICENSE)
+
 Independent project; not affiliated with or endorsed by CoinGecko or Superteam.
 
 Working notes in docs/ (spike, pilot, chain, plans, and the evidence log [docs/FINDINGS.md](docs/FINDINGS.md)) are in Spanish; the
@@ -11,7 +22,8 @@ and which signals visible at launch predict it — measured with right-censoring
 - **Live app:** https://solana-launch-survival.vercel.app
 - **Video (≤ 3 min, audio dubbed from Spanish):** https://youtu.be/noBPcxvz4uE
 
-[![Demo video: Solana Launch Survival (≤ 3 min)](https://img.youtube.com/vi/noBPcxvz4uE/hqdefault.jpg)](https://youtu.be/noBPcxvz4uE)
+<p align="center"><a href="https://youtu.be/noBPcxvz4uE"><img src="https://img.youtube.com/vi/noBPcxvz4uE/hqdefault.jpg" alt="Demo video: Solana Launch Survival (≤ 3 min)" width="720"></a></p>
+<p align="center"><a href="https://youtu.be/noBPcxvz4uE"><img src="https://img.shields.io/badge/▶_Watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch on YouTube"></a></p>
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), track Analytics, Data & Media.
 
