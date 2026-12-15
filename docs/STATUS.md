@@ -8,9 +8,8 @@
   245 + 194 passing, typecheck clean (raíz y web), data CoinGecko API / Solana mainnet (read-only, Helius), demo live / video y
   license MIT. **Sin badge de CI:** no hay `.github/workflows`.
 - **Tests (15-dic): `npm test` 245 de 245 y web 194 de 194 (22 ficheros)**; typecheck limpio en los dos. Ninguna cifra publicada cambia.
-- Resuelto del pendiente del 13-dic: enlace del vídeo (hoy) y `web/.env.example` (lo arregló Alejandro en `b3e90d0`).
+- Resuelto del pendiente del 13-dic: enlace del vídeo (hoy), `web/.env.example` (lo arregló Alejandro en `b3e90d0`) y push (hecho por Alejandro, `origin/main` en `1185105`).
 - **Pendiente** (decisiones de Alejandro):
-  - push de `6cacb35`;
   - la ruta local de Windows sigue en el historial (`f3d7ae2`, 9-dic): quitarla exige reescribir la historia; decidir antes de hacer público el repo;
   - campo `"license"` en `package.json` y `web/package.json`;
   - las tablas de señales desbordan su columna a 1280 px (P1 1378/1158, P2 1472/1158).
