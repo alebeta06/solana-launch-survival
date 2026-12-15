@@ -1,4 +1,19 @@
-# STATUS — 2026-12-13 (README final; horizonte descriptivo de P2 a 24 h publicado en `db9608b`; antes, censura administrativa en `174d981`. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
+# STATUS — 2026-12-15 (vídeo y badges en el README. Antes, 13-dic: README final; horizonte descriptivo de P2 a 24 h publicado en `db9608b`; censura administrativa en `174d981`. Sesiones del 12, 11, 9 y 7 al 8-dic, abajo)
+
+## 15-dic: vídeo y cabecera del README (0 llamadas, sin red)
+
+- **Vídeo publicado**: https://youtu.be/noBPcxvz4uE. En el README, en la línea Video y como miniatura centrada (`hqdefault`) con un botón
+  "Watch on YouTube" (`b4fd9c0`, `6cacb35`).
+- **Badges** (shields.io, flat), cada uno comprobable desde el repo: node ≥24 (`engines`), TypeScript 7.0.2, Next.js 16.5.0, tests
+  245 + 194 passing, typecheck clean (raíz y web), data CoinGecko API / Solana mainnet (read-only, Helius), demo live / video y
+  license MIT. **Sin badge de CI:** no hay `.github/workflows`.
+- **Tests (15-dic): `npm test` 245 de 245 y web 194 de 194 (22 ficheros)**; typecheck limpio en los dos. Ninguna cifra publicada cambia.
+- Resuelto del pendiente del 13-dic: enlace del vídeo (hoy) y `web/.env.example` (lo arregló Alejandro en `b3e90d0`).
+- **Pendiente** (decisiones de Alejandro):
+  - push de `6cacb35`;
+  - la ruta local de Windows sigue en el historial (`f3d7ae2`, 9-dic): quitarla exige reescribir la historia; decidir antes de hacer público el repo;
+  - campo `"license"` en `package.json` y `web/package.json`;
+  - las tablas de señales desbordan su columna a 1280 px (P1 1378/1158, P2 1472/1158).
 
 Detalle y evidencia de cada cifra: `docs/spike.md`, `docs/pilot.md` y `docs/naive.md`. Decisiones vigentes: `CLAUDE.md`. Etiquetas: [medido] / [inferido].
 
